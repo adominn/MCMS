@@ -64,6 +64,7 @@
 </style>
 
 {{-- 1. SAMC Information and Application Status --}}
+@php($actualSlt = $modules->sum('slt_hours') ?: ($v->planned_slt ?? null))
 <div class="sec-hd">1. {{ __('SAMC Information and Application Status') }}</div>
 <table data-plain class="qv-grid">
   <tr>
@@ -72,27 +73,27 @@
   </tr>
   <tr>
     <td class="lbl">{{ __('Provider / PTj') }}</td>
-    <td>{{ $ptj->name ?? $ptj->code ?? 'FTMK' }}</td>
+    <td>{{ $ptj->name ?? $ptj->code ?? '–' }}</td>
     <td class="lbl">{{ __('Coordinator / Academic Owner') }}</td>
-    <td>{{ $owner->name ?? 'Dr. Aina Zulkifli' }}</td>
+    <td>{{ $owner->name ?? '–' }}</td>
   </tr>
   <tr>
     <td class="lbl">{{ __('Field / Discipline') }}</td>
-    <td>{{ $v->discipline ?? __('Information and Communication Technology') }}</td>
+    <td>{{ $v->discipline ?: '–' }}</td>
     <td class="lbl">{{ __('Total SLT / Notional Time') }}</td>
-    <td><strong>{{ $v->planned_slt ?? 40 }}</strong> {{ __('hours') }}</td>
+    <td>@if($actualSlt)<strong>{{ $actualSlt }}</strong> {{ __('hours') }}@else–@endif</td>
   </tr>
   <tr>
     <td class="lbl">{{ __('Proposed Credit Value') }}</td>
-    <td><strong>{{ $v->proposed_credit ?? '1.5' }}</strong> {{ __('credits') }}</td>
+    <td>@if($v->proposed_credit)<strong>{{ mcms_num($v->proposed_credit) }}</strong> {{ __('credits') }}@else–@endif</td>
     <td class="lbl">{{ __('Proposed MQF Level') }}</td>
-    <td>{{ __('Level') }} <strong>{{ $v->proposed_mqf_level ?? 4 }}</strong></td>
+    <td>@if($v->proposed_mqf_level){{ __('Level') }} <strong>{{ $v->proposed_mqf_level }}</strong>@else–@endif</td>
   </tr>
   <tr>
     <td class="lbl">{{ __('Evidence Cohort') }}</td>
-    <td>{{ $rec->evidence_cohort ?? __('Cohort 2027/1 (Completed)') }}</td>
+    <td>{{ $rec->evidence_cohort ?: '–' }}</td>
     <td class="lbl">{{ __('QVC / Referenced Mechanism') }}</td>
-    <td>{{ $rec->qvc_mechanism ?? 'Malaysian Qualifications Agency (MQA) / QVC' }}</td>
+    <td>{{ $rec->qvc_mechanism ?: '–' }}</td>
   </tr>
   <tr>
     <td class="lbl">{{ __('Application Status') }}</td>
@@ -122,16 +123,40 @@
     @php($d2Idx = 1)
     @foreach($d2Items as $itemKey => $itemText)
       @php($ev = $evidence[$itemKey] ?? null)
+      @php($evStatus = $ev->status ?? 'not_yet')
       <tr>
         <td>{{ $d2Idx++ }}</td>
         <td>{{ __($itemText) }}</td>
         <td>
-          <span class="tag {{ ($ev->status ?? 'available') === 'available' ? 'ok' : (($ev->status ?? '') === 'not_yet' ? 'warn' : 'muted') }}">
-            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$ev->status ?? 'available']) }}
+          <span class="tag {{ $evStatus === 'available' ? 'ok' : ($evStatus === 'not_yet' ? 'warn' : 'muted') }}">
+            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$evStatus] ?? ucfirst($evStatus)) }}
           </span>
         </td>
-        <td><code>{{ $ev->file_ref ?? __('Governance Document') }}</code></td>
-        <td>{{ $ev->notes ?? __('Meets basic requirement') }}</td>
+        <td>
+          @if(!empty($ev?->file_ref))
+            @if(!empty($ev?->file_path) && empty($ev->linked) && !$isPrint)
+              <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank"><code>{{ basename($ev->file_path) }}</code></a>
+            @else
+              <code>{{ $ev->file_ref }}</code>
+            @endif
+            @if(!empty($ev->linked) && !empty($linkUrls[$itemKey]) && !$isPrint)
+              <div style="margin-top:2px"><a href="{{ $linkUrls[$itemKey]['url'] }}" target="_blank" style="font-size:8.5pt">{{ $linkUrls[$itemKey]['label'] }} &nearr;</a></div>
+            @endif
+            @if(!empty($ev->linked) && !empty($ev?->file_path))
+              <div style="margin-top:2px;font-size:8.5pt">
+                {{ __('Attachment:') }}
+                @if(!$isPrint)
+                  <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank">{{ basename($ev->file_path) }} &nearr;</a>
+                @else
+                  <code>{{ basename($ev->file_path) }}</code>
+                @endif
+              </div>
+            @endif
+          @else
+            –
+          @endif
+        </td>
+        <td>{{ !empty($ev?->notes) ? $ev->notes : '–' }}</td>
       </tr>
     @endforeach
   </tbody>
@@ -143,7 +168,7 @@
   <strong>{{ __('Learning outcomes') }} ({{ count($outcomes) }}):</strong>
   <ul style="margin: 4px 0 8px 20px; padding: 0;">
     @forelse($outcomes as $lo)
-      <li><strong>LO{{ $lo->sort_order ?? $loop->iteration }}:</strong> {{ app()->getLocale() === 'ms' ? ($lo->description_bm ?? $lo->description_en ?? $lo->lo_text ?? 'LO') : ($lo->description_en ?? $lo->description_bm ?? $lo->lo_text ?? 'LO') }}</li>
+      <li><strong>LO{{ $lo->sort_order ?? $loop->iteration }}:</strong> {{ app()->getLocale() === 'ms' ? ($lo->text_ms ?: ($lo->text_en ?: '–')) : ($lo->text_en ?: ($lo->text_ms ?: '–')) }}</li>
     @empty
       <li>{{ __('No learning outcomes recorded.') }}</li>
     @endforelse
@@ -164,16 +189,40 @@
     @php($d3Idx = 1)
     @foreach($d3Items as $itemKey => $itemText)
       @php($ev = $evidence[$itemKey] ?? null)
+      @php($evStatus = $ev->status ?? 'not_yet')
       <tr>
         <td>{{ $d3Idx++ }}</td>
         <td>{{ __($itemText) }}</td>
         <td>
-          <span class="tag {{ ($ev->status ?? 'available') === 'available' ? 'ok' : (($ev->status ?? '') === 'not_yet' ? 'warn' : 'muted') }}">
-            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$ev->status ?? 'available']) }}
+          <span class="tag {{ $evStatus === 'available' ? 'ok' : ($evStatus === 'not_yet' ? 'warn' : 'muted') }}">
+            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$evStatus] ?? ucfirst($evStatus)) }}
           </span>
         </td>
-        <td><code>{{ $ev->file_ref ?? __('SAMC Curriculum Plan') }}</code></td>
-        <td>{{ $ev->notes ?? __('Verified complete') }}</td>
+        <td>
+          @if(!empty($ev?->file_ref))
+            @if(!empty($ev?->file_path) && empty($ev->linked) && !$isPrint)
+              <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank"><code>{{ basename($ev->file_path) }}</code></a>
+            @else
+              <code>{{ $ev->file_ref }}</code>
+            @endif
+            @if(!empty($ev->linked) && !empty($linkUrls[$itemKey]) && !$isPrint)
+              <div style="margin-top:2px"><a href="{{ $linkUrls[$itemKey]['url'] }}" target="_blank" style="font-size:8.5pt">{{ $linkUrls[$itemKey]['label'] }} &nearr;</a></div>
+            @endif
+            @if(!empty($ev->linked) && !empty($ev?->file_path))
+              <div style="margin-top:2px;font-size:8.5pt">
+                {{ __('Attachment:') }}
+                @if(!$isPrint)
+                  <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank">{{ basename($ev->file_path) }} &nearr;</a>
+                @else
+                  <code>{{ basename($ev->file_path) }}</code>
+                @endif
+              </div>
+            @endif
+          @else
+            –
+          @endif
+        </td>
+        <td>{{ !empty($ev?->notes) ? $ev->notes : '–' }}</td>
       </tr>
     @endforeach
   </tbody>
@@ -198,16 +247,40 @@
     @php($d4Idx = 1)
     @foreach($d4Items as $itemKey => $itemText)
       @php($ev = $evidence[$itemKey] ?? null)
+      @php($evStatus = $ev->status ?? 'not_yet')
       <tr>
         <td>{{ $d4Idx++ }}</td>
         <td>{{ __($itemText) }}</td>
         <td>
-          <span class="tag {{ ($ev->status ?? 'available') === 'available' ? 'ok' : (($ev->status ?? '') === 'not_yet' ? 'warn' : 'muted') }}">
-            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$ev->status ?? 'available']) }}
+          <span class="tag {{ $evStatus === 'available' ? 'ok' : ($evStatus === 'not_yet' ? 'warn' : 'muted') }}">
+            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$evStatus] ?? ucfirst($evStatus)) }}
           </span>
         </td>
-        <td><code>{{ $ev->file_ref ?? __('Rubrics & Mark Records') }}</code></td>
-        <td>{{ $ev->notes ?? __('Cohort completed') }}</td>
+        <td>
+          @if(!empty($ev?->file_ref))
+            @if(!empty($ev?->file_path) && empty($ev->linked) && !$isPrint)
+              <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank"><code>{{ basename($ev->file_path) }}</code></a>
+            @else
+              <code>{{ $ev->file_ref }}</code>
+            @endif
+            @if(!empty($ev->linked) && !empty($linkUrls[$itemKey]) && !$isPrint)
+              <div style="margin-top:2px"><a href="{{ $linkUrls[$itemKey]['url'] }}" target="_blank" style="font-size:8.5pt">{{ $linkUrls[$itemKey]['label'] }} &nearr;</a></div>
+            @endif
+            @if(!empty($ev->linked) && !empty($ev?->file_path))
+              <div style="margin-top:2px;font-size:8.5pt">
+                {{ __('Attachment:') }}
+                @if(!$isPrint)
+                  <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank">{{ basename($ev->file_path) }} &nearr;</a>
+                @else
+                  <code>{{ basename($ev->file_path) }}</code>
+                @endif
+              </div>
+            @endif
+          @else
+            –
+          @endif
+        </td>
+        <td>{{ !empty($ev?->notes) ? $ev->notes : '–' }}</td>
       </tr>
     @endforeach
   </tbody>
@@ -230,16 +303,40 @@
     @php($d5Idx = 1)
     @foreach($d5Items as $itemKey => $itemText)
       @php($ev = $evidence[$itemKey] ?? null)
+      @php($evStatus = $ev->status ?? 'not_yet')
       <tr>
         <td>{{ $d5Idx++ }}</td>
         <td>{{ __($itemText) }}</td>
         <td>
-          <span class="tag {{ ($ev->status ?? 'available') === 'available' ? 'ok' : (($ev->status ?? '') === 'not_yet' ? 'warn' : 'muted') }}">
-            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$ev->status ?? 'available']) }}
+          <span class="tag {{ $evStatus === 'available' ? 'ok' : ($evStatus === 'not_yet' ? 'warn' : 'muted') }}">
+            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$evStatus] ?? ucfirst($evStatus)) }}
           </span>
         </td>
-        <td><code>{{ $ev->file_ref ?? __('Platform Log & Materials') }}</code></td>
-        <td>{{ $ev->notes ?? __('Online access') }}</td>
+        <td>
+          @if(!empty($ev?->file_ref))
+            @if(!empty($ev?->file_path) && empty($ev->linked) && !$isPrint)
+              <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank"><code>{{ basename($ev->file_path) }}</code></a>
+            @else
+              <code>{{ $ev->file_ref }}</code>
+            @endif
+            @if(!empty($ev->linked) && !empty($linkUrls[$itemKey]) && !$isPrint)
+              <div style="margin-top:2px"><a href="{{ $linkUrls[$itemKey]['url'] }}" target="_blank" style="font-size:8.5pt">{{ $linkUrls[$itemKey]['label'] }} &nearr;</a></div>
+            @endif
+            @if(!empty($ev->linked) && !empty($ev?->file_path))
+              <div style="margin-top:2px;font-size:8.5pt">
+                {{ __('Attachment:') }}
+                @if(!$isPrint)
+                  <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank">{{ basename($ev->file_path) }} &nearr;</a>
+                @else
+                  <code>{{ basename($ev->file_path) }}</code>
+                @endif
+              </div>
+            @endif
+          @else
+            –
+          @endif
+        </td>
+        <td>{{ !empty($ev?->notes) ? $ev->notes : '–' }}</td>
       </tr>
     @endforeach
   </tbody>
@@ -262,16 +359,40 @@
     @php($d6Idx = 1)
     @foreach($d6Items as $itemKey => $itemText)
       @php($ev = $evidence[$itemKey] ?? null)
+      @php($evStatus = $ev->status ?? 'not_yet')
       <tr>
         <td>{{ $d6Idx++ }}</td>
         <td>{{ __($itemText) }}</td>
         <td>
-          <span class="tag {{ ($ev->status ?? 'available') === 'available' ? 'ok' : (($ev->status ?? '') === 'not_yet' ? 'warn' : 'muted') }}">
-            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$ev->status ?? 'available']) }}
+          <span class="tag {{ $evStatus === 'available' ? 'ok' : ($evStatus === 'not_yet' ? 'warn' : 'muted') }}">
+            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$evStatus] ?? ucfirst($evStatus)) }}
           </span>
         </td>
-        <td><code>{{ $ev->file_ref ?? __('Cohort Quality Review Report') }}</code></td>
-        <td>{{ $ev->notes ?? __('Active CQI cycle') }}</td>
+        <td>
+          @if(!empty($ev?->file_ref))
+            @if(!empty($ev?->file_path) && empty($ev->linked) && !$isPrint)
+              <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank"><code>{{ basename($ev->file_path) }}</code></a>
+            @else
+              <code>{{ $ev->file_ref }}</code>
+            @endif
+            @if(!empty($ev->linked) && !empty($linkUrls[$itemKey]) && !$isPrint)
+              <div style="margin-top:2px"><a href="{{ $linkUrls[$itemKey]['url'] }}" target="_blank" style="font-size:8.5pt">{{ $linkUrls[$itemKey]['label'] }} &nearr;</a></div>
+            @endif
+            @if(!empty($ev->linked) && !empty($ev?->file_path))
+              <div style="margin-top:2px;font-size:8.5pt">
+                {{ __('Attachment:') }}
+                @if(!$isPrint)
+                  <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank">{{ basename($ev->file_path) }} &nearr;</a>
+                @else
+                  <code>{{ basename($ev->file_path) }}</code>
+                @endif
+              </div>
+            @endif
+          @else
+            –
+          @endif
+        </td>
+        <td>{{ !empty($ev?->notes) ? $ev->notes : '–' }}</td>
       </tr>
     @endforeach
   </tbody>
@@ -294,16 +415,40 @@
     @php($d7Idx = 1)
     @foreach($d7Items as $itemKey => $itemText)
       @php($ev = $evidence[$itemKey] ?? null)
+      @php($evStatus = $ev->status ?? 'not_yet')
       <tr>
         <td>{{ $d7Idx++ }}</td>
         <td>{{ __($itemText) }}</td>
         <td>
-          <span class="tag {{ ($ev->status ?? 'available') === 'available' ? 'ok' : (($ev->status ?? '') === 'not_yet' ? 'warn' : 'muted') }}">
-            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$ev->status ?? 'available']) }}
+          <span class="tag {{ $evStatus === 'available' ? 'ok' : ($evStatus === 'not_yet' ? 'warn' : 'muted') }}">
+            {{ __(['available' => 'Available', 'not_yet' => 'Not yet', 'na' => 'N/A'][$evStatus] ?? ucfirst($evStatus)) }}
           </span>
         </td>
-        <td><code>{{ $ev->file_ref ?? __('Metadata & Ed25519 VC') }}</code></td>
-        <td>{{ $ev->notes ?? __('W3C standard compliant') }}</td>
+        <td>
+          @if(!empty($ev?->file_ref))
+            @if(!empty($ev?->file_path) && empty($ev->linked) && !$isPrint)
+              <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank"><code>{{ basename($ev->file_path) }}</code></a>
+            @else
+              <code>{{ $ev->file_ref }}</code>
+            @endif
+            @if(!empty($ev->linked) && !empty($linkUrls[$itemKey]) && !$isPrint)
+              <div style="margin-top:2px"><a href="{{ $linkUrls[$itemKey]['url'] }}" target="_blank" style="font-size:8.5pt">{{ $linkUrls[$itemKey]['label'] }} &nearr;</a></div>
+            @endif
+            @if(!empty($ev->linked) && !empty($ev?->file_path))
+              <div style="margin-top:2px;font-size:8.5pt">
+                {{ __('Attachment:') }}
+                @if(!$isPrint)
+                  <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $itemKey, 'cycle' => $rec->cycle_no]) }}" target="_blank">{{ basename($ev->file_path) }} &nearr;</a>
+                @else
+                  <code>{{ basename($ev->file_path) }}</code>
+                @endif
+              </div>
+            @endif
+          @else
+            –
+          @endif
+        </td>
+        <td>{{ !empty($ev?->notes) ? $ev->notes : '–' }}</td>
       </tr>
     @endforeach
   </tbody>
@@ -312,7 +457,7 @@
 <div class="page-break"></div>
 
 {{-- 8. Material Change Review --}}
-<div class="sec-hd">8. {{ __('Material Change Review (9 Components)') }}</div>
+<div class="sec-hd">8. {{ __('Material Change Review (:count Components)', ['count' => count($components)]) }}</div>
 <table data-plain class="qv-table">
   <thead>
     <tr>
@@ -332,7 +477,7 @@
           <span class="check-box {{ $act !== 'none' && $act !== 'na' ? 'checked' : '' }}">{{ $act !== 'none' && $act !== 'na' ? '✓' : '' }}</span> {{ __('Yes') }} &nbsp;
           <span class="check-box {{ $act === 'none' || $act === 'na' ? 'checked' : '' }}">{{ $act === 'none' || $act === 'na' ? '✓' : '' }}</span> {{ __('No') }}
         </td>
-        <td>{{ $cr['note'] ?? __('No significant change since last cycle.') }}</td>
+        <td>{{ !empty($cr['note']) ? $cr['note'] : '–' }}</td>
         <td>
           <span class="tag {{ $act === 'refer' ? 'warn' : ($act === 'internal' ? 'info' : 'ok') }}">
             {{ __($reviewActions[$act] ?? 'No change') }}
@@ -349,7 +494,7 @@
   <tr>
     <td class="lbl">{{ __('Overall Decision') }}</td>
     <td colspan="3">
-      @php($rd = $rec->readiness_decision ?? 'ready')
+      @php($rd = $rec->readiness_decision ?? null)
       <div style="margin-bottom:4px">
         <span class="check-box {{ $rd === 'ready' ? 'checked' : '' }}">{{ $rd === 'ready' ? '✓' : '' }}</span> <strong>{{ __('Ready to submit for QV') }}</strong>
       </div>
@@ -359,20 +504,27 @@
       <div>
         <span class="check-box {{ $rd === 'not_ready' ? 'checked' : '' }}">{{ $rd === 'not_ready' ? '✓' : '' }}</span> <strong>{{ __('Not ready') }}</strong>
       </div>
+      @if(!$rd)
+        <div style="margin-top:4px;font-size:9pt;color:#64748b"><em>{{ __('Not yet recorded.') }}</em></div>
+      @endif
     </td>
   </tr>
   <tr>
     <td class="lbl">{{ __('Incomplete Evidence') }}</td>
-    <td colspan="3">{{ $rec->readiness_missing ?? __('None. All basic evidence and QV components have been verified complete.') }}</td>
+    <td colspan="3">{{ $rec->readiness_missing ?: '–' }}</td>
   </tr>
   <tr>
     <td class="lbl">{{ __('Required Actions') }}</td>
-    <td colspan="3">{{ $rec->d9_required_actions ?? __('Submit the complete evidence package to QVC / MQA for official review.') }}</td>
+    <td colspan="3">{{ $rec->d9_required_actions ?: '–' }}</td>
   </tr>
   <tr>
     <td class="lbl">{{ __('Target Submission Date') }}</td>
     <td colspan="3">
-      <strong>{{ !empty($rec->target_date) ? \Carbon\Carbon::parse($rec->target_date)->format('d/m/Y') : \Carbon\Carbon::parse(now()->addMonths(1))->format('d/m/Y') }}</strong>
+      @if(!empty($rec->target_date))
+        <strong>{{ \Carbon\Carbon::parse($rec->target_date)->format('d/m/Y') }}</strong>
+      @else
+        –
+      @endif
     </td>
   </tr>
 </table>
@@ -392,47 +544,59 @@
   <tbody>
     {{-- Role 1: SAMC Coordinator --}}
     @php($s1 = $d10Signoffs['coordinator'] ?? null)
+    @php($s1Signed = !empty($s1['signed_at']))
     <tr>
       <td><strong>{{ __('SAMC Coordinator') }}</strong><div style="font-size:9pt;color:#475569">{{ __('Course Coordinator') }}</div></td>
       <td>
-        <strong>{{ $s1['name'] ?? $owner->name ?? 'Dr. Aina Zulkifli' }}</strong><br>
+        <strong>{{ $s1['name'] ?? ($owner->name ?? '–') }}</strong><br>
         <span style="font-size:9pt;color:#475569">{{ $s1['position'] ?? ($owner->position ?? __('SAMC Coordinator')) }}</span>
       </td>
       <td>
-        <span class="tag ok">{{ __('Confirmed') }}</span>
+        <span class="tag {{ $s1Signed ? 'ok' : 'warn' }}">{{ $s1Signed ? __('Confirmed') : __('Pending') }}</span>
       </td>
-      <td>{{ !empty($s1['signed_at']) ? \Carbon\Carbon::parse($s1['signed_at'])->format('d/m/Y') : ($rec->created_at ? \Carbon\Carbon::parse($rec->created_at)->format('d/m/Y') : now()->format('d/m/Y')) }}</td>
-      <td>{{ $s1['remarks'] ?? __('SAMC internal readiness review completed') }}</td>
+      <td>{{ $s1Signed ? \Carbon\Carbon::parse($s1['signed_at'])->format('d/m/Y') : '–' }}</td>
+      <td>{{ !empty($s1['remarks']) ? $s1['remarks'] : '–' }}</td>
     </tr>
 
     {{-- Role 2: PTj / Faculty Representative --}}
     @php($s2 = $d10Signoffs['faculty_rep'] ?? null)
+    @php($s2Signed = !empty($s2['signed_at']) || !empty($rec->readiness_confirmed_at))
+    @php($s2Date = !empty($s2['signed_at']) ? $s2['signed_at'] : ($rec->readiness_confirmed_at ?? null))
     <tr>
       <td><strong>{{ __('PTj / Faculty Representative') }}</strong><div style="font-size:9pt;color:#475569">{{ __('Dean / Deputy Dean') }}</div></td>
       <td>
-        <strong>{{ $s2['name'] ?? ($confirmer ? $confirmer->name : 'Hakim Rahman') }}</strong><br>
-        <span style="font-size:9pt;color:#475569">{{ $s2['position'] ?? ($confirmer ? ($confirmer->position ?? __('Deputy Dean (Academic)')) : __('Deputy Dean (Academic), FTMK')) }}</span>
+        @if($s2Signed)
+          <strong>{{ $s2['name'] ?? ($confirmer->name ?? '–') }}</strong><br>
+          <span style="font-size:9pt;color:#475569">{{ $s2['position'] ?? ($confirmer?->position ?? __('Deputy Dean (Academic)')) }}</span>
+        @else
+          <span style="color:#64748b">–</span>
+        @endif
       </td>
       <td>
-        <span class="tag ok">{{ __('Confirmed') }}</span>
+        <span class="tag {{ $s2Signed ? 'ok' : 'warn' }}">{{ $s2Signed ? __('Confirmed') : __('Pending') }}</span>
       </td>
-      <td>{{ !empty($s2['signed_at']) ? \Carbon\Carbon::parse($s2['signed_at'])->format('d/m/Y') : ($rec->readiness_confirmed_at ? \Carbon\Carbon::parse($rec->readiness_confirmed_at)->format('d/m/Y') : now()->format('d/m/Y')) }}</td>
-      <td>{{ $s2['remarks'] ?? __('Confirmed ready for QV submission') }}</td>
+      <td>{{ $s2Date ? \Carbon\Carbon::parse($s2Date)->format('d/m/Y') : '–' }}</td>
+      <td>{{ !empty($s2['remarks']) ? $s2['remarks'] : '–' }}</td>
     </tr>
 
     {{-- Role 3: Quality Assurance / Secretariat --}}
     @php($s3 = $d10Signoffs['qa_authority'] ?? null)
+    @php($s3Signed = !empty($s3['signed_at']))
     <tr>
       <td><strong>{{ __('Quality Assurance / Secretariat') }}</strong><div style="font-size:9pt;color:#475569">{{ __('QA Authority / Secretariat') }}</div></td>
       <td>
-        <strong>{{ $s3['name'] ?? __('Quality Assurance Committee') }}</strong><br>
-        <span style="font-size:9pt;color:#475569">{{ $s3['position'] ?? __('Quality Assurance Officer') }}</span>
+        @if($s3Signed)
+          <strong>{{ $s3['name'] ?? '–' }}</strong><br>
+          <span style="font-size:9pt;color:#475569">{{ $s3['position'] ?? __('Quality Assurance Officer') }}</span>
+        @else
+          <span style="color:#64748b">–</span>
+        @endif
       </td>
       <td>
-        <span class="tag ok">{{ __('Confirmed') }}</span>
+        <span class="tag {{ $s3Signed ? 'ok' : 'warn' }}">{{ $s3Signed ? __('Confirmed') : __('Pending') }}</span>
       </td>
-      <td>{{ !empty($s3['signed_at']) ? \Carbon\Carbon::parse($s3['signed_at'])->format('d/m/Y') : ($rec->readiness_confirmed_at ? \Carbon\Carbon::parse($rec->readiness_confirmed_at)->format('d/m/Y') : now()->format('d/m/Y')) }}</td>
-      <td>{{ $s3['remarks'] ?? __('Compliance with university audit and QV submission requirements') }}</td>
+      <td>{{ $s3Signed ? \Carbon\Carbon::parse($s3['signed_at'])->format('d/m/Y') : '–' }}</td>
+      <td>{{ !empty($s3['remarks']) ? $s3['remarks'] : '–' }}</td>
     </tr>
   </tbody>
 </table>

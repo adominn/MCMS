@@ -14,7 +14,7 @@
   </div>
   <div class="act" style="gap:8px">
     <a class="btn ter sm" href="{{ route('completion.signoff.show', $o->id) }}">{{ __('Coordinator sign-off') }}</a>
-    <a class="btn ter sm" href="{{ route('results.cohort', $o->id) }}">{{ __('Results') }}</a>
+    <a class="btn ter sm" href="{{ route('ucreds') }}">{{ __('UCred Import') }}</a>
     <a class="btn ter sm" href="{{ route('offerings.show', $o->id) }}">{{ __('Cohort overview') }}</a>
   </div>
 </div>

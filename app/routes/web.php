@@ -69,6 +69,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/users/{user}', [UserAdminController::class, 'show'])->name('users.show');
         Route::post('/users/{user}/roles', [UserAdminController::class, 'assign'])->name('users.assign');
         Route::post('/users/{user}/roles/{assignment}/revoke', [UserAdminController::class, 'revoke'])->name('users.revoke');
+        Route::post('/users/{user}/authorities', [UserAdminController::class, 'assignAuthority'])->name('users.authorities.assign');
+        Route::post('/users/{user}/authorities/{authority}/revoke', [UserAdminController::class, 'revokeAuthority'])->name('users.authorities.revoke');
         Route::post('/users/{user}/status/{to}', [UserAdminController::class, 'setStatus'])->name('users.status');
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
         Route::get('/settings/{key}', [SettingsController::class, 'history'])->where('key', '[a-z_.]+')->name('settings.history');

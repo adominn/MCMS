@@ -13,7 +13,7 @@
     <div class="sub">{{ __('Course Coordinator / Lecturer Verification') }} &middot; {{ strtoupper($o->category) }}</div>
   </div>
   <div class="act" style="gap:8px">
-    <a class="btn ter sm" href="{{ route('results.cohort', $o->id) }}">{{ __('Results') }}</a>
+    <a class="btn ter sm" href="{{ route('ucreds') }}">{{ __('UCred Import') }}</a>
     <a class="btn ter sm" href="{{ route('cohorts.credits', $o->id) }}">{{ __('Cohort ACR progress') }}</a>
     <a class="btn ter sm" href="{{ route('offerings.show', $o->id) }}">{{ __('Cohort overview') }}</a>
   </div>

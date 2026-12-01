@@ -26,6 +26,7 @@
     </div>
     <div class="act-right">
       <a class="btn ter sm" href="{{ route('public.verify.show', $c->public_code) }}" target="_blank">{{ __('Public page') }}</a>
+      <a class="btn ter sm" href="{{ route('credentials.admin.mms', $c->id) }}" target="_blank">{{ __('MMS Statement') }}</a>
       <a class="btn ter sm" href="{{ route('credentials.admin.sheet', $c->id) }}" target="_blank">{{ __('Printable sheet') }}</a>
     </div>
   </div>

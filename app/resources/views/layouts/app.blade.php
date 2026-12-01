@@ -101,7 +101,7 @@
       ['Teaching', 'My tasks', 'tasks', ['tasks*'], 'home'],
       ['Teaching', 'My micro-credentials', 'mcs', ['mcs*'], 'list'],
       ['Teaching', 'Proposals and versions', 'proposals', ['proposals*', 'comments.respond*'], 'edit'],
-      ['Teaching', 'Cohorts and results', 'offerings', ['offerings*', 'results.cohort*', 'results.save*', 'results.flag*', 'completion.signoff*', 'cohorts.credits*'], 'cap'],
+      ['Teaching', 'Cohorts and results', 'offerings', ['offerings*', 'ucreds*', 'completion.signoff*', 'cohorts.credits*'], 'cap'],
       ['Teaching', 'Invitations & reviews', 'reviews', ['reviews*'], 'check'],
       ['Quality', 'Quality review (CQI)', 'monitoring', ['monitoring*', 'cqi*', 'reviews.periodic*', 'suspensions*'], 'chart'],
       ['Quality', 'QV evidence', 'quality', ['quality*'], 'shield'],

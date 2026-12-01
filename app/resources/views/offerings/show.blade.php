@@ -227,12 +227,10 @@
     </div>
     <div class="act-right">
       @if($isOwnerLecturer)
-        <a class="btn ter sm" href="{{ route('results.cohort', $o->id) }}">{{ __('Results') }}</a>
-        <a class="btn ter sm" href="{{ route('completion.signoff.show', $o->id) }}">{{ __('Coordinator sign-off') }}</a>
+        <a class="btn ter sm" href="{{ route('ucreds') }}">{{ __('Import UCred Marks') }}</a>
         <a class="btn ter sm" href="{{ route('cohorts.credits', $o->id) }}">{{ __('Cohort ACR progress') }}</a>
       @elseif($dean)
-        <a class="btn ter sm" href="{{ route('results.verify', $o->id) }}">{{ __('Results') }}</a>
-        <a class="btn ter sm" href="{{ route('completion.show', $o->id) }}">{{ __('Confirm completion') }}</a>
+        <a class="btn ter sm" href="{{ route('completion.show', $o->id) }}">{{ __('Cohort completion') }}</a>
       @endif
       @if(!$isSupport)
         <a class="btn ter sm" href="{{ route('offerings.participants', $o->id) }}">{{ __('Participants') }}</a>

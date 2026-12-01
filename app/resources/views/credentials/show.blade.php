@@ -37,6 +37,7 @@
       <span class="tag {{ $live ? 'ok' : 'err' }}">{{ __($label) }}</span>
       @if($live)
         <a class="btn" href="{{ route('credentials.certificate', $c->id) }}">{{ __('Download certificate (PDF)') }}</a>
+        <a class="btn ter" href="{{ route('credentials.mms', $c->id) }}" target="_blank">{{ __('MMS Statement') }}</a>
         <a class="btn ter" href="{{ route('credentials.sheet', $c->id) }}">{{ __('Printable sheet') }}</a>
       @endif
     </div>

@@ -28,9 +28,59 @@
       <a class="btn ter sm" href="{{ route('quality') }}">&larr; {{ __('All Quality Verification') }}</a>
     </div>
     <div class="act-right">
-      @if($rec && in_array($rec->status, ['ready', 'submitted', 'verified'], true))
-        <a class="btn ter sm" href="{{ route('quality.package', $m->id) }}">{{ __('Open submission package') }}</a>
+      @if($rec)
+        <a class="btn ter sm" href="{{ route('quality.package', ['mc' => $m->id, 'cycle' => $rec->cycle_no]) }}">
+          {{ $rec->status === 'preparing' ? __('Preview package') : __('Open submission package') }}
+        </a>
+      @elseif($standing)
+        <a class="btn ter sm" href="{{ route('quality.package', ['mc' => $m->id, 'cycle' => $standing->cycle_no]) }}">
+          {{ __('Open verified package') }}
+        </a>
       @endif
+    </div>
+  </div>
+</div>
+
+{{-- Pinned SAMC Information & Application Status (D1 Summary Card) --}}
+<div class="panel" style="margin-bottom:20px">
+  <div class="hd">
+    <h2>{{ __('SAMC Information & Application Status') }}</h2>
+    @if($rec)
+      <span class="r"><x-pill :s="__(config('qv.status')[$rec->status] ?? $rec->status)" /></span>
+    @elseif($standing)
+      <span class="r"><span class="tag ok">{{ __('Quality-Verified') }}</span></span>
+    @endif
+  </div>
+  <div class="bd">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:16px">
+      <div>
+        <div class="muted s" style="font-size:11px;text-transform:uppercase;font-weight:600">{{ __('SAMC & Discipline') }}</div>
+        <div style="font-weight:600;font-size:14px;color:var(--ink);margin-top:2px">{{ $isMs ? ($v->name_ms ?? $v->name_en) : ($v->name_en ?? $m->name_en) }}</div>
+        <div class="small muted" style="margin-top:3px">
+          {{ __('Version') }} {{ $v->version_no ?? 1 }} &middot; <x-cat c="samc" />
+          @if(!empty($v->discipline)) &middot; {{ $v->discipline }}@endif
+        </div>
+      </div>
+      <div>
+        <div class="muted s" style="font-size:11px;text-transform:uppercase;font-weight:600">{{ __('Provider / PTj & Coordinator') }}</div>
+        <div style="font-weight:600;font-size:14px;color:var(--ink);margin-top:2px">{{ $ptj->name ?? $ptj->code ?? '—' }}</div>
+        <div class="small muted" style="margin-top:3px">{{ $owner->name ?? ($m->lecturer_name ?? '—') }}</div>
+      </div>
+      <div>
+        <div class="muted s" style="font-size:11px;text-transform:uppercase;font-weight:600">{{ __('SLT, Proposed Credit & MQF') }}</div>
+        <div style="font-weight:600;font-size:14px;color:var(--ink);margin-top:2px">
+          {{ $actualSlt ? $actualSlt . ' ' . __('hours') : '—' }}
+          @if(!empty($v->proposed_credit)) &middot; {{ mcms_num($v->proposed_credit) }} {{ __('credits') }}@endif
+        </div>
+        <div class="small muted" style="margin-top:3px">
+          {{ !empty($v->proposed_mqf_level) ? __('Proposed MQF Level :lvl', ['lvl' => $v->proposed_mqf_level]) : __('Proposed MQF level not set') }}
+        </div>
+      </div>
+      <div>
+        <div class="muted s" style="font-size:11px;text-transform:uppercase;font-weight:600">{{ __('Evidence Cohort & Mechanism') }}</div>
+        <div style="font-weight:600;font-size:14px;color:var(--ink);margin-top:2px">{{ ($rec->evidence_cohort ?? null) ?: __('Not set') }}</div>
+        <div class="small muted" style="margin-top:3px">{{ ($rec->qvc_mechanism ?? null) ?: __('QVC / mechanism not set') }}</div>
+      </div>
     </div>
   </div>
 </div>
@@ -319,8 +369,8 @@
 
     <div class="sr-only" aria-live="polite" data-tab-live></div>
 
-    {{-- Single Form Spanning Evidence Tabs 1–6 (zero data loss across tab switches) --}}
-    <form method="post" action="{{ route('quality.evidence', $m->id) }}" id="evidence" data-inplace>
+    {{-- Single Form Spanning Evidence Tabs 1–6 (zero data loss across tab switches; multipart for file uploads) --}}
+    <form method="post" action="{{ route('quality.evidence', $m->id) }}" id="evidence" enctype="multipart/form-data">
       @csrf
       <input type="hidden" name="active_tab" data-active-tab-input value="{{ $defaultQvTab }}">
 
@@ -406,15 +456,41 @@
                   </td>
                   <td>
                     @if($isLinked)
-                      <span style="font-size:13px">{{ $e->file_ref }}</span>
+                      <div style="font-size:13px">{{ $e->file_ref }}</div>
+                      @if(!empty($linkUrls[$k]))
+                        <div style="margin-top:3px">
+                          <a href="{{ $linkUrls[$k]['url'] }}" target="_blank" class="small" style="font-weight:600">{{ $linkUrls[$k]['label'] }} &nearr;</a>
+                        </div>
+                      @endif
+                      @if(!empty($e?->file_path))
+                        <div style="margin-top:4px;font-size:12px">
+                          <span class="muted">{{ __('Uploaded:') }}</span>
+                          <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $k, 'cycle' => $rec->cycle_no]) }}" target="_blank" style="font-weight:600">{{ basename($e->file_path) }} &nearr;</a>
+                        </div>
+                      @endif
+                      @if($canEditEvidence)
+                        <div style="margin-top:6px">
+                          <input type="file" name="upload[{{ $k }}]" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" aria-label="Upload supporting file for {{ $label }}" style="font-size:11.5px;width:100%">
+                        </div>
+                      @endif
                     @elseif($canEditEvidence)
-                      <input type="text" name="file[{{ $k }}]" value="{{ $e->file_ref ?? '' }}" aria-label="File reference for {{ $label }}" placeholder="{{ __('File or document ref') }}">
+                      @if(!empty($e?->file_path))
+                        <div style="margin-bottom:6px;font-size:12px">
+                          <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $k, 'cycle' => $rec->cycle_no]) }}" target="_blank" style="font-weight:600">{{ basename($e->file_path) }} &nearr;</a>
+                        </div>
+                      @endif
+                      <input type="text" name="file[{{ $k }}]" value="{{ $e->file_ref ?? '' }}" aria-label="File reference for {{ $label }}" placeholder="{{ __('File ref or URL') }}" style="margin-bottom:4px">
+                      <input type="file" name="upload[{{ $k }}]" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" aria-label="Upload file for {{ $label }}" style="font-size:11.5px;width:100%">
                     @else
-                      <span style="font-size:13px">{{ $e->file_ref ?: '—' }}</span>
+                      @if(!empty($e?->file_path))
+                        <a href="{{ route('quality.evidence.file', ['mc' => $m->id, 'item' => $k, 'cycle' => $rec->cycle_no]) }}" target="_blank" style="font-size:13px;font-weight:600">{{ basename($e->file_path) }} &nearr;</a>
+                      @else
+                        <span style="font-size:13px">{{ $e->file_ref ?: '—' }}</span>
+                      @endif
                     @endif
                   </td>
                   <td>
-                    @if($canEditEvidence && ! $isLinked)
+                    @if($canEditEvidence)
                       <input type="text" name="notes[{{ $k }}]" value="{{ $e->notes ?? '' }}" aria-label="Notes for {{ $label }}" placeholder="{{ __('Optional notes') }}">
                     @else
                       <span style="font-size:13px">{{ $e->notes ?: '—' }}</span>
@@ -513,6 +589,11 @@
       {{-- Readiness Decision --}}
       <div id="readiness" style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border)">
         <h3 style="margin:0 0 12px">{{ __('Readiness decision') }}</h3>
+        @if(($overallEvTotal - $overallEvDone) > 0 && in_array($rec->status, ['preparing', 'ready'], true))
+          <div class="note warn" style="margin-bottom:12px">
+            {{ __(':count evidence checklist item(s) are still marked Not yet across Tabs 1–6. Review and complete them before confirming Ready to submit.', ['count' => $overallEvTotal - $overallEvDone]) }}
+          </div>
+        @endif
         @if($rec->readiness_decision)
           <div style="background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-sm,4px);padding:12px;margin-bottom:12px">
             <div style="margin-bottom:6px">
@@ -520,8 +601,18 @@
               @if($rec->target_date)
                 &middot; <span class="muted">{{ __('target date :date', ['date' => \Carbon\Carbon::parse($rec->target_date)->format('d/m/Y')]) }}</span>
               @endif
+              @if($rec->evidence_cohort || $rec->qvc_mechanism)
+                <div class="s muted" style="margin-top:4px">
+                  @if($rec->evidence_cohort)<span>{{ __('Evidence cohort:') }} <b>{{ $rec->evidence_cohort }}</b></span>@endif
+                  @if($rec->evidence_cohort && $rec->qvc_mechanism) &middot; @endif
+                  @if($rec->qvc_mechanism)<span>{{ __('QVC / mechanism:') }} <b>{{ $rec->qvc_mechanism }}</b></span>@endif
+                </div>
+              @endif
               @if($rec->readiness_missing)
                 <div class="s err" style="margin-top:4px">{{ __('Missing: :missing', ['missing' => $rec->readiness_missing]) }}</div>
+              @endif
+              @if($rec->d9_required_actions)
+                <div class="s" style="margin-top:4px"><b>{{ __('Required actions:') }}</b> {{ $rec->d9_required_actions }}</div>
               @endif
             </div>
             <div>
@@ -556,7 +647,21 @@
                   <input id="missing" name="missing" type="text" value="{{ $rec->readiness_missing }}">
                 </div>
               </div>
-              <button type="submit" class="btn sm">{{ __('Record decision') }}</button>
+              <div class="form-grid cols-3" style="margin-top:10px">
+                <div class="field">
+                  <label for="evidence_cohort">{{ __('Completed evidence cohort') }}</label>
+                  <input id="evidence_cohort" name="evidence_cohort" type="text" value="{{ $rec->evidence_cohort }}" placeholder="{{ __('e.g. Cohort 2026/1 (Completed)') }}">
+                </div>
+                <div class="field">
+                  <label for="qvc_mechanism">{{ __('QVC / referenced mechanism') }}</label>
+                  <input id="qvc_mechanism" name="qvc_mechanism" type="text" value="{{ $rec->qvc_mechanism }}" placeholder="{{ __('e.g. MQA / QVC') }}">
+                </div>
+                <div class="field">
+                  <label for="required_actions">{{ __('Required actions') }}</label>
+                  <input id="required_actions" name="required_actions" type="text" value="{{ $rec->d9_required_actions }}" placeholder="{{ __('Corrections or next steps before submission') }}">
+                </div>
+              </div>
+              <button type="submit" class="btn sm" style="margin-top:10px">{{ __('Record decision') }}</button>
             </form>
           @else
             <details class="fold" style="margin-top:12px">
@@ -581,7 +686,21 @@
                     <input id="missing" name="missing" type="text" value="{{ $rec->readiness_missing }}">
                   </div>
                 </div>
-                <button type="submit" class="btn sm">{{ __('Update decision') }}</button>
+                <div class="form-grid cols-3" style="margin-top:10px">
+                  <div class="field">
+                    <label for="evidence_cohort_rev">{{ __('Completed evidence cohort') }}</label>
+                    <input id="evidence_cohort_rev" name="evidence_cohort" type="text" value="{{ $rec->evidence_cohort }}" placeholder="{{ __('e.g. Cohort 2026/1 (Completed)') }}">
+                  </div>
+                  <div class="field">
+                    <label for="qvc_mechanism_rev">{{ __('QVC / referenced mechanism') }}</label>
+                    <input id="qvc_mechanism_rev" name="qvc_mechanism" type="text" value="{{ $rec->qvc_mechanism }}" placeholder="{{ __('e.g. MQA / QVC') }}">
+                  </div>
+                  <div class="field">
+                    <label for="required_actions_rev">{{ __('Required actions') }}</label>
+                    <input id="required_actions_rev" name="required_actions" type="text" value="{{ $rec->d9_required_actions }}" placeholder="{{ __('Corrections or next steps before submission') }}">
+                  </div>
+                </div>
+                <button type="submit" class="btn sm" style="margin-top:10px">{{ __('Update decision') }}</button>
               </form>
             </details>
           @endif
@@ -595,6 +714,84 @@
             <button type="submit" class="btn sm primary">{{ __('Confirm readiness decision') }}</button>
           </form>
         @endif
+      </div>
+
+      {{-- D10. Confirmation Sign-Off (3 Roles) --}}
+      @php
+        $signoffs = json_decode($rec->d10_signoffs ?? '[]', true) ?: [];
+        $canSignEditable = in_array($rec->status, ['preparing', 'ready'], true);
+        $isQaSigner = auth()->user()->hasAnyRole('qa_officer', 'codl_admin');
+        $d10Rows = [
+          'coordinator' => [
+            'title' => __('SAMC Coordinator'),
+            'sub' => __('Course Coordinator'),
+            'can_sign' => $canSignEditable && $canEditEvidence,
+          ],
+          'faculty_rep' => [
+            'title' => __('PTj / Faculty Representative'),
+            'sub' => __('Dean / Deputy Dean'),
+            'can_sign' => $canSignEditable && $dd,
+          ],
+          'qa_authority' => [
+            'title' => __('Quality Assurance / Secretariat'),
+            'sub' => __('QA Officer / CODL Secretariat'),
+            'can_sign' => $canSignEditable && $isQaSigner,
+          ],
+        ];
+      @endphp
+      <div id="signoffs" style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border)">
+        <h3 style="margin:0 0 4px">{{ __('Confirmation sign-off (3 roles)') }}</h3>
+        <p class="muted small" style="margin:0 0 12px">{{ __('Each authorised role records their confirmation prior to QVC/MQA submission.') }}</p>
+        <table class="checklist-table" data-plain>
+          <thead>
+            <tr>
+              <th style="width:24%">{{ __('Role') }}</th>
+              <th style="width:24%">{{ __('Name / Position') }}</th>
+              <th style="width:14%">{{ __('Status') }}</th>
+              <th style="width:12%">{{ __('Date') }}</th>
+              <th style="width:26%">{{ __('Remarks / Action') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($d10Rows as $rKey => $rDef)
+              @php
+                $sRec = $signoffs[$rKey] ?? null;
+                $isSigned = !empty($sRec['signed_at']) || ($rKey === 'faculty_rep' && !empty($rec->readiness_confirmed_at));
+                $sDate = !empty($sRec['signed_at']) ? $sRec['signed_at'] : ($rKey === 'faculty_rep' ? ($rec->readiness_confirmed_at ?? null) : null);
+              @endphp
+              <tr>
+                <td>
+                  <b>{{ $rDef['title'] }}</b>
+                  <div class="small muted">{{ $rDef['sub'] }}</div>
+                </td>
+                <td>
+                  @if($isSigned && !empty($sRec['name']))
+                    <b>{{ $sRec['name'] }}</b>
+                    @if(!empty($sRec['position']))<div class="small muted">{{ $sRec['position'] }}</div>@endif
+                  @else
+                    <span class="muted">—</span>
+                  @endif
+                </td>
+                <td>
+                  <span class="tag {{ $isSigned ? 'ok' : 'warn' }}">{{ $isSigned ? __('Confirmed') : __('Pending') }}</span>
+                </td>
+                <td>{{ $sDate ? \Carbon\Carbon::parse($sDate)->format('d/m/Y') : '—' }}</td>
+                <td>
+                  @if($rDef['can_sign'])
+                    <form method="post" action="{{ route('quality.signoff', $m->id) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0" data-inplace>
+                      @csrf
+                      <input type="hidden" name="role" value="{{ $rKey }}">
+                      <input type="text" name="remarks" value="{{ $sRec['remarks'] ?? '' }}" placeholder="{{ __('Remarks (optional)') }}" style="flex:1;min-width:120px;height:30px;font-size:12px">
+                      <button type="submit" class="btn sm {{ $isSigned ? 'ter' : '' }}">{{ $isSigned ? __('Update') : __('Sign off') }}</button>
+                    </form>
+                  @else
+                    <span style="font-size:13px">{{ !empty($sRec['remarks']) ? $sRec['remarks'] : '—' }}</span>
+                  @endif
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
       </div>
 
       {{-- Submission to QVC/MQA (hidden from non-acting roles while still preparing) --}}
@@ -690,6 +887,7 @@
                 <th>{{ __('Status') }}</th>
                 <th>{{ __('Reference') }}</th>
                 <th>{{ __('Valid') }}</th>
+                <th>{{ __('Package') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -699,6 +897,7 @@
                   <td>{{ __(config('qv.status')[$h->status] ?? $h->status) }}</td>
                   <td>{{ $h->qv_reference ?? $h->submitted_ref ?: '—' }}</td>
                   <td>@if($h->valid_until){{ \Carbon\Carbon::parse($h->valid_from)->format('d/m/Y') }} {{ __('to') }} {{ \Carbon\Carbon::parse($h->valid_until)->format('d/m/Y') }}@else—@endif</td>
+                  <td><a class="btn ter sm" href="{{ route('quality.package', ['mc' => $m->id, 'cycle' => $h->cycle_no]) }}">{{ __('View package') }}</a></td>
                 </tr>
               @endforeach
             </tbody>
@@ -744,4 +943,16 @@
     </div>
   </div>
 @endif
+
+{{-- Important Notice (Nota Penting) --}}
+<div class="panel" style="margin-top:20px;background:#edf4ff;border:1.5px solid #0052ff">
+  <div class="bd" style="padding:14px 18px">
+    <div style="font-weight:700;font-size:12px;color:#0043ce;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">
+      {{ __('Important Notice') }}
+    </div>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#090a0f">
+      {{ __('Fulfilling the minimum 40 hours SLT, preparing complete evidence, or receiving internal UTeM approval does not by itself confer academic credit value, MQF level, or Quality-Verified status. Credit value, MQF level, and QV status may only be stated as verified after an official QV decision is obtained. QV status also does not grant automatic credit transfer; credit recognition remains subject to the evaluation and approval of the receiving institution.') }}
+    </p>
+  </div>
+</div>
 @endsection

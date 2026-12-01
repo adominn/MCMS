@@ -138,6 +138,83 @@ final class CredentialController
         return view('credentials.certificate', ['c' => $c, 'x' => json_decode($c->content, true), 'lang' => $lang, 'qr' => Qr::svg($url, 120), 'url' => $url]);
     }
 
+    // Malaysian Micro-Credential Statement (MMS) per MQA GGP Appendix 2 (D-82).
+    public function mms(Request $request, int $id)
+    {
+        $c = $this->accessible($request, $id);
+
+        return $this->renderMms($c);
+    }
+
+    public function publicMms(string $code)
+    {
+        $c = DB::table('credentials')->where('public_code', $code)->first() ?? abort(404);
+
+        return $this->renderMms($c);
+    }
+
+    private function renderMms(object $c)
+    {
+        $x = json_decode((string) $c->content, true) ?: [];
+        $url = CredentialUrl::publicVerifyUrl($c->public_code);
+
+        $ar = DB::table('enrolments as e')
+            ->join('users as u', 'u.id', '=', 'e.user_id')
+            ->join('offerings as o', 'o.id', '=', 'e.offering_id')
+            ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')
+            ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+            ->leftJoin('achievement_records as ar', 'ar.enrolment_id', '=', 'e.id')
+            ->leftJoin('parent_courses as pc', 'pc.id', '=', 'v.parent_course_id')
+            ->leftJoin('programmes as prog', 'prog.id', '=', 'pc.programme_id')
+            ->where('e.id', $c->enrolment_id)
+            ->first([
+                'u.name as learner_name', 'u.institution_id as learner_id',
+                'v.name_en', 'v.name_ms', 'v.delivery_mode', 'v.offering_period',
+                'v.planned_slt', 'v.proposed_credit', 'v.proposed_mqf_level', 'v.target_group',
+                'v.is_practical_exempt', 'm.category', 'm.id as mc_id', 'v.id as mc_version_id',
+                'pc.code as parent_code', 'pc.name as parent_name',
+                'prog.name as programme_name', 'prog.mqf_level as prog_mqf_level',
+                'ar.final_result', 'ar.completed_on',
+            ]);
+
+        $slt = (int) (DB::table('mc_modules')->where('mc_version_id', $ar->mc_version_id ?? 0)->sum('slt_hours') ?: ($ar->planned_slt ?? 0));
+        $credits = ($ar && $ar->category !== 'mce')
+            ? \App\Modules\Curriculum\SltCalculator::computeCredit($slt, (bool) ($ar->is_practical_exempt ?? false))
+            : 0;
+        $los = DB::table('learning_outcomes')->where('mc_version_id', $ar->mc_version_id ?? 0)->orderBy('sort_order')->pluck('text_en')->filter()->values()->all();
+        $comps = DB::table('assessment_components')->where('mc_version_id', $ar->mc_version_id ?? 0)->orderBy('id')->get();
+        $assessments = $comps->map(fn ($comp) => rtrim(rtrim(number_format((float) $comp->weight_percent, 1), '0'), '.').'% '.($comp->name_en ?: 'Assessment'))->all();
+        $finalResult = json_decode((string) ($ar->final_result ?? '{}'), true) ?: [];
+        $grade = $finalResult['grade'] ?? $finalResult['letter'] ?? ($x['grade'] ?? 'Pass');
+
+        return view('credentials.mms', [
+            'c' => $c,
+            'qr' => Qr::svg($url, 96),
+            'url' => $url,
+            'category' => $ar->category ?? ($x['category'] ?? 'umc'),
+            'learnerName' => $ar->learner_name ?? ($x['participant']['name'] ?? '-'),
+            'learnerId' => $ar->learner_id ?? ($x['participant']['matric'] ?? '-'),
+            'courseName' => $ar->name_en ?? ($x['name']['en'] ?? 'Micro-Credential'),
+            'programmeOrigin' => $ar && $ar->programme_name ? $ar->programme_name.' ('.$ar->parent_code.')' : null,
+            'creditTransferTarget' => $ar->programme_name ?? null,
+            'instructionLanguage' => 'English / Bahasa Melayu',
+            'deliveryMode' => $ar->delivery_mode ?? 'Online & Blended Learning',
+            'studyMode' => 'Open and Distance Learning / Flexible',
+            'courseLevel' => ($ar->proposed_mqf_level ?? $ar->prog_mqf_level ?? null) ? 'MQF Level '.($ar->proposed_mqf_level ?? $ar->prog_mqf_level) : null,
+            'credits' => $credits,
+            'slt' => $slt,
+            'duration' => $ar->offering_period ?? 'Modular',
+            'enrolmentReq' => $ar->target_group ?? 'Open to eligible learners',
+            'outcomes' => $los ?: ($x['outcomes'] ?? []),
+            'assessments' => $assessments,
+            'gradeDisplay' => $grade.' (A+ to F, 0–100)',
+            'qaText' => 'Malaysian Qualifications Agency (MQA) / UTeM Internal Quality Assurance',
+            'awardDate' => $c->issued_at ? \Carbon\Carbon::parse($c->issued_at)->format('d F Y') : today()->format('d F Y'),
+            'signatory' => 'Deputy Vice-Chancellor (Academic & International), UTeM',
+            'verifyContact' => 'codl@utem.edu.my',
+        ]);
+    }
+
     // Digital Credential printable sheet (A4, Open Badges 3.0 / W3C Verifiable Credential data model 2.0)
     public function sheet(Request $request, int $id)
     {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Learning;
 
 use App\Models\User;
+use App\Modules\Achievement\Completion;
+use App\Modules\Achievement\Events\CompletionConfirmed;
 use App\Modules\Core\Tasks;
 use App\Modules\Notifications\Notifier;
 use App\Modules\Offering\OfferingStatus;
@@ -153,27 +155,58 @@ final class UcredsController
             $this->tellLecturer($o, $f->kind, $staged, $result['errors']);
         });
 
-        return redirect()->route('ucreds.report', $id)->with('status', 'Staged '.count($result['rows']).' rows. Nothing becomes an achievement until the deputy dean verifies the results.');
+        return redirect()->route('ucreds.report', $id)->with('status', __('Committed :count rows from UCred CSV and ran automatic completion.', ['count' => count($result['rows'])]));
     }
 
     // ---- helpers
 
-    /** Imported results are Provisional and create no achievement, badge or credential (FR-114, BR-20). */
+    /** Imported results are verified automatically (held if open discrepancy) and trigger auto-completion (D-78). */
     private function stageResults(object $f, object $o, array $rows, User $by): int
     {
         $components = Template::components($o->mc_version_id);
         foreach ($rows as $row) {
+            $eid = (int) $row['_enrolment_db_id'];
+            $hasOpenCase = DB::table('integrity_cases')->where('enrolment_id', $eid)->where('status', 'open')->exists();
+            $rowStatus = $hasOpenCase ? 'held' : 'verified';
+
             foreach ($components as $c) {
-                $existing = DB::table('assessment_results')->where('enrolment_id', $row['_enrolment_db_id'])->where('assessment_component_id', $c->id)->first();
-                $values = ['score' => $row[Template::key($c)], 'source' => 'import', 'import_file_id' => $f->id, 'entered_by' => $by->id, 'updated_at' => now()];
+                $existing = DB::table('assessment_results')->where('enrolment_id', $eid)->where('assessment_component_id', $c->id)->first();
+                $values = [
+                    'score' => $row[Template::key($c)],
+                    'source' => 'import',
+                    'import_file_id' => $f->id,
+                    'entered_by' => $by->id,
+                    'status' => $rowStatus,
+                    'verified_by' => $hasOpenCase ? null : $by->id,
+                    'verified_at' => $hasOpenCase ? null : now(),
+                    'updated_at' => now(),
+                ];
                 $existing
                     ? DB::table('assessment_results')->where('id', $existing->id)->update($values)
-                    : DB::table('assessment_results')->insert($values + ['enrolment_id' => $row['_enrolment_db_id'], 'assessment_component_id' => $c->id, 'status' => 'provisional', 'created_at' => now()]);
+                    : DB::table('assessment_results')->insert($values + ['enrolment_id' => $eid, 'assessment_component_id' => $c->id, 'created_at' => now()]);
             }
-            DB::table('enrolments')->where('id', $row['_enrolment_db_id'])->update(['progress_percent' => (int) $row['progress_percent'], 'modules_completed' => (int) $row['modules_completed']]);
-        }
-        if ($rows) {
-            Tasks::open('lecturer', 'results_entry', $o->id, 'Complete the results: '.$o->name_en.' '.$o->cohort_name, "/offerings/{$o->id}/results", userId: $o->owner_id, area: 'results');
+
+            DB::table('enrolments')->where('id', $eid)->update([
+                'progress_percent' => (int) $row['progress_percent'],
+                'modules_completed' => (int) $row['modules_completed'],
+            ]);
+
+            // Auto-completion (D-78): no DD confirmation required; held only on open discrepancy.
+            if (! $hasOpenCase && Completion::check($eid)['met']) {
+                Completion::record($eid);
+                DB::table('achievement_records')->where('enrolment_id', $eid)->update([
+                    'completion_status' => 'complete',
+                    'completed_on' => today(),
+                    'final_result' => json_encode(Completion::finalResult($eid)),
+                    'coordinator_signed_by' => $by->id,
+                    'coordinator_signed_at' => now(),
+                    'coordinator_remarks' => 'Auto-completed from UCred CSV import.',
+                    'confirmed_by' => $by->id,
+                    'confirmed_at' => now(),
+                ]);
+                DB::table('enrolments')->where('id', $eid)->update(['status' => 'completed', 'updated_at' => now()]);
+                event(new CompletionConfirmed($eid, $by->id));
+            }
         }
 
         return count($rows);
@@ -200,14 +233,26 @@ final class UcredsController
 
     private function offerings()
     {
-        return DB::table('offerings as o')->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')->whereIn('o.status', ['running', 'ended', 'open', 'ready'])->orderByDesc('o.start_date')
+        $user = request()->user();
+        return DB::table('offerings as o')
+            ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')
+            ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+            ->whereIn('o.status', ['running', 'ended', 'open', 'ready'])
+            ->when($user && ! $user->hasAnyRole('codl_admin'), fn ($q) => $q->where('m.owner_id', $user->id))
+            ->orderByDesc('o.start_date')
             ->select('o.id', 'o.cohort_name', 'o.status', 'v.name_en');
     }
 
     private function offering(int $id): object
     {
-        return DB::table('offerings as o')->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')->where('o.id', $id)
+        $o = DB::table('offerings as o')->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')->where('o.id', $id)
             ->first(['o.*', 'v.name_en', 'm.owner_id']) ?? abort(404);
+        $user = request()->user();
+        if ($user && ! $user->hasAnyRole('codl_admin') && (int) $o->owner_id !== (int) $user->id) {
+            abort(403, 'You can only import UCred marks for your own offerings.');
+        }
+
+        return $o;
     }
 
     private function field(string $v): string

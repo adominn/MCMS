@@ -31,6 +31,8 @@ final class UserAdminController
         return view('admin.users.show', [
             'person' => $user,
             'assignments' => $user->roleAssignments()->orderByDesc('id')->get(),
+            'authorities' => $user->authorities()->orderByDesc('id')->get(),
+            'authorityLevels' => AuthorityLevel::cases(),
             'ptjs' => DB::table('ptjs')->orderBy('code')->get(),
             'roles' => Role::assignableCases(),
         ]);
@@ -146,6 +148,63 @@ final class UserAdminController
         });
 
         return redirect()->route('users.show', $user)->with('status', $to === 'inactive' ? 'Account deactivated.' : 'Account reactivated.');
+    }
+
+    public function assignAuthority(Request $request, User $user)
+    {
+        $d = $request->validate([
+            'authority_level' => ['required', Rule::enum(AuthorityLevel::class)],
+            'ptj_id' => ['nullable', 'exists:ptjs,id'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'reason' => ['required', 'string', 'min:5', 'max:255'],
+        ]);
+
+        $level = AuthorityLevel::from($d['authority_level']);
+
+        DB::transaction(function () use ($d, $level, $user, $request) {
+            $auth = UserAuthority::create([
+                'user_id' => $user->id,
+                'authority_level' => $level->value,
+                'ptj_id' => ! empty($d['ptj_id']) ? (int) $d['ptj_id'] : null,
+                'assigned_by' => $request->user()?->id,
+                'starts_at' => $d['starts_at'] ?? null,
+                'ends_at' => $d['ends_at'] ?? null,
+                'reason' => $d['reason'],
+            ]);
+
+            $this->audit->record(
+                'authority.assigned',
+                $auth,
+                after: [
+                    'user_id' => $user->id,
+                    'authority_level' => $level->value,
+                    'ptj_id' => ! empty($d['ptj_id']) ? (int) $d['ptj_id'] : null,
+                ],
+                reason: $d['reason']
+            );
+        });
+
+        return redirect()->route('users.show', $user)->with('status', __('Authority level assigned: :name', ['name' => $level->label()]));
+    }
+
+    public function revokeAuthority(Request $request, User $user, UserAuthority $authority)
+    {
+        abort_if((int) $authority->user_id !== (int) $user->id, 404);
+        $d = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:255']]);
+
+        DB::transaction(function () use ($authority, $d) {
+            $authority->update(['revoked_at' => now()]);
+            $this->audit->record(
+                'authority.revoked',
+                $authority,
+                before: ['revoked_at' => null],
+                after: ['revoked_at' => now()->toDateTimeString()],
+                reason: $d['reason']
+            );
+        });
+
+        return redirect()->route('users.show', $user)->with('status', __('Authority level revoked.'));
     }
 
     private function scopeText(array $d): string

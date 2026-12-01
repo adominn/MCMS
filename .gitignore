@@ -33,6 +33,7 @@ Document/**/*.headings.json
 # Test-generated uploads
 app/public/uploads/badges/badge-*.png
 app/storage/app/transfers/
+app/storage/app/qv/
 
 # App dependencies & local environment
 app/.env

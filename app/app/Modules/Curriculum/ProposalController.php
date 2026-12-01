@@ -179,6 +179,9 @@ final class ProposalController
                 'parentCourses' => DB::table('parent_courses as c')->leftJoin('programmes as p', 'p.id', '=', 'c.programme_id')->orderBy('c.code')->get(['c.id', 'c.code', 'c.name', 'c.credit', 'c.slt_hours', 'p.name as programme', 'p.accreditation_status']),
                 'canChangeCategory' => in_array($v->status, ['draft', 'returned'], true) && $v->category_status !== 'confirmed',
             ],
+            'justification' => [
+                'industryDocs' => IndustryEvidenceDocument::where('mc_version_id', $id)->orderByDesc('evidence_date')->get(),
+            ],
             'outcomes' => [
                 'los' => DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get(),
                 'course' => $v->parent_course_id ? DB::table('parent_courses')->find($v->parent_course_id) : null,
@@ -189,6 +192,7 @@ final class ProposalController
                 'activities' => DB::table('mc_module_activities as a')->join('mc_modules as m', 'm.id', '=', 'a.mc_module_id')->where('m.mc_version_id', $id)->select('a.*')->orderBy('a.id')->get()->groupBy('mc_module_id'),
                 'los' => DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get(),
                 'minSamcSlt' => (int) $this->settings->get('slt.min_hours_samc'),
+                'creditStep' => max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40)),
             ],
             'assessment' => ['los' => DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get(),
                 'comps' => DB::table('assessment_components')->where('mc_version_id', $id)->orderBy('id')->get(),
@@ -502,6 +506,79 @@ final class ProposalController
         return response()->file($path);
     }
 
+    public function storeIndustryEvidence(Request $request, int $id)
+    {
+        $v = $this->own($request, $id);
+        abort_unless(in_array($v->status, ['draft', 'returned'], true), 403, 'Locked after submission.');
+
+        $d = $request->validate([
+            'title' => 'required|string|max:180',
+            'source_name' => 'required|string|max:180',
+            'evidence_date' => 'required|date|before_or_equal:today',
+            'notes' => 'nullable|string|max:1000',
+            'file' => 'required|file|mimes:pdf,png,jpg,jpeg,doc,docx|max:10240',
+        ]);
+
+        $dir = storage_path('app/proposals/'.$id.'/industry-evidence');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $file = $request->file('file');
+        $safeName = time().'_'.preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
+        $file->move($dir, $safeName);
+
+        IndustryEvidenceDocument::create([
+            'micro_credential_id' => $v->micro_credential_id,
+            'mc_version_id' => $id,
+            'title' => $d['title'],
+            'source_name' => $d['source_name'],
+            'evidence_date' => $d['evidence_date'],
+            'file_path' => $safeName,
+            'notes' => $d['notes'] ?? null,
+            'uploaded_by' => $request->user()->id,
+        ]);
+
+        return redirect()->route('proposals.show', ['id' => $id, 'tab' => 'justification'])->with('status', __('Industry evidence document uploaded.'));
+    }
+
+    public function destroyIndustryEvidence(Request $request, int $id, int $doc)
+    {
+        $v = $this->own($request, $id);
+        abort_unless(in_array($v->status, ['draft', 'returned'], true), 403, 'Locked after submission.');
+
+        $record = IndustryEvidenceDocument::where('mc_version_id', $id)->findOrFail($doc);
+        $path = storage_path('app/proposals/'.$id.'/industry-evidence/'.basename($record->file_path));
+        if (is_file($path)) {
+            @unlink($path);
+        }
+        $record->delete();
+
+        return redirect()->route('proposals.show', ['id' => $id, 'tab' => 'justification'])->with('status', __('Industry evidence document removed.'));
+    }
+
+    public function downloadIndustryEvidence(Request $request, int $id, int $doc)
+    {
+        $v = DB::table('mc_versions as v')
+            ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+            ->where('v.id', $id)
+            ->first(['v.id', 'm.owner_id', 'm.ptj_id']) ?? abort(404);
+
+        $u = $request->user();
+        $isOwner = (int) $v->owner_id === (int) $u->id;
+        $isAssignedReviewer = DB::table('review_assignments')->where('mc_version_id', $id)->where('reviewer_id', $u->id)->exists();
+        $isUnivAuthority = $u->hasAnyRole('codl_admin', 'academic_authority', 'qa_officer');
+        $ddPtjs = $u->hasAnyRole('deputy_dean', 'ptj_authority') ? $u->scopedPtjIds('deputy_dean') : [];
+        $isScopedDd = $u->hasAnyRole('deputy_dean', 'ptj_authority') && ($ddPtjs === null || in_array($v->ptj_id, $ddPtjs, true));
+
+        abort_unless($isOwner || $isAssignedReviewer || $isUnivAuthority || $isScopedDd, 403);
+
+        $record = IndustryEvidenceDocument::where('mc_version_id', $id)->findOrFail($doc);
+        $path = storage_path('app/proposals/'.$id.'/industry-evidence/'.basename($record->file_path));
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path);
+    }
+
     // ---- section writers
 
     private function justification(int $id, Request $request): void
@@ -630,20 +707,57 @@ final class ProposalController
 
     private function modules(int $id, Request $request): void
     {
+        $verRow = DB::table('mc_versions as v')
+            ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+            ->leftJoin('parent_courses as c', 'c.id', '=', 'v.parent_course_id')
+            ->where('v.id', $id)
+            ->first(['v.id', 'v.credit_model', 'v.parent_course_id', 'm.category', 'c.slt_hours as parent_slt']);
+        $isUmc = ($verRow->category ?? null) === 'umc';
+        $parentSlt = (int) ($verRow->parent_slt ?? 0);
+        $creditStep = max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40));
+
         if ($request->has('credit_model')) {
             $m = (string) $request->input('credit_model');
             $chosenModel = array_key_exists($m, config('proposals.credit_models')) ? $m : null;
             DB::table('mc_versions')->where('id', $id)->update(['credit_model' => $chosenModel]);
         } else {
-            $chosenModel = DB::table('mc_versions')->where('id', $id)->value('credit_model');
+            $chosenModel = $verRow->credit_model ?? null;
         }
 
+        if ($request->has('is_practical_exempt')) {
+            DB::table('mc_versions')->where('id', $id)->update(['is_practical_exempt' => $request->boolean('is_practical_exempt')]);
+        }
+
+        $seenAssessment = false;
         foreach ((array) $request->input('rows') as $mid => $r) {
-            $isAssess = ($chosenModel === 'separate_assessment') && isset($r['is_assessment']);
+            $isAssess = ($chosenModel === 'separate_assessment') && isset($r['is_assessment']) && ! $seenAssessment;
+            if ($isAssess) {
+                $seenAssessment = true;
+            }
+            $f2fPhys = max(0, min(2000, (int) ($r['f2f_physical_slt'] ?? 0)));
+            $f2fOnl = max(0, min(2000, (int) ($r['f2f_online_slt'] ?? 0)));
+            $nf2f = max(0, min(2000, (int) ($r['nf2f_slt'] ?? 0)));
+            $hasBreakdown = array_key_exists('f2f_physical_slt', $r) || array_key_exists('f2f_online_slt', $r) || array_key_exists('nf2f_slt', $r);
+            $rowSlt = ($hasBreakdown && ($f2fPhys + $f2fOnl + $nf2f) > 0)
+                ? ($f2fPhys + $f2fOnl + $nf2f)
+                : max(0, min(2000, (int) ($r['slt_hours'] ?? 0)));
+
+            if ($isUmc && $chosenModel === 'credit_based') {
+                $maxAllowed = $parentSlt >= $creditStep ? $parentSlt : 2000;
+                $snapped = (int) round($rowSlt / $creditStep) * $creditStep;
+                $rowSlt = max($creditStep, min($maxAllowed, $snapped ?: $creditStep));
+                $isAssess = false;
+            } elseif ($isUmc && in_array($chosenModel, ['topic_based', 'separate_assessment'], true) && $rowSlt <= 0) {
+                $rowSlt = 20;
+            }
+
             DB::table('mc_modules')->where('id', $mid)->where('mc_version_id', $id)->update([
                 'name_en' => mb_substr(trim((string) ($r['name_en'] ?? '')), 0, 200) ?: null,
                 'name_ms' => mb_substr(trim((string) ($r['name_ms'] ?? '')), 0, 200) ?: null,
-                'slt_hours' => max(0, min(2000, (int) ($r['slt_hours'] ?? 0))),
+                'slt_hours' => $rowSlt,
+                'f2f_physical_slt' => $f2fPhys,
+                'f2f_online_slt' => $f2fOnl,
+                'nf2f_slt' => $nf2f,
                 'key_content' => mb_substr(trim((string) ($r['key_content'] ?? '')), 0, 4000) ?: null,
                 'is_assessment' => $isAssess,
             ]);
@@ -680,8 +794,42 @@ final class ProposalController
         if ($chosenModel !== 'separate_assessment' && $request->has('credit_model')) {
             DB::table('mc_modules')->where('mc_version_id', $id)->update(['is_assessment' => false]);
         }
+        if ($isUmc && $chosenModel === 'credit_based' && $request->has('credit_model') && empty($request->input('rows'))) {
+            $existingMods = DB::table('mc_modules')->where('mc_version_id', $id)->get(['id', 'slt_hours']);
+            $maxAllowed = $parentSlt >= $creditStep ? $parentSlt : 2000;
+            foreach ($existingMods as $em) {
+                if ((int) $em->slt_hours < $creditStep || ((int) $em->slt_hours % $creditStep) !== 0) {
+                    $snapped = max($creditStep, min($maxAllowed, (int) round((int) $em->slt_hours / $creditStep) * $creditStep ?: $creditStep));
+                    DB::table('mc_modules')->where('id', $em->id)->update(['slt_hours' => $snapped]);
+                }
+            }
+        }
+        if ($isUmc && $chosenModel === 'separate_assessment' && $request->has('credit_model')) {
+            $mods = DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get(['id', 'is_assessment']);
+            if ($mods->count() >= 2 && $mods->where('is_assessment', true)->isEmpty()) {
+                DB::table('mc_modules')->where('id', $mods->last()->id)->update(['is_assessment' => true]);
+            }
+        }
         if ($request->input('action') === 'add') {
-            DB::table('mc_modules')->insert(['mc_version_id' => $id, 'seq' => 1 + (int) DB::table('mc_modules')->where('mc_version_id', $id)->max('seq')]);
+            $currentSum = (int) DB::table('mc_modules')->where('mc_version_id', $id)->sum('slt_hours');
+            $remaining = $parentSlt - $currentSum;
+            if ($isUmc && $parentSlt > 0 && ($remaining <= 0 || ($chosenModel === 'credit_based' && $remaining < $creditStep))) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'modules' => $chosenModel === 'credit_based' && $remaining > 0
+                        ? __('Remaining parent SLT (:rem h) is below :step h required for a credit-based module.', ['rem' => $remaining, 'step' => $creditStep])
+                        : __('Parent course SLT limit (:slt h) has already been reached.', ['slt' => $parentSlt]),
+                ]);
+            }
+            $defaultSlt = match (true) {
+                $isUmc && $chosenModel === 'credit_based' => $creditStep,
+                $isUmc && in_array($chosenModel, ['topic_based', 'separate_assessment'], true) => $parentSlt > 0 ? max(1, min(20, $remaining)) : 20,
+                default => 0,
+            };
+            DB::table('mc_modules')->insert([
+                'mc_version_id' => $id,
+                'seq' => 1 + (int) DB::table('mc_modules')->where('mc_version_id', $id)->max('seq'),
+                'slt_hours' => $defaultSlt,
+            ]);
         }
         if ($rm = $request->input('remove')) {
             DB::table('assessment_components')->where('mc_version_id', $id)->where('mc_module_id', $rm)->update(['mc_module_id' => null]);
@@ -706,6 +854,9 @@ final class ProposalController
             $loUpdate = [
                 'text_en' => mb_substr(trim((string) ($r['text_en'] ?? '')), 0, 1000) ?: null,
                 'text_ms' => mb_substr(trim((string) ($r['text_ms'] ?? '')), 0, 1000) ?: null,
+                'plo_code' => mb_substr(trim((string) ($r['plo_code'] ?? '')), 0, 20) ?: null,
+                'mqf_cluster' => mb_substr(trim((string) ($r['mqf_cluster'] ?? '')), 0, 20) ?: null,
+                'teaching_method' => mb_substr(trim((string) ($r['teaching_method'] ?? '')), 0, 120) ?: null,
             ];
             if (array_key_exists('parent_clo_id', $r)) {
                 $loUpdate['parent_clo_id'] = ! empty($r['parent_clo_id']) ? (int) $r['parent_clo_id'] : null;
@@ -743,6 +894,10 @@ final class ProposalController
             $max = max(1, min(1000, (float) ($r['max_mark'] ?? 100)));
             DB::table('assessment_components')->where('id', $cid)->update(['name_en' => mb_substr(trim((string) ($r['name_en'] ?? '')), 0, 200) ?: null, 'weight_percent' => max(0, min(100, (float) ($r['weight_percent'] ?? 0))),
                 'csv_key' => preg_match('/^[a-z][a-z0-9_]{1,38}$/', (string) ($r['csv_key'] ?? '')) ? $r['csv_key'] : null, 'max_mark' => $max, 'pass_mark' => max(0, min($max, (float) ($r['pass_mark'] ?? 50))),
+                'slt_f2f_physical' => max(0, min(1000, (int) ($r['slt_f2f_physical'] ?? 0))),
+                'slt_f2f_online' => max(0, min(1000, (int) ($r['slt_f2f_online'] ?? 0))),
+                'slt_nf2f' => max(0, min(1000, (int) ($r['slt_nf2f'] ?? 0))),
+                'is_final' => ! empty($r['is_final']),
                 'mc_module_id' => ($r['mc_module_id'] ?? '') === '' ? null : DB::table('mc_modules')->where('id', $r['mc_module_id'])->where('mc_version_id', $id)->value('id')]);
             DB::table('assessment_component_outcomes')->where('assessment_component_id', $cid)->delete();
             foreach (array_intersect(array_map('intval', (array) ($request->input("align.$cid") ?? [])), $los) as $lid) {
@@ -778,12 +933,22 @@ final class ProposalController
             $qvStatus = null;
         }
 
+        $verInfo = DB::table('mc_versions')->where('id', $id)->first(['is_practical_exempt', 'planned_slt', 'credit_model']);
+        $totalSlt = (int) DB::table('mc_modules')->where('mc_version_id', $id)->sum('slt_hours') ?: (int) ($verInfo->planned_slt ?? 0);
+        $computedCredit = $isMce ? null : SltCalculator::computeCredit($totalSlt, (bool) ($verInfo->is_practical_exempt ?? false));
+
+        $selectedTypes = array_values(array_intersect((array) $request->input('credential_types'), array_keys(config('proposals.credential_types'))));
+        $hasBadge = in_array('badge', $selectedTypes, true);
+        $requestedLevel = in_array($request->input('achievement_level'), ['module', 'whole'], true) ? $request->input('achievement_level') : null;
+        $moduleLevelDisallowed = ! $hasBadge || $isMce || ($category === 'umc' && ($verInfo->credit_model ?? null) === 'separate_assessment');
+        $achievementLevel = ($moduleLevelDisallowed && $requestedLevel === 'module') ? 'whole' : $requestedLevel;
+
         $data = [
-            'credential_types' => json_encode(array_values(array_intersect((array) $request->input('credential_types'), array_keys(config('proposals.credential_types'))))),
-            'achievement_level' => in_array($request->input('achievement_level'), ['module', 'whole'], true) ? $request->input('achievement_level') : null,
+            'credential_types' => json_encode($selectedTypes),
+            'achievement_level' => $achievementLevel,
             'qv_status' => $qvStatus,
             'verification_method' => mb_substr(trim((string) $request->input('verification_method')), 0, 300) ?: null,
-            'proposed_credit' => ($isMce || ! is_numeric($credit)) ? null : max(0, min(99, (float) $credit)),
+            'proposed_credit' => $computedCredit,
             'proposed_mqf_level' => ($isMce || ! is_numeric($mqf)) ? null : max(1, min(8, (int) $mqf)),
             'updated_by' => $request->user()->id, 'updated_at' => now(),
         ];

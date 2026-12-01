@@ -19,29 +19,29 @@ class DemoScenarioSeeder extends DemoProposalsSeeder
         $lim = User::firstOrCreate(['email' => 'lim.weijie@utem.example.test'], ['name' => 'Dr. Lim Wei Jie', 'upn' => 'lim.weijie@utem.example.test']);
         $lim->roleAssignments()->firstOrCreate(['role' => 'lecturer'], ['scope_type' => 'ptj', 'ptj_id' => $ftmk, 'reason' => 'Seed data']);
 
-        // SAMC: 80 hours, finished cohort 2026/1, Amir completed, no Quality Verification yet.
+        // SAMC: 80 SLT (2 credits), finished cohort 2026/1, UCred marks imported and auto-completed, no Quality Verification yet.
         $v = $this->approved($aina, $ftmk, 'Cloud Native Development', 'samc', 80);
         DB::table('mc_versions')->where('id', $v)->update(['proposed_credit' => 2, 'proposed_mqf_level' => 4, 'qv_status' => 'will_apply']);
         $this->cohort($v, '2026/1', today()->subDays(150), today()->subDays(60), 'ended', $aina, $hakim, $amir, true);
 
-        // MCE: 16 hours, running cohort 2026/2, Amir enrolled with a verified result, waiting for the deputy dean's confirmation.
+        // MCE: 16 SLT (non-credit), running cohort 2026/2, Amir enrolled, marks not yet imported from UCred.
         $m = $this->approved($aina, $ftmk, 'Leadership Essentials', 'mce', 16);
         $this->cohort($m, '2026/2', today()->subDays(10), today()->addDays(20), 'running', $aina, $hakim, $amir, false);
     }
 
-    private function approved(User $owner, int $ptj, string $title, string $category, int $hours): int
+    private function approved(User $owner, int $ptj, string $title, string $category, int $slt): int
     {
         $v = $this->proposal($owner, $ptj, $title, 'approved', now()->subDays(30));
         $mc = DB::table('mc_versions')->where('id', $v)->value('micro_credential_id');
         DB::table('micro_credentials')->where('id', $mc)->update(['category' => $category, 'category_status' => 'confirmed']);
-        $versionUpdates = ['effective_date' => today()->subDays(200), 'planned_slt' => $hours];
+        $versionUpdates = ['effective_date' => today()->subDays(200), 'planned_slt' => $slt];
         if ($category === 'mce') {
             $versionUpdates['proposed_credit'] = null;
             $versionUpdates['proposed_mqf_level'] = null;
             $versionUpdates['credit_sought'] = 0;
         }
         DB::table('mc_versions')->where('id', $v)->update($versionUpdates);
-        DB::table('mc_modules')->where('mc_version_id', $v)->update(['slt_hours' => $hours]);
+        DB::table('mc_modules')->where('mc_version_id', $v)->update(['slt_hours' => $slt]);
         // The assessment component belongs to the module, so that the module can be achieved.
         DB::table('assessment_components')->where('mc_version_id', $v)->update(['mc_module_id' => DB::table('mc_modules')->where('mc_version_id', $v)->value('id'), 'max_mark' => 100, 'pass_mark' => 50, 'csv_key' => 'project_mark']);
         $hakim = DB::table('users')->where('name', 'Hakim Rahman')->value('id');

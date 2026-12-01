@@ -8,7 +8,7 @@
 @if($canConfirmCompletion)
   <x-breadcrumb :crumbs="[
     'Results and completion' => route('results'),
-    $o->name_en . ' ' . $o->cohort_name => route('results.verify', $o->id),
+    $o->name_en . ' ' . $o->cohort_name => route('offerings.show', $o->id),
     'Confirm completion' => null,
   ]" />
 @else
@@ -31,7 +31,7 @@
       <a class="btn ter sm" href="{{ route('credentials.admin') }}">{{ __('Credentials') }}</a>
     @endif
     @if($canConfirmCompletion)
-      <a class="btn ter sm" href="{{ route('results.verify', $o->id) }}">{{ __('Results') }}</a>
+      <a class="btn ter sm" href="{{ route('offerings.show', $o->id) }}">{{ __('Offering') }}</a>
       <a class="btn ter sm" href="{{ route('results') }}">{{ __('All cohorts') }}</a>
     @else
       <a class="btn ter sm" href="{{ route('trace') }}">{{ __('Traceability') }}</a>

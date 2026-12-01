@@ -110,10 +110,47 @@
       </label>
       <input type="text" name="coordinator_remarks" placeholder="{{ __('Optional coordinator sign-off remarks (e.g. All coursework and assessments verified)') }}" style="width:100%;max-width:560px;font-size:12.5px">
     </div>
-    <p style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+    <p style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <button type="submit" name="action" value="save" class="btn ter sm">{{ __('Save marks') }}</button>
       <button type="submit" name="action" value="submit" class="btn primary sm" @if($missingCount > 0) title="{{ __('All marks must be filled before submitting') }}" @endif>{{ __('Submit for verification') }}</button>
     </p>
+
+    @php
+      $moduleGroups = $comps->filter(fn ($c) => !empty($c->mc_module_id))->groupBy('mc_module_id');
+    @endphp
+    @if($moduleGroups->count() > 1)
+      <div style="margin-top:12px;padding:10px 14px;border:1px solid var(--hairline);background:var(--surface);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="small muted" style="font-weight:600;margin-right:4px">{{ __('Or submit a completed module for badge verification:') }}</span>
+        @foreach($moduleGroups as $modId => $mComps)
+          @php
+            $mSeq = $mComps->first()->module_seq ?? $loop->iteration;
+            $mMissing = 0;
+            $mProv = 0;
+            $mVer = 0;
+            foreach ($enrol as $e) {
+              $isHeld = in_array($e->id, $openCases, true);
+              foreach ($mComps as $mcComp) {
+                $rRow = $results[$e->id][$mcComp->id] ?? null;
+                if (($rRow->score ?? null) === null && ! $isHeld) {
+                  $mMissing++;
+                } elseif ($rRow && $rRow->status === 'provisional') {
+                  $mProv++;
+                } elseif ($rRow && $rRow->status === 'verified') {
+                  $mVer++;
+                }
+              }
+            }
+          @endphp
+          @if($mMissing === 0 && $mProv === 0 && $mVer > 0)
+            <span class="tag ok">{{ __('Module :seq: Verified', ['seq' => $mSeq]) }}</span>
+          @else
+            <button type="submit" name="action" value="submit_module:m{{ $modId }}" class="btn ter sm">
+              {{ __('Submit Module :seq', ['seq' => $mSeq]) }}
+            </button>
+          @endif
+        @endforeach
+      </div>
+    @endif
   </form>
 @else
   <div class="card" style="margin-bottom:24px">

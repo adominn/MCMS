@@ -541,39 +541,19 @@
           {{ __('All') }} ({{ $people->count() }})
         </button>
         <button type="button" class="role-pill" data-role="student">
-          {{ __('Student (P8)') }} ({{ $roleCounts['student'] }})
+          {{ __('Student') }} ({{ $roleCounts['student'] }})
         </button>
         <button type="button" class="role-pill" data-role="lecturer">
-          {{ __('Lecturer (P1)') }} ({{ $roleCounts['lecturer'] }})
+          {{ __('Lecturer') }} ({{ $roleCounts['lecturer'] }})
         </button>
         <button type="button" class="role-pill" data-role="deputy_dean">
-          {{ __('Deputy Dean (P2)') }} ({{ $roleCounts['deputy_dean'] + ($roleCounts['ptj_authority'] ?? 0) }})
+          {{ __('Deputy Dean / PTj') }} ({{ $roleCounts['deputy_dean'] + ($roleCounts['ptj_authority'] ?? 0) }})
         </button>
-        @if(($roleCounts['academic_authority'] ?? 0) > 0)
-        <button type="button" class="role-pill" data-role="academic_authority">
-          {{ __('Academic Authority (P3)') }} ({{ $roleCounts['academic_authority'] }})
+        <button type="button" class="role-pill" data-role="codl_governance">
+          {{ __('CODL & Governance') }} ({{ $roleCounts['codl_admin'] + ($roleCounts['academic_authority'] ?? 0) + ($roleCounts['qa_officer'] ?? 0) }})
         </button>
-        @endif
-        @if(($roleCounts['qa_officer'] ?? 0) > 0)
-        <button type="button" class="role-pill" data-role="qa_officer">
-          {{ __('QA Officer (P4)') }} ({{ $roleCounts['qa_officer'] }})
-        </button>
-        @endif
-        <button type="button" class="role-pill" data-role="codl_admin">
-          {{ __('CODL Admin (P5)') }} ({{ $roleCounts['codl_admin'] }})
-        </button>
-        @if(($roleCounts['records_custodian'] ?? 0) > 0 || ($roleCounts['records_depositor'] ?? 0) > 0)
-        <button type="button" class="role-pill" data-role="records_custodian">
-          {{ __('Records Custodian (P6)') }} ({{ $roleCounts['records_custodian'] + ($roleCounts['records_depositor'] ?? 0) }})
-        </button>
-        @endif
-        @if(($roleCounts['abc_depositor'] ?? 0) > 0 || ($roleCounts['records_depositor'] ?? 0) > 0)
-        <button type="button" class="role-pill" data-role="abc_depositor">
-          {{ __('ABC Depositor (P7)') }} ({{ $roleCounts['abc_depositor'] + ($roleCounts['records_depositor'] ?? 0) }})
-        </button>
-        @endif
-        <button type="button" class="role-pill" data-role="industry_expert">
-          {{ __('Industry Expert') }} ({{ $roleCounts['industry_expert'] }})
+        <button type="button" class="role-pill" data-role="records_abc">
+          {{ __('Records & ABC') }} ({{ ($roleCounts['records_custodian'] ?? 0) + ($roleCounts['abc_depositor'] ?? 0) + ($roleCounts['records_depositor'] ?? 0) }})
         </button>
       </div>
     </div>
@@ -712,8 +692,8 @@ document.addEventListener('DOMContentLoaded', function() {
       var matchesRole = (currentRole === 'all') ||
                         activeRoles.indexOf(currentRole) !== -1 ||
                         (currentRole === 'deputy_dean' && activeRoles.indexOf('ptj_authority') !== -1) ||
-                        (currentRole === 'records_custodian' && activeRoles.indexOf('records_depositor') !== -1) ||
-                        (currentRole === 'abc_depositor' && activeRoles.indexOf('records_depositor') !== -1);
+                        (currentRole === 'codl_governance' && (activeRoles.indexOf('codl_admin') !== -1 || activeRoles.indexOf('academic_authority') !== -1 || activeRoles.indexOf('qa_officer') !== -1)) ||
+                        (currentRole === 'records_abc' && (activeRoles.indexOf('records_custodian') !== -1 || activeRoles.indexOf('abc_depositor') !== -1 || activeRoles.indexOf('records_depositor') !== -1));
       var matchesQuery = !query || name.indexOf(query) !== -1 || email.indexOf(query) !== -1 || roles.indexOf(query) !== -1;
 
       if (matchesRole && matchesQuery) {

@@ -497,4 +497,89 @@ it('renders approved proposals in workspace with stepper without undefined prope
         ->assertSee('Senate Approval');
 });
 
+it('enforces 40/80/120 multiples and blocks Add module at parent SLT limit for credit_based UMC', function () {
+    $id = newUmc('Credit Rule UMC');
+    $this->actingAs($this->aina);
+
+    // Seed one 10h module (invalid for credit_based) and switch model to credit_based
+    modules($id, [10]);
+    $m1 = DB::table('mc_modules')->where('mc_version_id', $id)->value('id');
+
+    $this->post("/proposals/$id/modules", ['credit_model' => 'credit_based'])->assertRedirect();
+    expect(DB::table('mc_modules')->where('id', $m1)->value('slt_hours'))->toBe(40);
+
+    // Can change module 1 to 80h, and non-multiples like 55h snap to valid credit multiple (40h)
+    $this->post("/proposals/$id/modules", [
+        'credit_model' => 'credit_based',
+        'rows' => [$m1 => ['name_en' => 'Core Systems', 'slt_hours' => '80']],
+    ])->assertRedirect();
+    expect(DB::table('mc_modules')->where('id', $m1)->value('slt_hours'))->toBe(80);
+
+    // Add second module while remaining = 40h -> auto-applies 40h
+    $this->post("/proposals/$id/modules", ['action' => 'add'])->assertRedirect();
+    $mods = DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get();
+    expect($mods)->toHaveCount(2)->and($mods[1]->slt_hours)->toBe(40);
+
+    // Now total is 120h == parent course SLT; UI disables Add module & backend rejects action=add
+    $this->get("/proposals/$id?tab=modules")->assertOk()->assertSee('80h (2 credits)')->assertSee('120h (3 credits)');
+    $this->post("/proposals/$id/modules", ['action' => 'add'])->assertSessionHasErrors('modules');
+    expect(DB::table('mc_modules')->where('mc_version_id', $id)->count())->toBe(2);
+
+    // Direct DB non-multiple like 50h in credit_based is blocked by ProposalChecker
+    modules($id, [50, 70]);
+    expect(blocking($id))->toContain('FR-55');
+});
+
+it('enforces topic_based add limit and single assessment module rule for separate_assessment UMC', function () {
+    $id = newUmc('Model B & C Rules');
+    $this->actingAs($this->aina);
+
+    // Topic-based allows variable hours and prevents Add module once sum >= parentSlt (120h)
+    modules($id, [60, 60]);
+    $this->post("/proposals/$id/modules", ['credit_model' => 'topic_based'])->assertRedirect();
+    $this->post("/proposals/$id/modules", ['action' => 'add'])->assertSessionHasErrors('modules');
+
+    // Separate Learning & Assessment keeps at most 1 is_assessment module
+    $mods = DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get();
+    $this->post("/proposals/$id/modules", [
+        'credit_model' => 'separate_assessment',
+        'rows' => [
+            $mods[0]->id => ['name_en' => 'Learning Unit', 'slt_hours' => '80', 'is_assessment' => '1'],
+            $mods[1]->id => ['name_en' => 'Integrated Capstone', 'slt_hours' => '40', 'is_assessment' => '1'],
+        ],
+    ])->assertRedirect();
+
+    $assessCount = DB::table('mc_modules')->where('mc_version_id', $id)->where('is_assessment', true)->count();
+    expect($assessCount)->toBe(1);
+});
+
+it('constrains achievement_level to whole micro-credential when Digital Badge is absent or separate_assessment is used', function () {
+    $id = newUmc('Credential Rule UMC');
+    $this->actingAs($this->aina);
+
+    // Certificate only -> 'module' is normalized to 'whole'
+    $this->post("/proposals/$id/credential", [
+        'credential_types' => ['certificate'],
+        'achievement_level' => 'module',
+    ])->assertRedirect();
+    expect(DB::table('mc_versions')->where('id', $id)->value('achievement_level'))->toBe('whole');
+
+    // Separate assessment with badge -> 'module' is still normalized to 'whole'
+    DB::table('mc_versions')->where('id', $id)->update(['credit_model' => 'separate_assessment']);
+    $this->post("/proposals/$id/credential", [
+        'credential_types' => ['badge', 'certificate'],
+        'achievement_level' => 'module',
+    ])->assertRedirect();
+    expect(DB::table('mc_versions')->where('id', $id)->value('achievement_level'))->toBe('whole');
+
+    // Credit-based with badge -> 'module' is allowed
+    DB::table('mc_versions')->where('id', $id)->update(['credit_model' => 'credit_based']);
+    $this->post("/proposals/$id/credential", [
+        'credential_types' => ['badge', 'certificate'],
+        'achievement_level' => 'module',
+    ])->assertRedirect();
+    expect(DB::table('mc_versions')->where('id', $id)->value('achievement_level'))->toBe('module');
+});
+
+
 

@@ -42,9 +42,16 @@ final class QvController
         $isOwner = $this->isOwner($request, $m);
         $canActQv = $request->user()->hasAnyRole('deputy_dean', 'ptj_authority', 'qa_officer') && ! $isOwner;
 
+        $v = Qv::latestVersion($mc);
+        $actualSlt = $v ? ((int) DB::table('mc_modules')->where('mc_version_id', $v->id)->sum('slt_hours') ?: ($v->planned_slt ?? null)) : null;
+
         return view('quality.show', [
-            'm' => $m, 'v' => Qv::latestVersion($mc), 'rec' => $rec, 'conds' => $conds, 'met' => collect($conds)->every('ok'),
+            'm' => $m, 'v' => $v, 'rec' => $rec, 'conds' => $conds, 'met' => collect($conds)->every('ok'),
+            'ptj' => DB::table('ptjs')->find($m->ptj_id),
+            'owner' => DB::table('users')->find($m->owner_id),
+            'actualSlt' => $actualSlt,
             'evidence' => $rec ? DB::table('qv_evidence')->where('qv_record_id', $rec->id)->get()->keyBy('item') : collect(),
+            'linkUrls' => Qv::linkUrls($mc),
             'evidenceTabs' => $this->evidenceTabs(),
             'history' => DB::table('qv_records')->where('micro_credential_id', $mc)->orderByDesc('cycle_no')->get(),
             'standing' => Qv::standing($mc), 'isOwner' => $isOwner, 'canActQv' => $canActQv, 'maxYears' => $this->settings->get('qv.max_validity_years'),
@@ -125,9 +132,9 @@ final class QvController
             if ($meta['legacy'] && array_key_exists($meta['legacy'], $checklist)) {
                 $items[$meta['legacy']] = $checklist[$meta['legacy']];
             }
-            foreach (array_keys($sections[$meta['section']]['items'] ?? []) as $ik) {
+            foreach (($sections[$meta['section']]['items'] ?? []) as $ik => $fullLabel) {
                 if (array_key_exists($ik, $checklist)) {
-                    $items[$ik] = $checklist[$ik];
+                    $items[$ik] = $fullLabel;
                 }
             }
             $out[$key] = $meta + ['items' => $items];
@@ -157,14 +164,80 @@ final class QvController
         $m = $this->mc($request, $mc);
         abort_unless($this->isOwner($request, $m), 403);
         $rec = $this->editable($mc);
+
+        $request->validate([
+            'upload' => 'nullable|array',
+            'upload.*' => 'nullable|file|mimes:pdf,png,jpg,jpeg,doc,docx|max:10240',
+        ], [
+            'upload.*.mimes' => 'Evidence files must be PDF, PNG, JPG, DOC, or DOCX.',
+            'upload.*.max' => 'Each evidence file must not exceed 10 MB.',
+        ]);
+
         foreach (array_keys(config('qv.checklist')) as $item) {
             $row = DB::table('qv_evidence')->where('qv_record_id', $rec->id)->where('item', $item)->first();
-            if ($row?->linked || ! $request->has("status.$item")) {
-                continue; // evidence taken from MCMS is not typed over
+            $hasUpload = $request->hasFile("upload.$item");
+            if ($row?->linked) {
+                if (! $hasUpload && ! $request->has("notes.$item")) {
+                    continue;
+                }
+                $updates = [];
+                if ($hasUpload) {
+                    $file = $request->file("upload.$item");
+                    if ($file && $file->isValid()) {
+                        $targetDir = storage_path("app/qv/{$rec->id}/{$item}");
+                        if (! is_dir($targetDir)) {
+                            mkdir($targetDir, 0755, true);
+                        }
+                        $orig = basename((string) $file->getClientOriginalName());
+                        $safe = preg_replace('/[^A-Za-z0-9._ -]/', '_', $orig) ?: ('evidence_'.time().'.'.$file->getClientOriginalExtension());
+                        $file->move($targetDir, $safe);
+                        $updates['file_path'] = "qv/{$rec->id}/{$item}/{$safe}";
+                    }
+                }
+                if ($request->has("notes.$item")) {
+                    $updates['notes'] = trim((string) $request->input("notes.$item")) ?: null;
+                }
+                if ($updates !== []) {
+                    DB::table('qv_evidence')->where('id', $row->id)->update($updates);
+                }
+                continue;
             }
-            $st = $request->input("status.$item");
+            if (! $request->has("status.$item") && ! $hasUpload) {
+                continue;
+            }
+            $st = $request->input("status.$item", $row->status ?? 'not_yet');
             abort_unless(in_array($st, ['available', 'not_yet', 'na'], true), 422);
-            DB::table('qv_evidence')->updateOrInsert(['qv_record_id' => $rec->id, 'item' => $item], ['status' => $st, 'file_ref' => trim((string) $request->input("file.$item")) ?: null, 'notes' => trim((string) $request->input("notes.$item")) ?: null]);
+
+            $fileRef = trim((string) $request->input("file.$item")) ?: ($row->file_ref ?? null);
+            $filePath = $row->file_path ?? null;
+
+            if ($hasUpload) {
+                $file = $request->file("upload.$item");
+                if ($file && $file->isValid()) {
+                    $targetDir = storage_path("app/qv/{$rec->id}/{$item}");
+                    if (! is_dir($targetDir)) {
+                        mkdir($targetDir, 0755, true);
+                    }
+                    $orig = basename((string) $file->getClientOriginalName());
+                    $safe = preg_replace('/[^A-Za-z0-9._ -]/', '_', $orig) ?: ('evidence_'.time().'.'.$file->getClientOriginalExtension());
+                    $file->move($targetDir, $safe);
+                    $filePath = "qv/{$rec->id}/{$item}/{$safe}";
+                    $fileRef = $safe;
+                    if ($st === 'not_yet') {
+                        $st = 'available';
+                    }
+                }
+            }
+
+            DB::table('qv_evidence')->updateOrInsert(
+                ['qv_record_id' => $rec->id, 'item' => $item],
+                [
+                    'status' => $st,
+                    'file_ref' => $fileRef,
+                    'file_path' => $filePath,
+                    'notes' => trim((string) $request->input("notes.$item")) ?: null,
+                ]
+            );
         }
         $this->touchBack($rec);
 
@@ -174,6 +247,24 @@ final class QvController
         }
 
         return $redirect;
+    }
+
+    public function downloadEvidence(Request $request, int $mc, string $item)
+    {
+        $this->mc($request, $mc);
+        $cycleNo = $request->integer('cycle');
+        $rec = $cycleNo > 0
+            ? DB::table('qv_records')->where('micro_credential_id', $mc)->where('cycle_no', $cycleNo)->first()
+            : (Qv::open($mc) ?? DB::table('qv_records')->where('micro_credential_id', $mc)->orderByDesc('cycle_no')->first());
+        abort_unless((bool) $rec, 404);
+
+        $ev = DB::table('qv_evidence')->where('qv_record_id', $rec->id)->where('item', $item)->first();
+        abort_unless($ev && ! empty($ev->file_path), 404);
+
+        $full = storage_path('app/'.ltrim((string) $ev->file_path, '/\\'));
+        abort_unless(is_file($full), 404);
+
+        return response()->file($full);
     }
 
     /** Appendix D8: what changed since the last verification, and what each change needs (FR-167). */
@@ -298,9 +389,11 @@ final class QvController
     public function package(Request $request, int $mc)
     {
         $m = $this->mc($request, $mc);
-        $rec = DB::table('qv_records')->where('micro_credential_id', $mc)->whereIn('status', ['ready', 'submitted', 'verified'])->first()
-            ?? DB::table('qv_records')->where('micro_credential_id', $mc)->orderByDesc('cycle_no')->first()
-            ?? abort(404, 'There is no package until the micro-credential is ready to submit.');
+        $cycleNo = $request->integer('cycle');
+        $rec = $cycleNo > 0
+            ? DB::table('qv_records')->where('micro_credential_id', $mc)->where('cycle_no', $cycleNo)->first()
+            : (Qv::open($mc) ?? DB::table('qv_records')->where('micro_credential_id', $mc)->orderByDesc('cycle_no')->first());
+        abort_unless((bool) $rec, 404, 'There is no package until a Quality Verification cycle is started.');
 
         $v = Qv::latestVersion($mc);
         $ptj = DB::table('ptjs')->find($m->ptj_id);
@@ -325,6 +418,7 @@ final class QvController
             'changeReview' => $changeReview,
             'd10Signoffs' => $d10Signoffs,
             'evidence' => DB::table('qv_evidence')->where('qv_record_id', $rec->id)->get()->keyBy('item'),
+            'linkUrls' => Qv::linkUrls($mc),
             'modules' => DB::table('mc_modules')->where('mc_version_id', $v->id)->orderBy('seq')->get(),
             'outcomes' => DB::table('learning_outcomes')->where('mc_version_id', $v->id)->orderBy('sort_order')->get(),
         ]);
@@ -372,7 +466,7 @@ final class QvController
 
         $this->audit->record('qv.signed', ['type' => 'QvRecord', 'id' => $rec->id], after: ['role' => $d['role']]);
 
-        return back()->with('status', 'Pengesahan berjaya direkodkan.');
+        return back()->with('status', 'Sign-off recorded.')->with('qv_active_tab', 'changes_submission');
     }
 
     public function submit(Request $request, int $mc)

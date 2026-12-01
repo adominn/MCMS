@@ -40,7 +40,7 @@ enum Role: string
         };
     }
 
-    /** Roles that administrators can explicitly assign in user management per Appendix H. */
+    /** Roles that administrators can explicitly assign in user management (D-79, D-84). */
     public static function assignableCases(): array
     {
         return [
@@ -52,25 +52,14 @@ enum Role: string
             self::CodlAdmin,
             self::RecordsCustodian,
             self::AbcDepositor,
-            self::IndustryExpert,
             self::Reviewer,
         ];
     }
 
-    /** Guide Appendix H2 role code (P1 to P8). */
+    /** Deprecated: never expose internal guide role codes in the UI (D-64, D-79). */
     public function guideCode(): ?string
     {
-        return match ($this) {
-            self::Lecturer => 'P1',
-            self::DeputyDean, self::PtjAuthority => 'P2',
-            self::AcademicAuthority => 'P3',
-            self::QaOfficer => 'P4',
-            self::CodlAdmin => 'P5',
-            self::RecordsCustodian => 'P6',
-            self::AbcDepositor => 'P7',
-            self::Student => 'P8',
-            default => null,
-        };
+        return null;
     }
 
     // Testing mode: MFA disabled for direct test sign-in

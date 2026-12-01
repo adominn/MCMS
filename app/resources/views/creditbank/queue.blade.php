@@ -9,9 +9,9 @@
     <h1>{{ __('ACR Confirmation & Academic Bank of Credit (ABC) Deposits') }}</h1>
     <div class="sub">
       @if($canWrite)
-        {{ __('Registry / ABC Depositor Workspace · Review and confirm generated Academic Credit Records (ACRs), export consented batches, and record ABC deposits.') }}
+        {{ __('External ABC Batch Handoff · Export consented Academic Credit Records (ACRs) for manual upload to the external National ABC, and record the ABC receipt reference returned by the ABC.') }}
       @else
-        {{ __('Read-Only ACR & ABC Oversight · Browse student Academic Credit Records, learner consent progress, and ABC deposit status.') }}
+        {{ __('Read-Only ACR & ABC Oversight · Browse student Academic Credit Records, learner consent progress, and external ABC deposit status.') }}
       @endif
     </div>
   </div>

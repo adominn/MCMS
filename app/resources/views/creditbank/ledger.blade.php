@@ -11,6 +11,7 @@
   $needsConsent = $rows->whereIn('status', ['verified', 'consent_declined'])->count();
   $awaitingConfirm = $rows->where('status', 'prepared')->count();
   $inDepositQueue = $rows->whereIn('status', ['consent_given', 'correction'])->count();
+  $undepositedCredits = $rows->where('status', '!=', 'deposited')->sum('credits');
 @endphp
 
 @if($isPrint)
@@ -72,6 +73,11 @@
     <div class="v">{{ $fmtNum($expired) }}</div>
     <div class="s">{{ __('Past :years years in ABC', ['years' => $years ?? 10]) }}</div>
   </div>
+  <div class="kpi">
+    <div class="l">{{ __('Not yet deposited to ABC') }}</div>
+    <div class="v">{{ $fmtNum($undepositedCredits) }}</div>
+    <div class="s">{{ __('Credits earned awaiting consent or deposit') }}</div>
+  </div>
 </div>
 
 <div class="panel">
@@ -89,22 +95,33 @@
           <th class="num">{{ __('Credits') }}</th>
           <th>{{ __('Deposit Date') }}</th>
           <th>{{ __('Expiry Date') }}</th>
+          <th>{{ __('Deposit State') }}</th>
           <th>{{ __('Credit Status') }}</th>
         </tr>
       </thead>
       <tbody>
       @forelse($rows as $idx => $r)
-        @php $p = json_decode((string) $r->payload, true) ?: []; @endphp
+        @php
+          $p = json_decode((string) $r->payload, true) ?: [];
+          $depState = match (true) {
+            (float) $r->credits <= 0 || ($r->category ?? '') === 'mce' => __('Non-credit'),
+            $r->status === 'deposited' => __('Deposited'),
+            $r->status === 'consent_given' => __('Deposit submitted'),
+            in_array($r->status, ['verified', 'consent_postponed', 'consent_declined'], true) => __('Consent pending'),
+            default => __('Credit earned'),
+          };
+        @endphp
         <tr>
           <td class="tabular">{{ $idx + 1 }}</td>
           <td>
             <a href="{{ route('credit.acr', $r->id) }}" style="font-weight:600">{{ app()->getLocale() === 'ms' && !empty($p['name']['ms']) ? $p['name']['ms'] : $r->name_en }}</a>
-            <div class="s muted"><code>{{ $r->reference }}</code> &middot; {{ strtoupper($r->category) }}@if($r->slt_hours) &middot; {{ $r->slt_hours }} {{ __('SLT hrs') }}@endif</div>
+            <div class="s muted"><code>{{ $r->reference }}</code> &middot; {{ strtoupper($r->category) }}@if($r->slt_hours) &middot; {{ $r->slt_hours }} {{ __('SLT') }}@endif</div>
           </td>
           <td>{{ $p['provider'] ?? config('mcms.issuer') }}</td>
           <td class="num tabular"><b>{{ $fmtNum($r->credits) }}</b></td>
           <td class="tabular">{{ $r->deposit_date ? \Carbon\Carbon::parse($r->deposit_date)->format('d/m/Y') : __('Not yet recorded') }}</td>
           <td class="tabular">{{ $r->credit_expiry ? \Carbon\Carbon::parse($r->credit_expiry)->format('d/m/Y') : __('Not yet recorded') }}</td>
+          <td><span class="tag {{ $r->status === 'deposited' ? 'ok' : 'info' }}">{{ $depState }}</span></td>
           <td>
             <x-pill :s="$r->credit_status ? __($creditStatus[$r->credit_status] ?? ucfirst($r->credit_status)) : __($acrStatus[$r->status] ?? ucfirst($r->status))" />
             @if(in_array($r->status, ['verified', 'consent_declined'], true))
@@ -113,7 +130,7 @@
           </td>
         </tr>
       @empty
-        <tr><td colspan="7" class="muted" style="text-align:center;padding:24px">{{ __('You have no Academic Credit Record yet. One is prepared when you complete a UMC, or a SAMC with valid Quality Verification.') }}</td></tr>
+        <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">{{ __('You have no Academic Credit Record yet. One is prepared when you complete a UMC, or a SAMC with valid Quality Verification.') }}</td></tr>
       @endforelse
       </tbody>
       <tfoot>

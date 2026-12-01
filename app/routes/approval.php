@@ -4,7 +4,7 @@ use App\Modules\Approval\ApprovalController;
 use App\Modules\Approval\ReviewController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:lecturer,reviewer,industry_expert'])->prefix('reviews')->group(function () {
+Route::middleware(['auth', 'role:lecturer,reviewer'])->prefix('reviews')->group(function () {
     Route::get('/', [ReviewController::class, 'index'])->name('reviews');
     Route::get('/{assignment}', [ReviewController::class, 'show'])->whereNumber('assignment')->name('reviews.show');
     Route::post('/{assignment}/coi', [ReviewController::class, 'coi'])->whereNumber('assignment')->name('reviews.coi');

@@ -114,37 +114,72 @@
   <tbody>
     @php($signoffs = json_decode($c->e10_signoffs ?? '[]', true) ?: [])
     @php($s1 = $signoffs['coordinator'] ?? null)
+    @php($s1Signed = !empty($s1['signed_at']))
     <tr>
       <td style="border:1px solid #8d8d8d;padding:5px 7px"><strong>{{ __('Course / MC Coordinator') }}</strong></td>
       <td style="border:1px solid #8d8d8d;padding:5px 7px">
-        <strong>{{ $s1['name'] ?? ($x['signatory'] ?? 'Dr. Aina Zulkifli') }}</strong><br>
-        <span style="font-size:8.5pt;color:#475569">{{ $s1['position'] ?? __('Course Coordinator') }}</span>
+        @if($s1Signed)
+          <strong>{{ $s1['name'] ?? '–' }}</strong><br>
+          <span style="font-size:8.5pt;color:#475569">{{ $s1['position'] ?? __('Course Coordinator') }}</span>
+        @else
+          <span style="color:#64748b">–</span>
+        @endif
       </td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px"><span class="tag ok">{{ __('Confirmed') }}</span></td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ !empty($s1['signed_at']) ? \Carbon\Carbon::parse($s1['signed_at'])->format('d/m/Y') : $issued }}</td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ $s1['remarks'] ?? __('Achievement verified') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px"><span class="tag {{ $s1Signed ? 'ok' : 'warn' }}">{{ $s1Signed ? __('Confirmed') : __('Pending') }}</span></td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ $s1Signed ? \Carbon\Carbon::parse($s1['signed_at'])->format('d/m/Y') : '–' }}</td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ !empty($s1['remarks']) ? $s1['remarks'] : '–' }}</td>
     </tr>
     @php($s2 = $signoffs['faculty_rep'] ?? null)
+    @php($s2Signed = !empty($s2['signed_at']))
     <tr>
       <td style="border:1px solid #8d8d8d;padding:5px 7px"><strong>{{ __('Faculty Representative / Deputy Dean') }}</strong></td>
       <td style="border:1px solid #8d8d8d;padding:5px 7px">
-        <strong>{{ $s2['name'] ?? ($x['signatory'] ?? 'Hakim Rahman') }}</strong><br>
-        <span style="font-size:8.5pt;color:#475569">{{ $s2['position'] ?? ($x['signatory_position'] ?? __('Deputy Dean (Academic)')) }}</span>
+        @if($s2Signed)
+          <strong>{{ $s2['name'] ?? '–' }}</strong><br>
+          <span style="font-size:8.5pt;color:#475569">{{ $s2['position'] ?? __('Deputy Dean (Academic)') }}</span>
+        @elseif(!empty($x['signatory']))
+          <strong>{{ $x['signatory'] }}</strong><br>
+          <span style="font-size:8.5pt;color:#475569">{{ $x['signatory_position'] ?? __('Deputy Dean (Academic)') }}</span>
+        @else
+          <span style="color:#64748b">–</span>
+        @endif
       </td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px"><span class="tag ok">{{ __('Confirmed') }}</span></td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ !empty($s2['signed_at']) ? \Carbon\Carbon::parse($s2['signed_at'])->format('d/m/Y') : $issued }}</td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ $s2['remarks'] ?? __('Completion confirmed') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px">
+        @if($s2Signed || !empty($x['signatory']))
+          <span class="tag ok">{{ __('Confirmed') }}</span>
+        @else
+          <span class="tag warn">{{ __('Pending') }}</span>
+        @endif
+      </td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ $s2Signed ? \Carbon\Carbon::parse($s2['signed_at'])->format('d/m/Y') : (!empty($x['signatory']) ? $issued : '–') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ !empty($s2['remarks']) ? $s2['remarks'] : (!empty($x['signatory']) ? __('Completion confirmed') : '–') }}</td>
     </tr>
     @php($s3 = $signoffs['credential_custodian'] ?? null)
+    @php($s3Signed = !empty($s3['signed_at']))
     <tr>
       <td style="border:1px solid #8d8d8d;padding:5px 7px"><strong>{{ __('Credential Secretariat') }}</strong><br><span style="font-size:8pt;color:#475569">({{ __('Records Custodian') }})</span></td>
       <td style="border:1px solid #8d8d8d;padding:5px 7px">
-        <strong>{{ $s3['name'] ?? __('UTeM Credential Secretariat') }}</strong><br>
-        <span style="font-size:8.5pt;color:#475569">{{ $s3['position'] ?? __('Credential Officer') }}</span>
+        @if($s3Signed)
+          <strong>{{ $s3['name'] ?? '–' }}</strong><br>
+          <span style="font-size:8.5pt;color:#475569">{{ $s3['position'] ?? __('Credential Officer') }}</span>
+        @elseif(!empty($c->jwt))
+          <strong>{{ __('UTeM Automated Credential Issuer') }}</strong><br>
+          <span style="font-size:8.5pt;color:#475569">{{ __('Ed25519 Signing Service') }}</span>
+        @else
+          <span style="color:#64748b">–</span>
+        @endif
       </td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px"><span class="tag ok">{{ __('Confirmed') }}</span></td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ !empty($s3['signed_at']) ? \Carbon\Carbon::parse($s3['signed_at'])->format('d/m/Y') : $issued }}</td>
-      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ $s3['remarks'] ?? __('Cryptographic seal verified') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px">
+        @if($s3Signed)
+          <span class="tag ok">{{ __('Confirmed') }}</span>
+        @elseif(!empty($c->jwt))
+          <span class="tag info">{{ __('System sealed') }}</span>
+        @else
+          <span class="tag warn">{{ __('Pending') }}</span>
+        @endif
+      </td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ $s3Signed ? \Carbon\Carbon::parse($s3['signed_at'])->format('d/m/Y') : (!empty($c->jwt) ? $issued : '–') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:5px 7px">{{ !empty($s3['remarks']) ? $s3['remarks'] : (!empty($c->jwt) ? __('Cryptographically signed and issued') : '–') }}</td>
     </tr>
   </tbody>
 </table>

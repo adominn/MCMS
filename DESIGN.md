@@ -190,3 +190,14 @@ Use this 1:1 mapping in **Phase 2** when swapping `:root` tokens in `app/public/
 | `--mono` | `"IBM Plex Mono", …` | `"JetBrains Mono", "IBM Plex Mono", Menlo, Consolas, monospace` | `var(--font-mono)` |
 | `--shadow` | `0 1px 3px rgba(0,0,0,0.1)` | `0 1px 3px rgba(0,0,0,0.05)` | `var(--shadow-subtle)` |
 | `[data-theme="dark"]` & `@media (prefers-color-scheme: dark)` | Carbon Gray 90/100 | **REMOVED** (light-only) | — |
+
+---
+
+## 9. Governance, SLT, MMS & External ABC UI Rules (D-77 to D-85)
+
+- **Plain Functional Authority Labels (D-79, D-84)**: Display user account names and functional authority level names (e.g., *Faculty / PTj Endorsement*, *Academic Authority Approval*, *Quality Verification Sign-Off*). Never show `P1`–`P8`, `Appendix A–H`, or `industry_expert` anywhere in the UI.
+- **Industry Evidence Before Proposal Submission (D-84)**: In the proposal workspace (`Justification` / evidence section), lecturers upload industry research documents with **Source** and **Date** fields.
+- **Structured Table 4 & SLT Design (D-81, D-85)**: Replace all "Hours" labels with **SLT**. Display computed Credits (`SLT ÷ 40`, or `SLT ÷ 80` for practical/clinical) as read-only derived values, keep **Learning Outcomes** before **Modules**, and show live pass/fail indicators for the 4 Table 4 auto-checks (SLT–Credit match, CLO assessment coverage, 100% assessment weight, >= 80% ODL share).
+- **UCred CSV Import Workspace (D-78)**: Provide a staging preview table (valid rows, warnings, blocking errors + downloadable `errors.csv`) for MC Coordinators / Lecturers on their own offerings; omit manual mark-entry grids and Deputy Dean post-import confirmation screens.
+- **MMS Print & Verification (D-82)**: Render the Malaysian Micro-Credential Statement using `layouts/print.blade.php` (A4, zero truncation, auto-landscape for wide tables, `EN | BM` toggle) strictly containing MQA GGP Appendix 2 fields.
+- **External ABC Boundary & Credit Filter (D-77, D-80, D-83)**: Label external ABC handoff actions clearly as external batch export / receipt recording; include the credit-deposit state filter (`credit_earned`, `consent_pending`, `deposit_submitted`, `deposited`, `non_credit`) in the shared `.tbar` toolbar alongside the undeposited-credit summary total.

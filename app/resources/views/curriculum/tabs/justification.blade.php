@@ -129,6 +129,90 @@
   </fieldset>
 </form>
 
+<div class="panel" style="margin-top:20px">
+  <div class="hd">
+    <h2>{{ __('Industry research & supporting documents') }}</h2>
+    <span class="r small muted">{{ ($industryDocs ?? collect())->count() }} {{ __('documents') }}</span>
+  </div>
+  <div class="bd">
+    <p class="small muted" style="margin:0 0 12px">
+      {{ __('Upload industry consultation letters, market research, or employer endorsement documents with their source and date.') }}
+    </p>
+    @if(($industryDocs ?? collect())->isNotEmpty())
+      <div class="table-wrap" style="margin-bottom:14px">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ __('Document title') }}</th>
+              <th>{{ __('Source / Organization') }}</th>
+              <th>{{ __('Date') }}</th>
+              <th>{{ __('File') }}</th>
+              @unless($locked)
+                <th class="num">{{ __('Action') }}</th>
+              @endunless
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($industryDocs as $idoc)
+              <tr>
+                <td>
+                  <strong>{{ $idoc->title }}</strong>
+                  @if($idoc->notes)
+                    <div class="small muted">{{ $idoc->notes }}</div>
+                  @endif
+                </td>
+                <td>{{ $idoc->source_name }}</td>
+                <td>{{ $idoc->evidence_date?->format('d/m/Y') }}</td>
+                <td>
+                  <a href="{{ route('proposals.industry-evidence.file', [$v->id, $idoc->id]) }}" target="_blank" rel="noopener">{{ __('View') }}</a>
+                </td>
+                @unless($locked)
+                  <td class="num">
+                    <form method="post" action="{{ route('proposals.industry-evidence.destroy', [$v->id, $idoc->id]) }}" style="display:inline" data-inplace>
+                      @csrf
+                      @method('DELETE')
+                      <button type="submit" class="btn ghost sm" style="color:var(--danger, #da1e28)">{{ __('Remove') }}</button>
+                    </form>
+                  </td>
+                @endunless
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @endif
+
+    @unless($locked)
+      <form method="post" action="{{ route('proposals.industry-evidence.store', $v->id) }}" enctype="multipart/form-data" class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap" data-inplace>
+        @csrf
+        <div style="flex:1;min-width:180px">
+          <label class="small" style="font-weight:600">{{ __('Document title') }} *</label>
+          <input type="text" name="title" required maxlength="180" placeholder="{{ __('e.g. Employer Needs Survey') }}" style="width:100%">
+        </div>
+        <div style="flex:1;min-width:180px">
+          <label class="small" style="font-weight:600">{{ __('Source / Organization') }} *</label>
+          <input type="text" name="source_name" required maxlength="180" placeholder="{{ __('e.g. MDEC / Industry Partner') }}" style="width:100%">
+        </div>
+        <div style="min-width:140px">
+          <label class="small" style="font-weight:600">{{ __('Date') }} *</label>
+          <input type="date" name="evidence_date" required max="{{ today()->toDateString() }}" style="width:100%">
+        </div>
+        <div style="min-width:200px">
+          <label class="small" style="font-weight:600">{{ __('File') }} *</label>
+          <input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.doc,.docx">
+        </div>
+        <div style="flex-basis:100%">
+          <label class="small" style="font-weight:600">{{ __('Notes (optional)') }}</label>
+          <input type="text" name="notes" maxlength="1000" placeholder="{{ __('Key findings or relevance to this MC') }}" style="width:100%">
+        </div>
+        <div>
+          <button type="submit" class="btn pri sm">{{ __('Upload industry evidence') }}</button>
+        </div>
+      </form>
+    @endunless
+  </div>
+</div>
+
 <script>
 (function () {
   var boxes = Array.prototype.slice.call(document.querySelectorAll('.ev-type-checkbox'));

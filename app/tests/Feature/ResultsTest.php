@@ -581,3 +581,30 @@ it('displays Not passed on student results view when verified score is below pas
         ->assertSee('Not passed')
         ->assertDontSee('>Passed<', false);
 });
+
+it('submits a single finished module for badge verification while later modules have blank marks and unlocks afterwards', function () {
+    [$o, , , $people] = runningCohort();
+    $versionId = DB::table('offerings')->find($o)->mc_version_id;
+    $mod1 = DB::table('mc_modules')->where('mc_version_id', $versionId)->where('seq', 1)->first();
+    $comp1 = DB::table('assessment_components')->where('mc_version_id', $versionId)->where('mc_module_id', $mod1->id)->first();
+
+    $scores = [];
+    foreach ($people as $u) {
+        $scores[eid($o, $u)][$comp1->id] = '78';
+    }
+
+    // Submit only Module 1 while Module 2 and whole-MC exam remain empty
+    $this->actingAs($this->aina)->post("/offerings/$o/results", [
+        'action' => "submit_module:m{$mod1->id}",
+        'score' => $scores,
+    ])->assertSessionHasNoErrors();
+
+    expect(DB::table('offerings')->find($o)->results_submitted_at)->not->toBeNull();
+
+    // Deputy Dean verifies Module 1 -> module badges are awarded immediately and gradebook unlocks for Module 2
+    verifyAll($o, ['scopes' => ["m{$mod1->id}"]])->assertSessionHasNoErrors();
+
+    expect(DB::table('module_achievements')->where('mc_module_id', $mod1->id)->count())->toBe(3)
+        ->and(DB::table('digital_badges')->count())->toBe(3)
+        ->and(DB::table('offerings')->find($o)->results_submitted_at)->toBeNull();
+});

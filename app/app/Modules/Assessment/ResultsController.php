@@ -83,15 +83,30 @@ final class ResultsController
             return redirect()->route('results.cohort', $id)->withErrors(['score' => $errors]);
         }
 
-        if ($action === 'submit') {
-            $missing = $this->missing($o);
+        if ($action === 'submit' || $action === 'submit_module' || str_starts_with($action, 'submit_module:')) {
+            $submitScope = null;
+            if ($action === 'submit_module') {
+                $submitScope = trim((string) $request->input('submit_scope', ''));
+            } elseif (str_starts_with($action, 'submit_module:')) {
+                $submitScope = trim(substr($action, strlen('submit_module:')));
+            }
+
+            if ($submitScope !== null && $submitScope !== '') {
+                $validScope = $submitScope === 'mc'
+                    ? $comps->contains(fn ($c) => empty($c->mc_module_id))
+                    : (preg_match('/^m(\d+)$/', $submitScope, $mMatch) && $comps->contains(fn ($c) => (int) $c->mc_module_id === (int) $mMatch[1]));
+                abort_unless($validScope, 422, 'Invalid module selection.');
+            }
+
+            $missing = $this->missing($o, $submitScope ?: null);
             if ($missing) {
                 return redirect()->route('results.cohort', $id)->withErrors(['submit' => 'Some marks are missing: '.implode('; ', array_slice($missing, 0, 8)).(count($missing) > 8 ? '; and '.(count($missing) - 8).' more' : '').'. Enter them before you submit.']);
             }
+            $allMissing = $submitScope ? $this->missing($o) : [];
             $signedCount = 0;
             $includeSignOff = $request->boolean('include_coordinator_signoff');
             $coordRemarks = trim((string) $request->input('coordinator_remarks', '')) ?: 'Verified and signed off by Course Coordinator upon results submission.';
-            DB::transaction(function () use ($id, $o, $request, $includeSignOff, $coordRemarks, &$signedCount) {
+            DB::transaction(function () use ($id, $o, $request, $includeSignOff, $coordRemarks, $submitScope, $allMissing, &$signedCount) {
                 DB::table('offerings')->where('id', $id)->update(['results_submitted_at' => now()]);
                 if ($includeSignOff) {
                     $comps = Template::components($o->mc_version_id);
@@ -123,14 +138,19 @@ final class ResultsController
                         $signedCount++;
                     }
                 }
-                Tasks::close('results_entry', $id);
+                if (empty($allMissing)) {
+                    Tasks::close('results_entry', $id);
+                }
                 Tasks::open('deputy_dean', 'verify_results', $id, 'Verify results: '.$o->name_en.' '.$o->cohort_name, "/results/$id", $o->ptj_id, area: 'results');
-                $this->audit->record('results.submitted', ['type' => 'Offering', 'id' => $id]);
+                $this->audit->record('results.submitted', ['type' => 'Offering', 'id' => $id], after: $submitScope ? ['scope' => $submitScope] : []);
             });
 
             $extra = $signedCount > 0 ? " Coordinator sign-off recorded for {$signedCount} passing participant(s)." : '';
+            $msg = $submitScope
+                ? 'Module results submitted for verification. The deputy dean now has a task.'.$extra
+                : 'Submitted for verification. The deputy dean now has a task.'.$extra;
 
-            return redirect()->route('results.cohort', $id)->with('status', 'Submitted for verification. The deputy dean now has a task.'.$extra);
+            return redirect()->route('results.cohort', $id)->with('status', $msg);
         }
 
         return redirect()->route('results.cohort', $id)->with('status', $count ? "Saved $count marks." : 'Nothing changed.');
@@ -218,8 +238,14 @@ final class ResultsController
         ], ['evidence.required' => 'Say how identity, assessment and result were linked (the evidence).']);
         $enrolmentIds = array_map('intval', (array) ($d['enrolments'] ?? []));
         $r = $this->verifier->verify($o, $request->user(), $d['evidence'], (array) ($d['scopes'] ?? []), $enrolmentIds);
-        if (! DB::table('assessment_results as r')->join('enrolments as e', 'e.id', '=', 'r.enrolment_id')->where('e.offering_id', $id)->where('r.status', 'provisional')->exists()) {
+        $hasProvisional = DB::table('assessment_results as r')->join('enrolments as e', 'e.id', '=', 'r.enrolment_id')->where('e.offering_id', $id)->where('r.status', 'provisional')->exists();
+        $unlockedForRemaining = false;
+        if (! $hasProvisional) {
             Tasks::close('verify_results', $id);
+            if ($this->missing($o) !== []) {
+                DB::table('offerings')->where('id', $id)->update(['results_submitted_at' => null, 'updated_at' => now()]);
+                $unlockedForRemaining = true;
+            }
         }
         foreach (DB::table('enrolments as e')->join('assessment_results as r', 'r.enrolment_id', '=', 'e.id')->where('e.offering_id', $id)->where('r.verification_evidence', $d['evidence'])->where('r.verified_at', '>=', now()->subMinute())->distinct()->pluck('e.user_id') as $uid) {
             $u = User::find($uid);
@@ -266,7 +292,9 @@ final class ResultsController
             return redirect()->route('results.verify', $id)->with('status', "Verified {$r['verified']} results".($r['held'] ? " ({$r['held']} held results left out)" : '').". Completion confirmed for ".count($confirmed)." eligible participant(s), credentials issued: {$issued}.");
         }
 
-        return redirect()->route('results.verify', $id)->with('status', "Verified {$r['verified']} results".($r['held'] ? " ({$r['held']} held results left out)" : '').". Module badges created: {$r['badges']}. Nothing is issued yet: completion is confirmed separately.");
+        $unlockNote = $unlockedForRemaining ? ' Remaining ungraded modules are now unlocked for entry.' : '';
+
+        return redirect()->route('results.verify', $id)->with('status', "Verified {$r['verified']} results".($r['held'] ? " ({$r['held']} held results left out)" : '').". Module badges created: {$r['badges']}. Nothing is issued yet: completion is confirmed separately.".$unlockNote);
     }
 
     public function resolveCase(Request $request, int $id, int $case)
@@ -540,16 +568,23 @@ final class ResultsController
         return ['comps' => $comps, 'enrol' => $enrol, 'results' => $results, 'openCases' => DB::table('integrity_cases')->where('offering_id', $o->id)->where('status', 'open')->pluck('enrolment_id')->all(), 'keys' => $comps->mapWithKeys(fn ($c) => [$c->id => Template::key($c)])];
     }
 
-    /** Participants and components without a mark, leaving out participants with an open integrity case. */
-    private function missing(object $o): array
+    /** Participants and components without a mark, optionally scoped to one module ('m{id}') or 'mc', leaving out participants with an open integrity case. */
+    private function missing(object $o, ?string $scope = null): array
     {
         $g = $this->grid($o);
+        $comps = $g['comps'];
+        if ($scope === 'mc') {
+            $comps = $comps->filter(fn ($c) => empty($c->mc_module_id));
+        } elseif ($scope && preg_match('/^m(\d+)$/', $scope, $mMatch)) {
+            $mid = (int) $mMatch[1];
+            $comps = $comps->filter(fn ($c) => (int) ($c->mc_module_id ?? 0) === $mid);
+        }
         $out = [];
         foreach ($g['enrol'] as $e) {
             if (in_array($e->id, $g['openCases'], true)) {
                 continue;
             }
-            foreach ($g['comps'] as $c) {
+            foreach ($comps as $c) {
                 if (($g['results'][$e->id][$c->id]->score ?? null) === null) {
                     $out[] = "{$e->name}: {$g['keys'][$c->id]}";
                 }

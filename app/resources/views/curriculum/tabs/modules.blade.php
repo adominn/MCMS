@@ -1,5 +1,16 @@
 @php
   $activeModel = $v->category === 'umc' ? ($v->credit_model ?: 'credit_based') : ($v->credit_model ?: '');
+  $parentSltVal = (int) ($course->slt_hours ?? 120);
+  $creditStep = max(1, (int) ($creditStep ?? 40));
+  $creditChoices = [];
+  if ($v->category === 'umc') {
+      for ($h = $creditStep; $h <= max($creditStep, $parentSltVal); $h += $creditStep) {
+          $creditChoices[] = $h;
+      }
+      if (empty($creditChoices)) {
+          $creditChoices = [$creditStep];
+      }
+  }
 @endphp
 <form method="post" action="{{ route('proposals.save', [$v->id, 'modules']) }}" class="card" data-autosave id="modules-form">@csrf
   <fieldset @disabled($locked) style="border:0;padding:0;margin:0">
@@ -28,7 +39,7 @@
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <span class="tag info" style="font-weight:600">
-              {{ $parentCredit }} {{ __('credits') }} &middot; {{ $parentSlt }} h SLT
+              {{ $parentCredit }} {{ __('credits') }} &middot; {{ $parentSlt }} SLT
             </span>
             <span class="tag {{ $course->accreditation_status === 'accredited' ? 'ok' : 'warn' }}">
               {{ $course->accreditation_status === 'accredited' ? __('Accredited Programme') : __('Not Accredited') }}
@@ -36,7 +47,7 @@
           </div>
         </div>
         <p class="muted small" style="margin:8px 0 0;font-size:12px;line-height:1.4">
-          {{ __('The sum of all module hours must strictly equal the parent course Student Learning Time (:slt hours).', ['slt' => $parentSlt]) }}
+          {{ __('The sum of all module SLT must strictly equal the parent course Student Learning Time (:slt SLT).', ['slt' => $parentSlt]) }}
         </p>
       </div>
     @endif
@@ -186,7 +197,22 @@
               </div>
               <div class="field" style="margin:0">
                 <label style="font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px;display:block">{{ __('Hours (SLT)') }}</label>
-                <input type="text" inputmode="numeric" name="rows[{{ $m->id }}][slt_hours]" value="{{ $m->slt_hours }}" class="module-slt-input" style="font-family:var(--mono);font-weight:600" aria-label="Module {{ $m->seq }} hours">
+                <input type="text" inputmode="numeric" name="rows[{{ $m->id }}][slt_hours]" value="{{ $m->slt_hours }}" class="module-slt-input" style="font-family:var(--mono);font-weight:600;{{ ($v->category === 'umc' && $activeModel === 'credit_based') ? 'display:none;' : '' }}" aria-label="Module {{ $m->seq }} hours">
+                @if($v->category === 'umc')
+                  @php
+                    $snappedSlt = in_array((int) $m->slt_hours, $creditChoices, true)
+                      ? (int) $m->slt_hours
+                      : ($creditChoices[0] ?? 40);
+                  @endphp
+                  <select class="module-slt-select" aria-label="Module {{ $m->seq }} credit hours" style="font-family:var(--mono);font-weight:600;{{ $activeModel === 'credit_based' ? '' : 'display:none;' }}">
+                    @foreach($creditChoices as $ch)
+                      @php
+                        $crVal = (int) intdiv($ch, $creditStep);
+                      @endphp
+                      <option value="{{ $ch }}" @selected($snappedSlt === $ch)>{{ $ch }}h ({{ $crVal }} {{ $crVal === 1 ? __('credit') : __('credits') }})</option>
+                    @endforeach
+                  </select>
+                @endif
               </div>
             </div>
 
@@ -286,13 +312,27 @@
   @endif
 
   @unless($locked)
+    @php
+      $curSumInit = (int) $modules->sum('slt_hours');
+      $umcAtLimit = $v->category === 'umc' && $course && (
+        $curSumInit >= $parentSltVal
+        || ($activeModel === 'credit_based' && ($parentSltVal - $curSumInit) < $creditStep)
+      );
+    @endphp
     <div style="display:flex;align-items:center;justify-content:space-between;margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f0;flex-wrap:wrap;gap:12px">
-      <button type="submit" name="action" value="add" class="btn ter sm" style="display:inline-flex;align-items:center;gap:6px">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-          <path d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2z"/>
-        </svg>
-        <span>{{ __('Add module') }}</span>
-      </button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button type="submit" name="action" value="add" id="btn-add-module" class="btn ter sm" @disabled($umcAtLimit) style="display:inline-flex;align-items:center;gap:6px;{{ $umcAtLimit ? 'opacity:0.5;cursor:not-allowed;' : '' }}">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2z"/>
+          </svg>
+          <span>{{ __('Add module') }}</span>
+        </button>
+        <span id="add-module-hint" class="small muted" style="font-size:11.5px;color:#b45309;{{ $umcAtLimit ? '' : 'display:none;' }}">
+          @if($umcAtLimit)
+            {{ __('Parent course :slt h limit reached — adjust or remove a module before adding another.', ['slt' => $parentSltVal]) }}
+          @endif
+        </span>
+      </div>
 
       <div style="display:flex;align-items:center;gap:8px">
         <button type="submit" name="action" value="save" class="btn sm" style="background:#0b1a3d;color:#ffffff;font-weight:600">
@@ -311,20 +351,96 @@
     return;
   }
   const parentSlt = {{ (int) ($course->slt_hours ?? 120) }};
+  const creditStep = {{ (int) ($creditStep ?? 40) }};
+  const creditChoices = @json($creditChoices ?? [40, 80, 120]);
   const isUmc = {{ $v->category === 'umc' ? 'true' : 'false' }};
   const modelCards = document.querySelectorAll('.unbundling-card');
   const radios = document.querySelectorAll('.model-radio');
   const hiddenSelect = document.getElementById('credit_model');
   const assessCols = document.querySelectorAll('.assessment-module-col');
+  const moduleRows = document.querySelectorAll('.module-row');
   const sltInputs = document.querySelectorAll('.module-slt-input');
+  const sltSelects = document.querySelectorAll('.module-slt-select');
   const sumDisplay = document.getElementById('slt-sum-display');
   const splitDisplay = document.getElementById('slt-split-display');
   const banner = document.getElementById('slt-match-banner');
   const statusIndicator = document.getElementById('model-status-indicator');
+  const addModuleBtn = document.getElementById('btn-add-module');
+  const addModuleHint = document.getElementById('add-module-hint');
 
   function getSelectedModel() {
+    if (hiddenSelect && hiddenSelect.value) {
+      return hiddenSelect.value;
+    }
     const checked = document.querySelector('.model-radio:checked');
     return checked ? checked.value : 'credit_based';
+  }
+
+  function snapToCreditChoice(val) {
+    if (!creditChoices.length) return Math.max(creditStep, val);
+    if (creditChoices.includes(val)) return val;
+    const rounded = Math.round(val / creditStep) * creditStep;
+    const clamped = Math.max(creditChoices[0], Math.min(creditChoices[creditChoices.length - 1], rounded || creditChoices[0]));
+    return creditChoices.includes(clamped) ? clamped : creditChoices[0];
+  }
+
+  function syncAssessmentLabelsAndBorders() {
+    moduleRows.forEach(row => {
+      const chk = row.querySelector('.assessment-checkbox');
+      const isAss = !!(chk && chk.checked);
+      row.style.borderLeftColor = isAss ? '#6929c4' : '#0052ff';
+      const label = chk ? chk.closest('label')?.querySelector('.assessment-checkbox-label') : null;
+      if (label) {
+        label.textContent = isAss ? @json(__('Assessment')) : @json(__('Learning'));
+        label.style.fontWeight = isAss ? '700' : 'normal';
+        label.style.color = isAss ? '#6929c4' : '#475569';
+      }
+    });
+  }
+
+  function applyModelRulesToRows(model) {
+    if (!isUmc) return;
+
+    moduleRows.forEach(row => {
+      const inp = row.querySelector('.module-slt-input');
+      const sel = row.querySelector('.module-slt-select');
+      const chk = row.querySelector('.assessment-checkbox');
+      if (!inp) return;
+
+      if (model === 'credit_based') {
+        const current = parseInt(inp.value, 10) || 0;
+        const snapped = snapToCreditChoice(current);
+        inp.value = String(snapped);
+        inp.style.display = 'none';
+        if (sel) {
+          sel.value = String(snapped);
+          sel.style.display = '';
+        }
+        if (chk) chk.checked = false;
+      } else {
+        inp.style.display = '';
+        if (sel) sel.style.display = 'none';
+        if (model === 'topic_based' && chk) {
+          chk.checked = false;
+        }
+        const current = parseInt(inp.value, 10) || 0;
+        if (current <= 0) {
+          inp.value = '20';
+        }
+      }
+    });
+
+    if (model === 'separate_assessment') {
+      const chks = Array.from(document.querySelectorAll('.assessment-checkbox'));
+      const checkedChks = chks.filter(c => c.checked);
+      if (checkedChks.length === 0 && chks.length >= 2) {
+        chks[chks.length - 1].checked = true;
+      } else if (checkedChks.length > 1) {
+        checkedChks.slice(0, -1).forEach(c => { c.checked = false; });
+      }
+    }
+
+    syncAssessmentLabelsAndBorders();
   }
 
   function updateModelUI(model) {
@@ -353,17 +469,7 @@
       col.style.display = showAssess ? '' : 'none';
     });
 
-    // Update guidance indicator (UMC only — SAMC/MCE badges are updated live in recalcSLT)
-    if (statusIndicator && isUmc) {
-      if (model === 'credit_based') {
-        statusIndicator.innerHTML = '<span class="tag info">{{ __('Model (a): ≥ 40h SLT / module') }}</span>';
-      } else if (model === 'topic_based') {
-        statusIndicator.innerHTML = '<span class="tag" style="background:var(--surface);color:var(--ink);border:1px solid var(--hairline)">{{ __('Model (b): Topic-based SLT (variable)') }}</span>';
-      } else if (model === 'separate_assessment') {
-        statusIndicator.innerHTML = '<span class="tag" style="background:var(--surface);color:var(--ink);border:1px solid var(--hairline)">{{ __('Model (c): Learning + 1 Integrated Assessment') }}</span>';
-      }
-    }
-
+    applyModelRulesToRows(model);
     recalcSLT();
   }
 
@@ -372,9 +478,11 @@
     let learnSum = 0;
     let assessSum = 0;
     let assessCheckedCount = 0;
+    let learnCount = 0;
     const model = getSelectedModel();
     const minSamc = {{ (int) ($minSamcSlt ?? 40) }};
     const category = @json($v->category);
+    const rowCount = moduleRows.length;
 
     sltInputs.forEach(input => {
       const val = parseInt(input.value, 10) || 0;
@@ -383,11 +491,12 @@
       const badge = row ? row.querySelector('.module-slt-badge') : null;
       if (badge) badge.textContent = val + 'h SLT';
       const chk = row ? row.querySelector('.assessment-checkbox') : null;
-      if (chk && chk.checked) {
+      if (model === 'separate_assessment' && chk && chk.checked) {
         assessSum += val;
         assessCheckedCount++;
       } else {
         learnSum += val;
+        learnCount++;
       }
     });
 
@@ -395,22 +504,65 @@
       sumDisplay.textContent = sum + ' h';
     }
 
-    if (statusIndicator && !isUmc) {
-      if (category === 'samc') {
-        const ok = sum >= minSamc;
-        statusIndicator.innerHTML = ok
-          ? `<span class="tag ok">{{ __('SAMC minimum:') }} ≥ ${minSamc}h total SLT (${sum}h)</span>`
-          : `<span class="tag err">{{ __('SAMC minimum:') }} ≥ ${minSamc}h total SLT (${sum}h — {{ __('short of') }} ${minSamc - sum}h)</span>`;
-      } else if (category === 'mce') {
-        const ok = sum < minSamc;
-        statusIndicator.innerHTML = ok
-          ? `<span class="tag ok">{{ __('MCE limit:') }} &lt; ${minSamc}h total SLT (${sum}h)</span>`
-          : `<span class="tag err">{{ __('MCE limit:') }} &lt; ${minSamc}h total SLT (${sum}h)</span>`;
+    if (statusIndicator) {
+      if (isUmc) {
+        if (model === 'credit_based') {
+          const allMultiples = Array.from(sltInputs).every(i => {
+            const v = parseInt(i.value, 10) || 0;
+            return v >= creditStep && v % creditStep === 0;
+          });
+          statusIndicator.innerHTML = (rowCount > 0 && allMultiples)
+            ? `<span class="tag info">{{ __('Model (a): Multiples of :step h SLT / module', ['step' => '${creditStep}']) }}</span>`
+            : `<span class="tag warn">{{ __('Model (a): Requires ≥ :step h (40/80/120) per module', ['step' => '${creditStep}']) }}</span>`;
+        } else if (model === 'topic_based') {
+          statusIndicator.innerHTML = rowCount >= 2
+            ? `<span class="tag info">{{ __('Model (b): Topic-based variable SLT') }} (${rowCount} {{ __('modules') }})</span>`
+            : `<span class="tag err">{{ __('Model (b): Topic-based requires ≥ 2 modules') }}</span>`;
+        } else if (model === 'separate_assessment') {
+          if (rowCount < 2 || assessCheckedCount !== 1 || learnCount < 1) {
+            statusIndicator.innerHTML = `<span class="tag err">{{ __('Model (c): Requires ≥ 1 Learning + exactly 1 Assessment module') }}</span>`;
+          } else if (assessSum <= 0) {
+            statusIndicator.innerHTML = `<span class="tag err">{{ __('Model (c): Assessment module must have > 0h SLT') }}</span>`;
+          } else {
+            statusIndicator.innerHTML = `<span class="tag ok">{{ __('Model (c):') }} ${learnCount} {{ __('Learning') }} (${learnSum}h) + 1 {{ __('Assessment') }} (${assessSum}h)</span>`;
+          }
+        }
+      } else {
+        if (category === 'samc') {
+          const ok = sum >= minSamc;
+          statusIndicator.innerHTML = ok
+            ? `<span class="tag ok">{{ __('SAMC minimum:') }} ≥ ${minSamc}h total SLT (${sum}h)</span>`
+            : `<span class="tag err">{{ __('SAMC minimum:') }} ≥ ${minSamc}h total SLT (${sum}h — {{ __('short of') }} ${minSamc - sum}h)</span>`;
+        } else if (category === 'mce') {
+          const ok = sum < minSamc;
+          statusIndicator.innerHTML = ok
+            ? `<span class="tag ok">{{ __('MCE limit:') }} &lt; ${minSamc}h total SLT (${sum}h)</span>`
+            : `<span class="tag err">{{ __('MCE limit:') }} &lt; ${minSamc}h total SLT (${sum}h)</span>`;
+        }
       }
     }
 
     if (splitDisplay && model === 'separate_assessment') {
       splitDisplay.textContent = `{{ __('Learning') }}: ${learnSum}h | {{ __('Assessment') }}: ${assessSum}h`;
+    }
+
+    if (addModuleBtn && isUmc) {
+      const remaining = parentSlt - sum;
+      const reachedLimit = remaining <= 0 || (model === 'credit_based' && remaining < creditStep);
+      addModuleBtn.disabled = reachedLimit;
+      addModuleBtn.style.opacity = reachedLimit ? '0.5' : '';
+      addModuleBtn.style.cursor = reachedLimit ? 'not-allowed' : '';
+      if (addModuleHint) {
+        if (reachedLimit) {
+          addModuleHint.style.display = '';
+          addModuleHint.textContent = model === 'credit_based' && remaining > 0
+            ? `{{ __('Remaining SLT') }} (${remaining}h) < ${creditStep}h — {{ __('adjust a module or remove one to add another credit module.') }}`
+            : `{{ __('Parent course') }} ${parentSlt}h {{ __('limit reached — adjust or remove a module before adding another.') }}`;
+        } else {
+          addModuleHint.style.display = 'none';
+          addModuleHint.textContent = '';
+        }
+      }
     }
 
     if (!banner || !isUmc) return;
@@ -443,16 +595,6 @@
   }
 
   // Event Listeners
-  modelCards.forEach(card => {
-    card.addEventListener('click', function(e) {
-      const radio = card.querySelector('.model-radio');
-      if (radio) {
-        radio.checked = true;
-        updateModelUI(radio.value);
-      }
-    });
-  });
-
   radios.forEach(radio => {
     radio.addEventListener('change', function() {
       updateModelUI(this.value);
@@ -465,18 +607,29 @@
     });
   }
 
+  sltSelects.forEach(sel => {
+    sel.addEventListener('change', function() {
+      const row = this.closest('.module-row');
+      const inp = row ? row.querySelector('.module-slt-input') : null;
+      if (inp) {
+        inp.value = this.value;
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  });
+
   sltInputs.forEach(input => {
     input.addEventListener('input', recalcSLT);
   });
 
   document.querySelectorAll('.assessment-checkbox').forEach(chk => {
     chk.addEventListener('change', function() {
-      const label = this.closest('label')?.querySelector('.assessment-checkbox-label');
-      if (label) {
-        label.textContent = this.checked ? @json(__('Assessment')) : @json(__('Learning'));
-        label.style.fontWeight = this.checked ? '700' : 'normal';
-        label.style.color = this.checked ? '#6929c4' : '#475569';
+      if (this.checked && getSelectedModel() === 'separate_assessment') {
+        document.querySelectorAll('.assessment-checkbox').forEach(other => {
+          if (other !== this) other.checked = false;
+        });
       }
+      syncAssessmentLabelsAndBorders();
       recalcSLT();
     });
   });

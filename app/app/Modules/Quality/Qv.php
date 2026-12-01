@@ -75,11 +75,36 @@ final class Qv
     /** Evidence that MCMS holds itself is linked, not typed (FR-166). @return array<string, string> item => what was linked */
     public static function links(int $mc): array
     {
+        $m = DB::table('micro_credentials')->find($mc);
         $v = self::latestVersion($mc);
-        if (! $v) {
+        if (! $m || ! $v) {
             return [];
         }
+        $settings = app(\App\Modules\Core\Settings::class);
         $out = [];
+
+        // D2: auto-link basic eligibility items that MCMS has already verified
+        if ($m->category === 'samc' && $m->category_status === 'confirmed' && $m->origin === 'own') {
+            $out['d2_1_standalone'] = 'Confirmed stand-alone SAMC (MCMS registry)';
+        }
+        $minSlt = (int) $settings->get('slt.min_hours_samc');
+        $slt = (int) DB::table('mc_modules')->where('mc_version_id', $v->id)->sum('slt_hours');
+        if ($slt >= $minSlt) {
+            $out['d2_2_slt_min'] = "Module SLT total: {$slt} hours (min {$minSlt} hours)";
+        }
+        if ((int) $settings->get('qv.provider_registered') === 1) {
+            $out['d2_3_registered_provider'] = 'Registered & authorised provider (UTeM institutional record)';
+        }
+        $needCohorts = (int) $settings->get('qv.min_completed_cohorts');
+        $haveCohorts = self::completedCohorts($mc);
+        if ($haveCohorts >= $needCohorts) {
+            $out['d2_4_completed_cohort'] = "{$haveCohorts} completed cohort(s) with verified completion in MCMS";
+            $out['d2_5_cohort_evidence'] = 'Verified cohort participation, assessment & attainment records in MCMS';
+        }
+        if ($v->proposed_credit !== null && $v->proposed_mqf_level !== null) {
+            $out['d2_6_credit_justification'] = 'Proposed ' . mcms_num($v->proposed_credit) . " credit(s), MQF Level {$v->proposed_mqf_level} (marked proposed until QV)";
+        }
+
         if (DB::table('learning_outcomes')->where('mc_version_id', $v->id)->exists() && DB::table('mc_modules')->where('mc_version_id', $v->id)->exists()) {
             $out['academic_design'] = "Learning outcomes, module structure and SLT calculation of version {$v->version_no}";
             $out['d3_2_outcomes'] = "Learning outcomes of version {$v->version_no}";
@@ -96,8 +121,74 @@ final class Qv
             $out['credential'] = 'Credential design of the proposal and the credentials issued, with their signed verification';
             $out['d7_1_format'] = 'Digital credential design registered in system';
         }
+        $cqi = DB::table('cqi_records as q')
+            ->join('offerings as o', 'o.id', '=', 'q.offering_id')
+            ->join('mc_versions as x', 'x.id', '=', 'o.mc_version_id')
+            ->where('x.micro_credential_id', $mc)
+            ->orderByDesc('q.id')
+            ->first(['q.id', 'q.reference']);
+        if ($cqi) {
+            $out['d6_2_monitoring'] = "Cohort monitoring & quality review {$cqi->reference}";
+            $out['d6_6_cqi_plan'] = "CQI action plan in {$cqi->reference}";
+        }
 
         return $out;
+    }
+
+    /** Direct clickable MCMS document/PDF URLs for auto-linked evidence items. @return array<string, array{url: string, label: string}> */
+    public static function linkUrls(int $mc): array
+    {
+        $v = self::latestVersion($mc);
+        if (! $v) {
+            return [];
+        }
+        $urls = [];
+        $proposalUrl = route('proposals.print', $v->id);
+        foreach (['d2_1_standalone', 'd2_2_slt_min', 'd2_6_credit_justification', 'academic_design', 'd3_2_outcomes', 'd3_4_structure', 'd3_6_slt_calc', 'd4_1_assessment_plan'] as $k) {
+            $urls[$k] = ['url' => $proposalUrl, 'label' => __('Open Proposal PDF')];
+        }
+
+        $cohortId = DB::table('offerings as o')
+            ->join('mc_versions as x', 'x.id', '=', 'o.mc_version_id')
+            ->where('x.micro_credential_id', $mc)
+            ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('enrolments as e')->join('assessment_results as r', 'r.enrolment_id', '=', 'e.id')->whereColumn('e.offering_id', 'o.id')->where('r.status', 'verified'))
+            ->orderByDesc('o.id')
+            ->value('o.id');
+        if ($cohortId) {
+            $cohortUrl = route('cohort.records', $cohortId);
+            foreach (['d2_4_completed_cohort', 'd2_5_cohort_evidence', 'assessment_achievement', 'd4_6_results'] as $k) {
+                $urls[$k] = ['url' => $cohortUrl, 'label' => __('Open Cohort Record')];
+            }
+        }
+
+        $cqiId = DB::table('cqi_records as q')
+            ->join('offerings as o', 'o.id', '=', 'q.offering_id')
+            ->join('mc_versions as x', 'x.id', '=', 'o.mc_version_id')
+            ->where('x.micro_credential_id', $mc)
+            ->orderByDesc('q.id')
+            ->value('q.id');
+        if ($cqiId) {
+            $cqiUrl = route('cqi.print', $cqiId);
+            foreach (['d6_2_monitoring', 'd6_6_cqi_plan'] as $k) {
+                $urls[$k] = ['url' => $cqiUrl, 'label' => __('Open CQI Report PDF')];
+            }
+        }
+
+        $cred = DB::table('credentials as c')
+            ->join('enrolments as e', 'e.id', '=', 'c.enrolment_id')
+            ->join('offerings as o', 'o.id', '=', 'e.offering_id')
+            ->join('mc_versions as x', 'x.id', '=', 'o.mc_version_id')
+            ->where('x.micro_credential_id', $mc)
+            ->orderByDesc('c.id')
+            ->first(['c.id', 'c.public_code']);
+        if ($cred) {
+            $credUrl = $cred->public_code ? route('verify.show', $cred->public_code) : route('mcs.show', $mc);
+            foreach (['credential', 'd7_1_format'] as $k) {
+                $urls[$k] = ['url' => $credUrl, 'label' => __('Open Credential Verification')];
+            }
+        }
+
+        return $urls;
     }
 
     public static function syncLinks(int $recordId, int $mc): void

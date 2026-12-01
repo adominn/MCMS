@@ -130,6 +130,94 @@
   </div>
 </div>
 
+<div class="panel" style="margin-bottom:20px">
+  <div class="hd">
+    <h2>{{ __('Authority levels') }}</h2>
+    <span class="r small muted">{{ $person->activeAuthorityLevels()->count() }} {{ __('active') }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ __('Authority level') }}</th>
+          <th>{{ __('Scope') }}</th>
+          <th>{{ __('Effective') }}</th>
+          <th>{{ __('Reason') }}</th>
+          <th class="num">{{ __('Action') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+      @forelse($authorities as $auth)
+        @php($authActive = $auth->isActive())
+        <tr>
+          <td>
+            <b>{{ $auth->authority_level?->label() ?? $auth->authority_level }}</b>
+            <div class="small muted">{{ $auth->authority_level?->description() }}</div>
+          </td>
+          <td>
+            @if($auth->ptj_id)
+              <span class="tag info">PTj: {{ $ptjs->firstWhere('id', $auth->ptj_id)?->code }}</span>
+            @else
+              <span class="tag ok">{{ __('Whole University') }}</span>
+            @endif
+          </td>
+          <td class="small">
+            {{ $auth->starts_at?->format('d/m/Y') ?? __('Always') }}
+            &ndash;
+            {{ $auth->ends_at?->format('d/m/Y') ?? __('Open') }}
+          </td>
+          <td class="small">{{ $auth->reason }}</td>
+          <td class="num">
+            @if($authActive)
+              <form method="post" action="{{ route('users.authorities.revoke', [$person, $auth]) }}" style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end" data-inplace>
+                @csrf
+                <input type="text" name="reason" placeholder="{{ __('Reason') }}" required minlength="5" style="max-width:140px;height:28px;font-size:12px">
+                <button type="submit" class="btn sm danger ghost">{{ __('Revoke') }}</button>
+              </form>
+            @else
+              <span class="tag muted">{{ __('Revoked / Ended') }}</span>
+            @endif
+          </td>
+        </tr>
+      @empty
+        <tr>
+          <td colspan="5" class="muted" style="text-align:center;padding:16px">{{ __('Using default authority levels derived from active account roles.') }}</td>
+        </tr>
+      @endforelse
+      </tbody>
+    </table>
+  </div>
+  <div class="bd" style="border-top:1px solid var(--border)">
+    <form method="post" action="{{ route('users.authorities.assign', $person) }}" class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap" data-inplace>
+      @csrf
+      <div style="min-width:220px;flex:1">
+        <label class="small" style="font-weight:600">{{ __('Grant authority level') }}</label>
+        <select name="authority_level" required style="width:100%">
+          @foreach($authorityLevels as $lvl)
+            <option value="{{ $lvl->value }}">{{ $lvl->label() }}</option>
+          @endforeach
+        </select>
+      </div>
+      <div style="min-width:160px">
+        <label class="small" style="font-weight:600">{{ __('PTj scope (optional)') }}</label>
+        <select name="ptj_id" style="width:100%">
+          <option value="">{{ __('Whole University') }}</option>
+          @foreach($ptjs as $ptj)
+            <option value="{{ $ptj->id }}">{{ $ptj->code }} — {{ $ptj->name }}</option>
+          @endforeach
+        </select>
+      </div>
+      <div style="min-width:200px;flex:1">
+        <label class="small" style="font-weight:600">{{ __('Reason') }}</label>
+        <input type="text" name="reason" required minlength="5" placeholder="{{ __('Authority assignment justification') }}" style="width:100%">
+      </div>
+      <div>
+        <button type="submit" class="btn pri sm">{{ __('Assign authority') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div class="row" style="align-items:stretch;gap:16px">
   <div class="panel grow" style="margin-bottom:0">
     <div class="hd">

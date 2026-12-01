@@ -79,14 +79,32 @@
     </fieldset>
   </div>
 
+  @php
+    $isUmcSep = $v->category === 'umc' && ($v->credit_model ?? null) === 'separate_assessment';
+    $moduleLevelBlocked = ! $hasBadge || $v->category === 'mce' || $isUmcSep;
+    $effectiveAchLevel = ($moduleLevelBlocked && $v->achievement_level === 'module')
+      ? 'whole'
+      : ($v->achievement_level ?: ($moduleLevelBlocked ? 'whole' : ''));
+  @endphp
   <div class="form-grid {{ $v->category === 'samc' ? 'cols-3' : 'cols-2' }}">
     <div class="field">
       <label for="achievement_level">{{ __('Achievement level') }}</label>
       <select id="achievement_level" name="achievement_level">
         <option value="">-</option>
-        <option value="module" @selected($v->achievement_level === 'module')>{{ __('Module') }}</option>
-        <option value="whole" @selected($v->achievement_level === 'whole')>{{ __('Whole micro-credential') }}</option>
+        <option value="module" id="ach-opt-module" @selected($effectiveAchLevel === 'module') @disabled($moduleLevelBlocked)>{{ __('Module') }}</option>
+        <option value="whole" id="ach-opt-whole" @selected($effectiveAchLevel === 'whole')>{{ __('Whole micro-credential') }}</option>
       </select>
+      <div id="achievement-level-hint" class="s muted" style="margin-top:4px;font-size:11px;line-height:1.4">
+        @if($v->category === 'mce')
+          {{ __('MCE is a single non-credit course (< 40h SLT); certificates apply to the Whole micro-credential (Guide Cl. 8.7.4).') }}
+        @elseif($isUmcSep)
+          {{ __('Model (c) Separate Learning & Assessment assesses the integrated whole UMC; achievement level must be Whole micro-credential (Guide Cl. 6.3.1.1(c)).') }}
+        @elseif(! $hasBadge)
+          {{ __('Certificates and Digital Credentials apply to the Whole micro-credential; tick Digital Badge above to allow Module-level badges (Guide Cl. 8.7.1–8.7.3).') }}
+        @else
+          {{ __('Digital Badges recognize module completion (Cl. 8.7.1), while Certificates, Digital Credentials and Academic Credit (ACR/ABC) always require Whole micro-credential completion (Cl. 8.7.3 & 12.3.1).') }}
+        @endif
+      </div>
     </div>
 
     <div class="field">
@@ -115,9 +133,11 @@
     <h2 style="font-size:16px;font-weight:600;margin:20px 0 6px">{{ __('Proposed credit and MQF level') }}</h2>
     <p class="muted small" style="margin-top:0;margin-bottom:10px">{{ __('These are proposals only. They are not shown in the catalogue or on any credential until approval (:basis) confirms them.', ['basis' => $v->category === 'umc' ? 'UMC' : __('or a Quality Verification decision for a SAMC')]) }}</p>
     @php($modSlt = (int) ($modulesSlt ?? 0))
+    @php($calcCredit = \App\Modules\Curriculum\SltCalculator::computeCredit($modSlt, (bool) ($v->is_practical_exempt ?? false)))
     @if($modSlt > 0)
       <div class="small muted" style="margin-bottom:12px">
-        {{ __('Module total from Modules tab:') }} <strong style="color:var(--ink)">{{ $modSlt }} h SLT</strong> ({{ mcms_num($modSlt / 40) }} {{ __('credits at 40h/credit') }})
+        {{ __('Module total from Modules tab:') }} <strong style="color:var(--ink)">{{ $modSlt }} SLT</strong>
+        ({{ $calcCredit }} {{ __('credits at 40 SLT/credit') }}{{ $calcCredit === 0 ? ' — '.__('Non-credit') : '' }})
       </div>
     @else
       <div class="note warn" role="status" style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
@@ -127,8 +147,9 @@
     @endif
     <div class="form-grid cols-2" style="max-width:560px">
       <div class="field">
-        <label for="proposed_credit">{{ __('Proposed credit') }}</label>
-        <input type="text" inputmode="decimal" id="proposed_credit" name="proposed_credit" value="{{ $v->proposed_credit !== null ? mcms_num($v->proposed_credit) : '' }}" placeholder="e.g. 3.0">
+        <label for="proposed_credit_display">{{ __('Computed credit (SLT ÷ 40)') }}</label>
+        <input type="text" id="proposed_credit_display" value="{{ $modSlt > 0 ? $calcCredit : ($v->proposed_credit !== null ? mcms_num($v->proposed_credit) : '0') }}" readonly style="background:var(--surface, #f1f5f9);color:var(--ink);font-weight:600">
+        <input type="hidden" name="proposed_credit" value="{{ $modSlt > 0 ? $calcCredit : ($v->proposed_credit ?? 0) }}">
       </div>
       <div class="field">
         <label for="proposed_mqf_level">{{ __('Proposed MQF level (1 to 8)') }}</label>
@@ -149,10 +170,34 @@
   (function () {
     var badgeCheckbox = document.getElementById('cred-type-badge');
     var badgeSection = document.getElementById('badge-config-section');
-    if (!badgeCheckbox || !badgeSection) return;
+    var achSelect = document.getElementById('achievement_level');
+    var modOpt = document.getElementById('ach-opt-module');
+    var achHint = document.getElementById('achievement-level-hint');
+    var isMce = {{ $v->category === 'mce' ? 'true' : 'false' }};
+    var isUmcSep = {{ ($v->category === 'umc' && ($v->credit_model ?? null) === 'separate_assessment') ? 'true' : 'false' }};
 
-    badgeCheckbox.addEventListener('change', function () {
-      badgeSection.style.display = this.checked ? '' : 'none';
-    });
+    function syncCredentialUI() {
+      var hasBadge = !!(badgeCheckbox && badgeCheckbox.checked);
+      if (badgeSection) {
+        badgeSection.style.display = hasBadge ? '' : 'none';
+      }
+      var blockModule = !hasBadge || isMce || isUmcSep;
+      if (modOpt) {
+        modOpt.disabled = blockModule;
+      }
+      if (achSelect && blockModule && achSelect.value === 'module') {
+        achSelect.value = 'whole';
+      }
+      if (achHint && !isMce && !isUmcSep) {
+        achHint.textContent = hasBadge
+          ? @json(__('Digital Badges recognize module completion (Cl. 8.7.1), while Certificates, Digital Credentials and Academic Credit (ACR/ABC) always require Whole micro-credential completion (Cl. 8.7.3 & 12.3.1).'))
+          : @json(__('Certificates and Digital Credentials apply to the Whole micro-credential; tick Digital Badge above to allow Module-level badges (Guide Cl. 8.7.1–8.7.3).'));
+      }
+    }
+
+    if (badgeCheckbox) {
+      badgeCheckbox.addEventListener('change', syncCredentialUI);
+    }
+    syncCredentialUI();
   })();
 </script>

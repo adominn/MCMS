@@ -2,7 +2,7 @@
 @section('title', __('My learning'))
 @section('content')
 <div class="title">
-  <div><h1>{{ __('My learning') }}</h1><div class="sub">{{ auth()->user()->name }}@if(auth()->user()->institution_id) &middot; {{ auth()->user()->institution_id }}@endif &middot; <span class="tag">{{ __('Student (P8)') }}</span></div></div>
+  <div><h1>{{ __('My learning') }}</h1><div class="sub">{{ auth()->user()->name }}@if(auth()->user()->institution_id) &middot; {{ auth()->user()->institution_id }}@endif &middot; <span class="tag">{{ __('Student') }}</span></div></div>
   <div class="act"><a class="btn" href="{{ route('catalogue') }}">{{ __('Find a micro-credential') }}</a></div>
 </div>
 

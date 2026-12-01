@@ -151,25 +151,33 @@ final class IssueCredential
         return DB::transaction(function () use ($enrolmentId, $by) {
             $code = $this->newCode();
             $checklist = $this->checklistE8($enrolmentId);
-            $signer = DB::table('users')->where('id', DB::table('achievement_records')->where('enrolment_id', $enrolmentId)->value('confirmed_by'))->first();
+            $owner = DB::table('enrolments as e')
+                ->join('offerings as o', 'o.id', '=', 'e.offering_id')
+                ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')
+                ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+                ->join('users as u', 'u.id', '=', 'm.owner_id')
+                ->where('e.id', $enrolmentId)
+                ->first(['u.name', 'u.position']);
+            $signer = DB::table('users')->where('id', DB::table('achievement_records')->where('enrolment_id', $enrolmentId)->value('confirmed_by'))->first(['name', 'position']);
+            $custodian = $by ? DB::table('users')->where('id', $by)->first(['name', 'position']) : null;
             $signoffs = [
                 'coordinator' => [
-                    'name' => 'Penyelaras Kursus / MC',
-                    'position' => 'Penyelaras Kursus',
+                    'name' => $owner?->name ?? 'Course Coordinator',
+                    'position' => $owner?->position ?? 'Course Coordinator',
                     'signed_at' => now()->toIso8601String(),
-                    'remarks' => 'Semakan pra-pengeluaran disahkan lengkap',
+                    'remarks' => 'Pre-issuance checks completed and verified',
                 ],
                 'faculty_rep' => [
-                    'name' => $signer?->name ?? 'Timbalan Dekan (Akademik)',
-                    'position' => $signer?->position ?? 'Timbalan Dekan (Akademik)',
+                    'name' => $signer?->name ?? 'Deputy Dean (Academic)',
+                    'position' => $signer?->position ?? 'Deputy Dean (Academic)',
                     'signed_at' => now()->toIso8601String(),
-                    'remarks' => 'Pengesahan penyempurnaan dan kelayakan credential',
+                    'remarks' => 'Completion confirmed and credential eligibility approved',
                 ],
                 'credential_custodian' => [
-                    'name' => DB::table('users')->where('id', $by)->value('name') ?? 'Urus Setia Credential',
-                    'position' => 'Pegawai Credential',
+                    'name' => $custodian?->name ?? 'UTeM Automated Credential Issuer',
+                    'position' => $custodian?->position ?? 'Credential System',
                     'signed_at' => now()->toIso8601String(),
-                    'remarks' => 'Pemeteraian dan pengeluaran credential digital',
+                    'remarks' => 'Digital credential cryptographically sealed and issued',
                 ],
             ];
 

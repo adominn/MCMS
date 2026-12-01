@@ -25,9 +25,13 @@ final class StubSignInController
             return redirect()->route('tasks');
         }
 
+        $people = config('mcms.stub_idp')
+            ? User::with('roleAssignments')->orderBy('name')->get()->filter(fn (User $u) => $u->activeRoles()->isNotEmpty())->values()
+            : collect();
+
         return view('signin', [
             'stub' => config('mcms.stub_idp'),
-            'people' => config('mcms.stub_idp') ? User::with('roleAssignments')->orderBy('name')->get() : collect(),
+            'people' => $people,
         ]);
     }
 

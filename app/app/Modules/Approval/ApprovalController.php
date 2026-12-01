@@ -59,7 +59,7 @@ final class ApprovalController
         return view('approval.show', $summary + [
             'labels' => self::STATUS, 'assign' => $assign, 'comments' => $comments, 'checks' => $this->checker->check($id),
             'decisions' => DB::table('approval_decisions as d')->join('users as u', 'u.id', '=', 'd.decided_by')->where('d.mc_version_id', $id)->orderBy('d.id')->get(['d.*', 'u.name as by']),
-            'lecturers' => $this->candidates('lecturer', $v->owner_id, $assigned), 'experts' => $this->candidates('industry_expert', $v->owner_id, $assigned),
+            'lecturers' => $this->candidates('lecturer', $v->owner_id, $assigned), 'experts' => collect(),
             'requiredMqf' => $requiredMqf, 'proposalPtjId' => (int) $v->ptj_id, 'proposalPtjCode' => $proposalPtjCode,
             'blocking' => $comments->where('blocking', true)->where('status', '!=', 'resolved')->count(),
             'submittedReviews' => $assign->where('kind', 'reviewer')->where('status', 'submitted')->count(),
@@ -84,9 +84,9 @@ final class ApprovalController
         DB::transaction(function () use ($d, $v, $id, $request, $requiredMqf) {
             foreach (array_unique($d['reviewers']) as $uid) {
                 $u = User::findOrFail($uid);
-                $kind = $u->hasAnyRole('industry_expert') && ! $u->hasAnyRole('lecturer') ? 'expert' : 'reviewer';
+                $kind = 'reviewer';
                 abort_if($uid === $v->owner_id, 422, 'A lecturer cannot review their own proposal.');
-                abort_unless($u->status === 'active' && $u->hasAnyRole('lecturer', 'industry_expert'), 422, 'This person cannot be a reviewer.');
+                abort_unless($u->status === 'active' && $u->hasAnyRole('lecturer', 'reviewer'), 422, 'This person cannot be a reviewer.');
                 if ($kind === 'reviewer' && $requiredMqf !== null && $u->max_mqf_level !== null && (int) $u->max_mqf_level < $requiredMqf) {
                     abort(422, "{$u->name} is eligible up to MQF {$u->max_mqf_level}; this proposal requires MQF {$requiredMqf}+.");
                 }
@@ -169,7 +169,8 @@ final class ApprovalController
     public function endorse(Request $request, int $id)
     {
         $v = $this->version($request, $id);
-        abort_unless($request->user()->hasAnyRole($this->route('approval.route.endorsement')), 403, 'The endorsing role is set in the settings.');
+        abort_unless($request->user()->hasAnyRole($this->route('approval.route.endorsement')) || $request->user()->hasAuthority('ptj_endorsement'), 403, 'The endorsing role is set in the settings.');
+        abort_unless($request->user()->canApproveSubject($v->owner_id), 403, 'You cannot endorse your own proposal.');
         abort_unless($v->status === 'in_review', 403, 'Only a proposal in review can be endorsed.');
         $request->validate(['category_verified' => 'accepted']);
         $err = [];
@@ -201,8 +202,9 @@ final class ApprovalController
     /** Stage 3 (D-66): CODL verifies the endorsed proposal before final Senate approval. */
     public function verify(Request $request, int $id)
     {
-        abort_unless($request->user()->hasAnyRole('codl_admin'), 403, 'CODL verification of endorsed micro-credential proposals is handled by CODL.');
+        abort_unless($request->user()->hasAnyRole('codl_admin') || $request->user()->hasAuthority('platform_governance'), 403, 'CODL verification of endorsed micro-credential proposals is handled by CODL.');
         $v = $this->version($request, $id);
+        abort_unless($request->user()->canApproveSubject($v->owner_id), 403, 'You cannot verify your own proposal.');
         abort_unless($v->status === 'endorsed', 403, 'CODL verification can be recorded only after Deputy Dean endorsement.');
         $d = $request->validate(['comments' => 'nullable|string|max:1000']);
 
@@ -279,7 +281,8 @@ final class ApprovalController
         $allowedSenateRoles = in_array($configuredSenateRole, ['academic_authority', 'codl_admin'], true)
             ? ['academic_authority', 'codl_admin']
             : [$configuredSenateRole];
-        abort_unless($request->user()->hasAnyRole(...$allowedSenateRoles), 403, 'Final Senate decisions are now recorded by CODL and the Academic Authority (Senate).');
+        abort_unless($request->user()->hasAnyRole(...$allowedSenateRoles) || $request->user()->hasAuthority('academic_approval'), 403, 'Final Senate decisions are now recorded by CODL and the Academic Authority (Senate).');
+        abort_unless($request->user()->canApproveSubject($v->owner_id), 403, 'You cannot approve your own proposal.');
         $e = DB::table('approval_decisions')->where('mc_version_id', $id)->where('decision', 'endorsed')->orderByDesc('id')->first();
         $codlV = DB::table('approval_decisions as d')->join('users as u', 'u.id', '=', 'd.decided_by')->where('d.mc_version_id', $id)->where('d.stage', 'codl_verification')->where('d.decision', 'verified')->orderByDesc('d.id')->first(['d.*', 'u.name as by']);
 
@@ -294,7 +297,8 @@ final class ApprovalController
         $allowedSenateRoles = in_array($configuredSenateRole, ['academic_authority', 'codl_admin'], true)
             ? ['academic_authority', 'codl_admin']
             : [$configuredSenateRole];
-        abort_unless($request->user()->hasAnyRole(...$allowedSenateRoles), 403, 'Final Senate decisions are now recorded by CODL and the Academic Authority (Senate).');
+        abort_unless($request->user()->hasAnyRole(...$allowedSenateRoles) || $request->user()->hasAuthority('academic_approval'), 403, 'Final Senate decisions are now recorded by CODL and the Academic Authority (Senate).');
+        abort_unless($request->user()->canApproveSubject($v->owner_id), 403, 'You cannot approve your own proposal.');
         abort_unless(in_array($v->status, ['endorsed', 'codl_verified'], true), 403, 'The Senate decision is recorded after endorsement.');
         $check = $this->checker->check($id);
         abort_if(! empty($check['blocking']), 422, 'Cannot record Senate decision: the proposal has unresolved blocking curriculum errors.');

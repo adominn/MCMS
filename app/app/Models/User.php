@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Modules\Identity\AuthorityLevel;
 use App\Modules\Identity\Role;
 use App\Modules\Identity\RoleAssignment;
+use App\Modules\Identity\UserAuthority;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -24,6 +26,43 @@ class User extends Authenticatable
     public function roleAssignments(): HasMany
     {
         return $this->hasMany(RoleAssignment::class);
+    }
+
+    public function authorities(): HasMany
+    {
+        return $this->hasMany(UserAuthority::class);
+    }
+
+    /** Active functional authority levels held by this user (explicit or default from active roles). */
+    public function activeAuthorityLevels(): \Illuminate\Support\Collection
+    {
+        $explicit = $this->authorities()
+            ->whereNull('revoked_at')
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', today()))
+            ->get()
+            ->pluck('authority_level')
+            ->filter();
+
+        $fromRoles = $this->activeRoles()
+            ->flatMap(fn (Role $r) => AuthorityLevel::defaultsForRole($r));
+
+        return $explicit->merge($fromRoles)->unique(fn (AuthorityLevel $a) => $a->value)->values();
+    }
+
+    public function hasAuthority(AuthorityLevel|string ...$levels): bool
+    {
+        $targets = array_map(fn ($l) => $l instanceof AuthorityLevel ? $l->value : (string) $l, $levels);
+
+        return $this->activeAuthorityLevels()->contains(
+            fn (AuthorityLevel $a) => in_array($a->value, $targets, true)
+        );
+    }
+
+    /** Strict no-self-approval rule (D-79): nobody may approve, endorse, or verify their own work. */
+    public function canApproveSubject(?int $creatorId): bool
+    {
+        return $creatorId === null || (int) $creatorId !== (int) $this->id;
     }
 
     // Roles in force today (a role has an optional start and end date).

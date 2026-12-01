@@ -87,7 +87,7 @@ final class ProposalChecker
         foreach ($modules as $m) {
             $actSum = (int) DB::table('mc_module_activities')->where('mc_module_id', $m->id)->sum('slt_hours');
             if ($actSum > 0 && $actSum > $m->slt_hours) {
-                $block('FR-36', 'modules', __('Module :seq activities SLT (:act hours) exceeds module planned SLT (:total hours).', ['seq' => $m->seq, 'act' => $actSum, 'total' => $m->slt_hours]));
+                $block('FR-36', 'modules', __('Module :seq activities SLT (:act SLT) exceeds module planned SLT (:total SLT).', ['seq' => $m->seq, 'act' => $actSum, 'total' => $m->slt_hours]));
             }
         }
         if ($comps->isEmpty()) {
@@ -112,9 +112,35 @@ final class ProposalChecker
 
         match ($v->category) {
             'umc' => $this->umc($v, $modules, $total, $block, $los, $comps, $warn),
-            'samc' => $total < $min ? $block('FR-30', 'modules', __('A SAMC needs at least :min hours of learning time; the modules total :total hours.', ['min' => $min, 'total' => $total])) : null,
+            'samc' => $total < $min ? $block('FR-30', 'modules', __('A SAMC needs at least :min SLT; the modules total :total SLT.', ['min' => $min, 'total' => $total])) : null,
             'mce' => $this->mce($v, $total, $min, $block),
         };
+
+        // Table 4 Auto-Check 1: SLT totals match computed credit (SLT / 40, or SLT / 80 for practical/clinical).
+        if ($v->category !== 'mce' && ($v->proposed_credit ?? null) !== null && (float) $v->proposed_credit > 0) {
+            $computedCredits = SltCalculator::computeCredit($total);
+            if ($computedCredits !== (int) round((float) $v->proposed_credit) && $total > 0) {
+                $warn('T4-01', 'credential', __('Total SLT (:slt) corresponds to :calc credit(s) at 40 SLT per credit, which differs from :cur.', [
+                    'slt' => $total,
+                    'calc' => $computedCredits,
+                    'cur' => $v->proposed_credit,
+                ]));
+            }
+        }
+
+        // Table 4 Auto-Check 4: Online + Independent Learning SLT meets the >= 80% ODL minimum (unless practical-exempt).
+        $f2fPhysical = (int) $modules->sum('f2f_physical_slt') + (int) $comps->sum('slt_f2f_physical');
+        $f2fOnline = (int) $modules->sum('f2f_online_slt') + (int) $comps->sum('slt_f2f_online');
+        $nf2f = (int) $modules->sum('nf2f_slt') + (int) $comps->sum('slt_nf2f');
+        if (($f2fPhysical + $f2fOnline + $nf2f) > 0 && empty($v->is_practical_exempt)) {
+            $odlShare = SltCalculator::computeOdlSharePercent($f2fPhysical, $f2fOnline, $nf2f);
+            if ($odlShare < SltCalculator::ODL_MIN_PERCENT) {
+                $block('T4-04', 'modules', __('Online and Independent Learning SLT is :pct%, which is below the :min% ODL minimum.', [
+                    'pct' => $odlShare,
+                    'min' => SltCalculator::ODL_MIN_PERCENT,
+                ]));
+            }
+        }
 
         foreach ($los as $lo) {
             if (! $links->contains('learning_outcome_id', $lo->id)) {
@@ -128,6 +154,16 @@ final class ProposalChecker
         }
         if ($v->category === 'samc' && $v->credit_sought && ! $v->qv_planned) {
             $warn('FR-30', 'credential', __('You seek credit but Quality Verification is not planned.'));
+        }
+        $credTypes = json_decode((string) ($v->credential_types ?? '[]'), true) ?: [];
+        if ($v->achievement_level === 'module') {
+            if (! in_array('badge', $credTypes, true)) {
+                $block('FR-42', 'credential', __('Module-level achievement requires Digital Badge to be selected; Certificates and Digital Credentials apply to the whole micro-credential (Guide Cl. 8.7.3).'));
+            } elseif ($v->category === 'umc' && $v->credit_model === 'separate_assessment') {
+                $block('FR-42', 'credential', __('Separate Learning & Assessment UMC evaluates integrated assessment across the whole micro-credential; select Whole micro-credential.'));
+            } elseif ($v->category === 'mce') {
+                $block('FR-29', 'credential', __('MCE is a single non-credit short course; achievement level must be Whole micro-credential.'));
+            }
         }
         $notYet = DB::table('proposal_readiness')->where('mc_version_id', $versionId)->where('status', 'not_yet')->count();
         $unset = count(config('proposals.readiness')) - DB::table('proposal_readiness')->where('mc_version_id', $versionId)->count();
@@ -160,16 +196,20 @@ final class ProposalChecker
             $block('FR-52', 'modules', __('Choose one unbundling model.'));
         }
         if ($course && $modules->isNotEmpty() && $total !== (int) $course->slt_hours) {
-            $block('FR-53', 'modules', __('The modules total :total hours; they must equal the parent course (:parent hours).', ['total' => $total, 'parent' => $course->slt_hours]));
+            $block('FR-53', 'modules', __('The modules total :total SLT; they must equal the parent course (:parent SLT).', ['total' => $total, 'parent' => $course->slt_hours]));
         }
         $whole = (int) $this->settings->get('slt.min_hours_umc_whole');
         if ($modules->isNotEmpty() && $total < $whole) {
             $block('FR-54', 'modules', __('The whole UMC needs at least :min hours; the modules total :total hours.', ['min' => $whole, 'total' => $total]));
         }
         if ($v->credit_model === 'credit_based') {
-            $per = (int) $this->settings->get('slt.min_hours_module_credit_model');
-            foreach ($modules->where('slt_hours', '<', $per) as $m) {
-                $block('FR-55', 'modules', __('Module :seq has :hours hours; the credit-based model needs at least :min.', ['seq' => $m->seq, 'hours' => $m->slt_hours, 'min' => $per]));
+            $per = max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40));
+            foreach ($modules as $m) {
+                if ($m->slt_hours < $per) {
+                    $block('FR-55', 'modules', __('Module :seq has :hours SLT; the credit-based model needs at least :min.', ['seq' => $m->seq, 'hours' => $m->slt_hours, 'min' => $per]));
+                } elseif ($m->slt_hours % $per !== 0) {
+                    $block('FR-55', 'modules', __('Module :seq has :hours SLT; credit-based modules must be multiples of :step SLT (e.g. 40, 80, 120).', ['seq' => $m->seq, 'hours' => $m->slt_hours, 'step' => $per]));
+                }
             }
             if ($comps && $warn && $comps->whereNotNull('mc_module_id')->isNotEmpty()) {
                 $assignedMods = $comps->pluck('mc_module_id')->filter()->all();
