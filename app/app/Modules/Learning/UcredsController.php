@@ -186,10 +186,14 @@ final class UcredsController
                     : DB::table('assessment_results')->insert($values + ['enrolment_id' => $eid, 'assessment_component_id' => $c->id, 'created_at' => now()]);
             }
 
-            DB::table('enrolments')->where('id', $eid)->update([
+            $enrolUpdate = [
                 'progress_percent' => (int) $row['progress_percent'],
                 'modules_completed' => (int) $row['modules_completed'],
-            ]);
+            ];
+            if (array_key_exists('attendance_percent', $row) && $row['attendance_percent'] !== '') {
+                $enrolUpdate['attendance_percent'] = (float) $row['attendance_percent'];
+            }
+            DB::table('enrolments')->where('id', $eid)->update($enrolUpdate);
 
             // Auto-completion (D-78): no DD confirmation required; held only on open discrepancy.
             if (! $hasOpenCase && Completion::check($eid)['met']) {

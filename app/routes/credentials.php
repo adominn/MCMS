@@ -24,8 +24,12 @@ Route::middleware('throttle:60,1')->prefix('public/verify')->group(function () {
 });
 
 Route::middleware(['auth', 'role:student'])->group(function () {
-    Route::get('/my-credentials', [CredentialController::class, 'wallet'])->name('credentials.wallet');
-    Route::get('/my-credentials/{id}', [CredentialController::class, 'show'])->whereNumber('id')->name('credentials.show');
+    Route::get('/my-credentials', fn () => redirect()->route('my-learning', ['status' => 'credential_issued,credit_earned,deposit_submitted,deposited']))->name('credentials.wallet');
+    Route::get('/my-credentials/{id}', function (int $id) {
+        $eid = \Illuminate\Support\Facades\DB::table('credentials')->where('id', $id)->value('enrolment_id');
+
+        return $eid ? redirect()->route('my-learning.show', ['enrolment' => $eid, 'tab' => 'credential']) : redirect()->route('my-learning');
+    })->whereNumber('id')->name('credentials.show');
     Route::get('/my-credentials/{id}/certificate', [CredentialController::class, 'certificate'])->whereNumber('id')->name('credentials.certificate');
     Route::get('/my-credentials/{id}/mms', [CredentialController::class, 'mms'])->whereNumber('id')->name('credentials.mms');
     Route::get('/my-credentials/{id}/sheet', [CredentialController::class, 'sheet'])->whereNumber('id')->name('credentials.sheet');

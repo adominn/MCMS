@@ -5,7 +5,7 @@ use App\Modules\Monitoring\QualityReviewController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:student'])->group(function () {
-    Route::get('/feedback', [QualityReviewController::class, 'feedback'])->name('feedback');
+    Route::get('/feedback', fn () => redirect()->route('my-learning', ['feedback' => 'pending']))->name('feedback');
     Route::get('/feedback/{enrolment}', [QualityReviewController::class, 'feedbackForm'])->whereNumber('enrolment')->name('feedback.show');
     Route::post('/feedback/{enrolment}', [QualityReviewController::class, 'submitFeedback'])->whereNumber('enrolment')->name('feedback.submit');
 });

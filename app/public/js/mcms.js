@@ -1986,11 +1986,84 @@
     });
   }
 
+  function setupClickToZoom() {
+    document.addEventListener('click', function (e) {
+      var target = e.target.closest('.digital-badge, [data-zoomable]');
+      if (!target || target.closest('.mcms-zoom-backdrop')) return;
+      if (e.target.closest('a, button')) return;
+
+      var svg = target.tagName.toLowerCase() === 'svg' ? target : target.querySelector('svg');
+      var img = target.tagName.toLowerCase() === 'img' ? target : target.querySelector('img');
+      if (!svg && !img) return;
+
+      e.preventDefault();
+      var caption = target.getAttribute('data-zoom-caption') || target.getAttribute('title') || (img ? img.getAttribute('alt') : '') || 'Preview';
+
+      var backdrop = document.createElement('div');
+      backdrop.className = 'mcms-zoom-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+
+      var dialog = document.createElement('div');
+      dialog.className = 'mcms-zoom-dialog';
+
+      var header = document.createElement('div');
+      header.className = 'mcms-zoom-header';
+      var titleSpan = document.createElement('span');
+      titleSpan.textContent = caption;
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'mcms-zoom-close';
+      closeBtn.setAttribute('aria-label', 'Close');
+      closeBtn.innerHTML = '&times;';
+      header.appendChild(titleSpan);
+      header.appendChild(closeBtn);
+
+      var body = document.createElement('div');
+      body.className = 'mcms-zoom-body';
+      if (svg) {
+        var clonedSvg = svg.cloneNode(true);
+        clonedSvg.removeAttribute('width');
+        clonedSvg.removeAttribute('height');
+        body.appendChild(clonedSvg);
+      } else if (img) {
+        var clonedImg = document.createElement('img');
+        clonedImg.src = img.src;
+        clonedImg.alt = img.alt || caption;
+        body.appendChild(clonedImg);
+      }
+
+      var hint = document.createElement('div');
+      hint.className = 'mcms-zoom-caption';
+      hint.textContent = 'Click outside or press Esc to close';
+      body.appendChild(hint);
+
+      dialog.appendChild(header);
+      dialog.appendChild(body);
+      backdrop.appendChild(dialog);
+      document.body.appendChild(backdrop);
+
+      function closeZoom() {
+        if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        document.removeEventListener('keydown', onKey);
+      }
+      function onKey(ev) {
+        if (ev.key === 'Escape') closeZoom();
+      }
+      closeBtn.addEventListener('click', closeZoom);
+      backdrop.addEventListener('click', function (ev) {
+        if (ev.target === backdrop) closeZoom();
+      });
+      document.addEventListener('keydown', onKey);
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     reinitMain();
     setupSidebar();
     setupTheme();
     setupInPlaceMutations();
+    setupClickToZoom();
     restoreScrollState();
   });
 })();

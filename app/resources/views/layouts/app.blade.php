@@ -83,13 +83,8 @@
   $nav = match ($activeRole) {
     'student' => [
       ['Learning', 'My learning', 'tasks', ['tasks*'], 'home'],
-      ['Learning', 'Find a micro-credential', 'catalogue', ['catalogue*', 'public.catalogue*', 'offering*', 'public.offering*'], 'search'],
-      ['Learning', 'Registrations and payments', 'enrolments', ['enrolments*', 'register*'], 'cart'],
-      ['Learning', 'My results', 'results.mine', ['results.mine*'], 'check'],
-      ['Learning', 'Feedback', 'feedback', ['feedback*'], 'edit'],
-      ['Achievements', 'Credentials', 'credentials.wallet', ['credentials.wallet*', 'credentials.show*', 'credentials.certificate*', 'credentials.download*', 'credentials.sheet*'], 'award'],
-      ['Achievements', 'Achievement record', 'records.mine', ['records.mine*', 'records.show*'], 'doc'],
-      ['Credit', 'Credit ledger and ABC', 'credit', ['credit*'], 'bank'],
+      ['Learning', 'My Micro-Credentials', 'my-learning', ['my-learning*', 'enrolments*', 'results.mine*', 'records.mine*', 'credentials.wallet*', 'credentials.show*', 'credit*', 'feedback*'], 'award'],
+      ['Learning', 'Find a micro-credential', 'catalogue', ['catalogue*', 'public.catalogue*', 'offering*', 'public.offering*', 'register*'], 'search'],
       ['Credit', 'Credit transfer', 'transfer', ['transfer*'], 'swap'],
       ['Credit', 'My degree plan', 'plan.mine', ['plan.*'], 'cap'],
       ['Credit', 'Degree programmes', 'programmes.index', ['programmes*', 'courses*'], 'list'],

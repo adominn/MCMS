@@ -19,5 +19,5 @@ Route::middleware(['auth', 'role:deputy_dean,ptj_authority,records_custodian,rec
 Route::middleware(['auth', 'role:deputy_dean,ptj_authority'])->group(function () {
     Route::post('/completion/{id}', [CompletionController::class, 'confirm'])->whereNumber('id')->name('completion.confirm');
 });
-Route::middleware(['auth', 'role:student'])->get('/my-record', [RecordController::class, 'mine'])->name('records.mine');
+Route::middleware(['auth', 'role:student'])->get('/my-record', fn () => redirect()->route('my-learning'))->name('records.mine');
 Route::middleware(['auth', 'role:student,lecturer,deputy_dean,ptj_authority,academic_authority,qa_officer,records_custodian,abc_depositor,records_depositor'])->get('/records/{enrolment}', [RecordController::class, 'show'])->whereNumber('enrolment')->name('records.show');

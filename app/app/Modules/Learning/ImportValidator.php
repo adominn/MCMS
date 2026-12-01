@@ -31,8 +31,9 @@ final class ImportValidator
         }
         $head = array_map(fn ($c) => trim((string) $c), $head);
         $need = $kind === 'results' ? Template::results($offering->mc_version_id) : Template::BADGES;
+        $optional = $kind === 'results' ? ['attendance_percent'] : [];
         $missing = array_values(array_diff($need, $head));
-        $extra = array_values(array_diff($head, $need));
+        $extra = array_values(array_diff($head, array_merge($need, $optional)));
         if ($missing || $extra || count($head) !== count(array_unique($head))) {
             $why = [];
             foreach ($missing as $c) {
@@ -77,6 +78,11 @@ final class ImportValidator
                 $row['offering'] !== $ref && $err[] = "offering must be $ref";
                 $this->whole($row['progress_percent'], 0, 100) ?: $err[] = 'progress_percent must be a whole number from 0 to 100';
                 $this->whole($row['modules_completed'], 0, $moduleCount) ?: $err[] = "modules_completed must be a whole number from 0 to $moduleCount";
+                if (array_key_exists('attendance_percent', $row) && $row['attendance_percent'] !== '') {
+                    if (! preg_match('/^\d+(\.\d{1,2})?$/', $row['attendance_percent']) || (float) $row['attendance_percent'] > 100) {
+                        $err[] = 'attendance_percent must be a number from 0 to 100';
+                    }
+                }
                 foreach ($components as $key => $c) {
                     $v = $row[$key];
                     if ($v === '') {

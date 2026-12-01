@@ -29,6 +29,6 @@ Route::middleware(['auth', 'role:codl_admin,records_custodian,records_depositor,
 });
 
 Route::middleware(['auth', 'role:student'])->prefix('my-results')->group(function () {
-    Route::get('/', [ResultsController::class, 'mine'])->name('results.mine');
-    Route::get('/{id}', [ResultsController::class, 'myDetail'])->whereNumber('id')->name('results.mine.show');
+    Route::get('/', fn () => redirect()->route('my-learning', ['status' => 'in_progress,awaiting_marks,results_received']))->name('results.mine');
+    Route::get('/{id}', fn (int $id) => redirect()->route('my-learning.show', ['enrolment' => $id, 'tab' => 'results']))->whereNumber('id')->name('results.mine.show');
 });

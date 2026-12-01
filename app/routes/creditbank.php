@@ -7,8 +7,24 @@ use Illuminate\Support\Facades\Route;
 // - P8 (student): view own ledger, inspect ACR, give/postpone/decline ABC deposit consent (F4)
 // - P6/P7 (records_depositor): confirm ACR (F2/F3), export ABC batch, record ABC deposit (F4), log F10 corrections, sign F11 Row 3
 Route::middleware(['auth', 'role:student'])->group(function () {
-    Route::get('/my-credit', [CreditBankController::class, 'ledger'])->name('credit');
-    Route::get('/my-credit/{id}', [CreditBankController::class, 'mine'])->whereNumber('id')->name('credit.acr');
+    Route::get('/my-credit', function (\Illuminate\Http\Request $request) {
+        if ($request->boolean('print') || $request->has('print')) {
+            return app(CreditBankController::class)->ledger($request);
+        }
+
+        return redirect()->route('my-learning', ['deposit' => 'undeposited']);
+    })->name('credit');
+    Route::get('/my-credit/{id}', function (\Illuminate\Http\Request $request, int $id) {
+        if ($request->boolean('print') || $request->has('print')) {
+            return app(CreditBankController::class)->mine($request, $id);
+        }
+        $eid = \Illuminate\Support\Facades\DB::table('acrs as a')
+            ->join('achievement_records as ar', 'ar.id', '=', 'a.achievement_record_id')
+            ->where('a.id', $id)
+            ->value('ar.enrolment_id');
+
+        return $eid ? redirect()->route('my-learning.show', ['enrolment' => $eid, 'tab' => 'credit']) : redirect()->route('my-learning');
+    })->whereNumber('id')->name('credit.acr');
     Route::post('/my-credit/{id}/consent', [CreditBankController::class, 'consent'])->whereNumber('id')->name('credit.consent');
 });
 
