@@ -16,64 +16,60 @@ final class VersionController
 {
     public const OPEN = ['draft', 'submitted', 'in_review', 'returned', 'endorsed'];
 
-    public function __construct(private AuditRecorder $audit, private Notifier $notifier, private \App\Modules\Offering\OfferingStatus $offerings) {}
+    public function __construct(
+        private AuditRecorder $audit,
+        private Notifier $notifier,
+        private \App\Modules\Offering\OfferingStatus $offerings,
+        private LecturerMcHubService $hub
+    ) {}
 
     public function index(Request $request)
     {
-        return view('curriculum.mcs.index', ['rows' => DB::table('micro_credentials as m')->join('mc_versions as v', function ($j) {
-            $j->on('v.micro_credential_id', '=', 'm.id')->whereRaw('v.version_no = (select max(version_no) from mc_versions where micro_credential_id = m.id)');
-        })->leftJoin('users as u', 'u.id', '=', 'm.owner_id')->where('m.owner_id', $request->user()->id)->orderByDesc('v.updated_at')->get(['m.id', 'm.category', 'v.name_en', 'v.version_no', 'v.status', 'u.name as lecturer_name'])]);
+        $data = $this->hub->listForLecturer((int) $request->user()->id);
+        $rows = $data['rows'];
+
+        $statusFilter = (string) $request->query('status', '');
+        if ($statusFilter !== '') {
+            $allowed = array_filter(explode(',', $statusFilter));
+            $rows = $rows->whereIn('lifecycle', $allowed)->values();
+        }
+        if ($request->boolean('needs_import')) {
+            $rows = $rows->where('needs_ucred_import', true)->values();
+        }
+        if ($request->query('category')) {
+            $rows = $rows->where('category', strtolower((string) $request->query('category')))->values();
+        }
+
+        $perPage = (int) config('ui.cards_per_page_desktop', 12);
+        $page = max(1, (int) $request->query('page', 1));
+        $paginator = new \Illuminate\Pagination\LengthAwarePaginator(
+            $rows->forPage($page, $perPage)->values(),
+            $rows->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+
+        return view('curriculum.mcs.index', [
+            'rows' => $paginator,
+            'allCount' => $data['rows']->count(),
+            'kpis' => $data['kpis'],
+            'actionsNeeded' => $data['actionsNeeded'],
+            'statusFilter' => $statusFilter,
+            'needsImport' => $request->boolean('needs_import'),
+        ]);
     }
 
     public function show(Request $request, int $mc)
     {
-        $m = $this->mine($request, $mc);
-        $versions = DB::table('mc_versions as v')->where('v.micro_credential_id', $mc)->orderByDesc('v.version_no')->get();
-        $decisions = DB::table('approval_decisions')->whereIn('mc_version_id', $versions->pluck('id'))->where('stage', 'senate')->orderBy('id')->get()->groupBy('mc_version_id');
-        $rules = DB::table('version_transition_rules')->whereIn('mc_version_id', $versions->pluck('id'))->get()->keyBy('mc_version_id');
+        $detail = $this->hub->detailForLecturer((int) $request->user()->id, $mc);
+        $validTabs = ['overview', 'versions', 'evidence', 'cohorts', 'ucreds', 'quality', 'documents'];
+        $activeTab = in_array((string) $request->query('tab'), $validTabs, true)
+            ? (string) $request->query('tab')
+            : 'overview';
 
-        $cohorts = DB::table('offerings as o')->whereIn('o.mc_version_id', $versions->pluck('id'))->orderByDesc('o.start_date')->get(['o.id', 'o.cohort_name', 'o.start_date', 'o.end_date', 'o.status']);
-        $modules = ($cur = $versions->firstWhere('status', 'approved')) ? DB::table('mc_modules')->where('mc_version_id', $cur->id)->orderBy('seq')->get(['seq', 'name_en', 'slt_hours']) : collect();
-
-        $diffs = [];
-        foreach ($versions as $ver) {
-            if ($ver->supersedes_id) {
-                $old = $versions->firstWhere('id', $ver->supersedes_id) ?? DB::table('mc_versions')->find($ver->supersedes_id);
-                if ($old) {
-                    $d = [];
-                    if ($ver->planned_slt != $old->planned_slt) {
-                        $d[] = "SLT: {$old->planned_slt}h → {$ver->planned_slt}h";
-                    }
-                    if ($ver->proposed_credit != $old->proposed_credit) {
-                        $d[] = "Credit: " . ($old->proposed_credit ?? 0) . " → " . ($ver->proposed_credit ?? 0);
-                    }
-                    if ($ver->proposed_mqf_level != $old->proposed_mqf_level) {
-                        $d[] = "MQF: Level " . ($old->proposed_mqf_level ?? '-') . " → Level " . ($ver->proposed_mqf_level ?? '-');
-                    }
-                    if ($ver->delivery_mode != $old->delivery_mode) {
-                        $d[] = "Mode: " . ucfirst(str_replace('_', ' ', (string) $old->delivery_mode)) . " → " . ucfirst(str_replace('_', ' ', (string) $ver->delivery_mode));
-                    }
-                    $oldModCount = DB::table('mc_modules')->where('mc_version_id', $old->id)->count();
-                    $newModCount = DB::table('mc_modules')->where('mc_version_id', $ver->id)->count();
-                    if ($oldModCount != $newModCount) {
-                        $d[] = "Modules: {$oldModCount} → {$newModCount}";
-                    }
-                    $oldLoCount = DB::table('learning_outcomes')->where('mc_version_id', $old->id)->count();
-                    $newLoCount = DB::table('learning_outcomes')->where('mc_version_id', $ver->id)->count();
-                    if ($oldLoCount != $newLoCount) {
-                        $d[] = "Outcomes: {$oldLoCount} → {$newLoCount}";
-                    }
-                    $diffs[$ver->id] = $d;
-                }
-            }
-        }
-
-        return view('curriculum.mcs.show', [
-            'cohorts' => $cohorts, 'modules' => $modules,
-            'm' => $m, 'versions' => $versions, 'decisions' => $decisions, 'rules' => $rules, 'rulesText' => config('proposals.transition_rules'),
-            'current' => $versions->firstWhere('status', 'approved'), 'open' => $versions->first(fn ($v) => in_array($v->status, self::OPEN, true)),
-            'changes' => DB::table('change_requests')->where('micro_credential_id', $mc)->orderByDesc('id')->get(), 'statusLabels' => \App\Modules\Approval\ApprovalController::STATUS + ['superseded' => 'Superseded'],
-            'diffs' => $diffs,
+        return view('curriculum.mcs.show', $detail + [
+            'activeTab' => $activeTab,
         ]);
     }
 
@@ -235,12 +231,35 @@ final class VersionController
         $lo = [];
         foreach (DB::table('learning_outcomes')->where('mc_version_id', $fromId)->orderBy('sort_order')->get() as $l) {
             $lo[$l->id] = DB::table('learning_outcomes')->insertGetId([
-                'mc_version_id' => $id, 'code' => $l->code, 'text_en' => $l->text_en, 'text_ms' => $l->text_ms, 'sort_order' => $l->sort_order,
+                'mc_version_id' => $id,
+                'mc_module_id' => $l->mc_module_id ? ($mod[$l->mc_module_id] ?? null) : null,
+                'code' => $l->code,
+                'outcome_level' => $l->outcome_level ?? 'clo',
+                'text_en' => $l->text_en,
+                'text_ms' => $l->text_ms,
+                'sort_order' => $l->sort_order,
                 'parent_clo_id' => $l->parent_clo_id ?? null,
+                'parent_clo_code' => $l->parent_clo_code ?? null,
+                'plo_code' => $l->plo_code ?? null,
+                'mqf_cluster' => $l->mqf_cluster ?? null,
+                'teaching_method' => $l->teaching_method ?? null,
             ]);
         }
         foreach (DB::table('assessment_components')->where('mc_version_id', $fromId)->orderBy('id')->get() as $c) {
-            $cid = DB::table('assessment_components')->insertGetId(['mc_version_id' => $id, 'mc_module_id' => $mod[$c->mc_module_id] ?? null, 'name_en' => $c->name_en, 'weight_percent' => $c->weight_percent, 'csv_key' => $c->csv_key, 'max_mark' => $c->max_mark, 'pass_mark' => $c->pass_mark]);
+            $cid = DB::table('assessment_components')->insertGetId([
+                'mc_version_id' => $id,
+                'mc_module_id' => $mod[$c->mc_module_id] ?? null,
+                'name_en' => $c->name_en,
+                'assessment_type' => $c->assessment_type ?? null,
+                'weight_percent' => $c->weight_percent,
+                'csv_key' => $c->csv_key,
+                'max_mark' => $c->max_mark,
+                'pass_mark' => $c->pass_mark,
+                'slt_f2f_physical' => $c->slt_f2f_physical ?? 0,
+                'slt_f2f_online' => $c->slt_f2f_online ?? 0,
+                'slt_nf2f' => $c->slt_nf2f ?? 0,
+                'is_final' => $c->is_final ?? false,
+            ]);
             foreach (DB::table('assessment_component_outcomes')->where('assessment_component_id', $c->id)->pluck('learning_outcome_id') as $oid) {
                 DB::table('assessment_component_outcomes')->insert(['assessment_component_id' => $cid, 'learning_outcome_id' => $lo[$oid]]);
             }

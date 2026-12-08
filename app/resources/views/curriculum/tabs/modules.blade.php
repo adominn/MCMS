@@ -11,6 +11,19 @@
           $creditChoices = [$creditStep];
       }
   }
+  $availableClos = [];
+  if (!empty($course?->clos)) {
+      foreach (array_values(array_filter(array_map('trim', explode(';', (string) $course->clos)))) as $cIdx => $cTxt) {
+          $availableClos['CLO'.($cIdx + 1)] = $cTxt;
+      }
+  }
+  $cloList = isset($clos) ? $clos : $los->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) !== 'mlo')->values();
+  foreach ($cloList as $cRow) {
+      if (!empty($cRow->code) && !isset($availableClos[$cRow->code])) {
+          $availableClos[$cRow->code] = $cRow->text_en ?: $cRow->text_ms ?: '';
+      }
+  }
+  $mlosGrouped = isset($mlosByModule) ? $mlosByModule : $los->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) === 'mlo')->groupBy('mc_module_id');
 @endphp
 <form method="post" action="{{ route('proposals.save', [$v->id, 'modules']) }}" class="card" data-autosave id="modules-form">@csrf
   <fieldset @disabled($locked) style="border:0;padding:0;margin:0">
@@ -216,6 +229,61 @@
               </div>
             </div>
 
+            {{-- Module Learning Outcomes (MLO) & CLO Mapping (Table 4 SIM Mapping) --}}
+            @php
+              $modMlos = $mlosGrouped->get($m->id, collect());
+            @endphp
+            <div style="border:1px solid var(--hairline, #e2e8f0);background:#f8fbff;padding:12px 14px;border-radius:4px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <span style="font-size:11px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#0b1a3d;display:inline-flex;align-items:center;gap:8px">
+                  <span>{{ __('Module Learning Outcomes (MLO) & CLO Mapping') }}</span>
+                  <span class="tag info" style="font-size:10.5px;font-family:var(--mono)">{{ $modMlos->count() }} MLO</span>
+                </span>
+                @unless($locked)
+                  <button type="submit" name="add_mlo_module_id" value="{{ $m->id }}" class="btn ter sm" style="font-size:11.5px;padding:3px 10px">
+                    + {{ __('Add MLO') }}
+                  </button>
+                @endunless
+              </div>
+
+              @if($modMlos->isNotEmpty())
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  @foreach($modMlos as $mlo)
+                    @php
+                      $mloClo = $mlo->parent_clo_code ?: ($mlo->parent_clo_id ? 'CLO'.$mlo->parent_clo_id : '');
+                    @endphp
+                    <div style="padding:8px 10px;background:#ffffff;border:1px solid var(--hairline, #e2e8f0);border-radius:3px;display:flex;flex-direction:column;gap:6px">
+                      <div style="display:grid;grid-template-columns:86px 130px minmax(0,1fr) 36px;gap:8px;align-items:center">
+                        <input type="text" name="mlos[{{ $mlo->id }}][code]" value="{{ $mlo->code }}" placeholder="MLO1" style="font-size:12px;padding:4px 6px;font-family:var(--mono);font-weight:600" aria-label="{{ __('MLO Code') }}">
+                        <select name="mlos[{{ $mlo->id }}][parent_clo_code]" style="font-size:11.5px;padding:4px 6px;font-family:var(--mono)" aria-label="{{ __('Mapped CLO') }}">
+                          <option value="">{{ __('-- Map CLO --') }}</option>
+                          @foreach($availableClos as $cCode => $cDesc)
+                            <option value="{{ $cCode }}" @selected($mloClo === $cCode) title="{{ $cDesc }}">{{ $cCode }}</option>
+                          @endforeach
+                          @if($mloClo && !isset($availableClos[$mloClo]))
+                            <option value="{{ $mloClo }}" selected>{{ $mloClo }}</option>
+                          @endif
+                        </select>
+                        <input type="text" name="mlos[{{ $mlo->id }}][text_en]" value="{{ $mlo->text_en }}" placeholder="{{ __('MLO statement in English (e.g. Analyze testing fundamentals...)') }}" style="font-size:12.5px;padding:4px 8px;width:100%" aria-label="{{ $mlo->code }} English">
+                        <div style="text-align:right">
+                          @unless($locked)
+                            <button type="submit" name="remove_mlo_id" value="{{ $mlo->id }}" class="btn ter sm" style="color:#da1e28;padding:3px 8px;font-size:12px" title="{{ __('Remove MLO') }}" aria-label="{{ __('Remove MLO') }}">
+                              &times;
+                            </button>
+                          @endunless
+                        </div>
+                      </div>
+                      <input type="text" name="mlos[{{ $mlo->id }}][text_ms]" value="{{ $mlo->text_ms }}" placeholder="{{ __('MLO statement in Bahasa Melayu (optional)') }}" style="font-size:12px;padding:4px 8px;width:100%;color:var(--muted)" aria-label="{{ $mlo->code }} Bahasa Melayu">
+                    </div>
+                  @endforeach
+                </div>
+              @else
+                <div class="small muted" style="font-size:11.5px;font-style:italic">
+                  {{ __('No Module Learning Outcomes (MLO) defined for Module :seq yet. Click "+ Add MLO" to add MLOs and map them to a CLO.', ['seq' => $m->seq]) }}
+                </div>
+              @endif
+            </div>
+
             <div class="field" style="margin:0">
               <label style="font-size:11px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#475569;display:block;margin-bottom:4px">
                 {{ __('Key Content') }} &mdash; {{ __('Module :seq', ['seq' => $m->seq]) }}
@@ -258,9 +326,20 @@
                       @if($los->isNotEmpty())
                         <select name="activities[{{ $act->id }}][learning_outcome_id]" style="font-size:11.5px;padding:4px 6px" aria-label="{{ __('Mapped LO') }}">
                           <option value="">{{ __('-- None --') }}</option>
-                          @foreach($los as $alo)
-                            <option value="{{ $alo->id }}" @selected($act->learning_outcome_id === $alo->id)>{{ $alo->code }}</option>
-                          @endforeach
+                          @if($modMlos->isNotEmpty())
+                            <optgroup label="{{ __('Module :seq MLOs', ['seq' => $m->seq]) }}">
+                              @foreach($modMlos as $alo)
+                                <option value="{{ $alo->id }}" @selected($act->learning_outcome_id === $alo->id)>{{ $alo->code }}@if($alo->parent_clo_code) ({{ $alo->parent_clo_code }})@endif</option>
+                              @endforeach
+                            </optgroup>
+                          @endif
+                          @if($cloList->isNotEmpty())
+                            <optgroup label="{{ __('Course Outcomes (CLO)') }}">
+                              @foreach($cloList as $alo)
+                                <option value="{{ $alo->id }}" @selected($act->learning_outcome_id === $alo->id)>{{ $alo->code }}</option>
+                              @endforeach
+                            </optgroup>
+                          @endif
                         </select>
                       @else
                         <a href="{{ route('proposals.show', ['id' => $v->id, 'tab' => 'outcomes']) }}" class="small" style="font-size:11.5px;white-space:nowrap">{{ __('Add outcomes first') }}</a>

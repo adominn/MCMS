@@ -66,6 +66,18 @@ return [
         'e_learning' => 'e-Learning',
         'project' => 'Project-based assignment',
     ],
+    'assessment_types' => [
+        'quiz' => 'Quiz / Kuiz',
+        'assignment' => 'Assignment / Tugasan',
+        'case_study' => 'Case Study Report / Laporan Kajian Kes',
+        'practical_lab' => 'Practical / Lab / Amali',
+        'project' => 'Project / Projek',
+        'test' => 'Test / Midterm / Ujian',
+        'final_exam' => 'Final Exam / Peperiksaan Akhir',
+        'presentation' => 'Presentation / Oral / Pembentangan',
+        'portfolio' => 'Portfolio / Reflection',
+        'other' => 'Other / Lain-lain',
+    ],
     'follow_up_actions' => [
         'stackable' => 'Stackable Degree Pathway',
         'standalone' => 'Stand-Alone Certification',

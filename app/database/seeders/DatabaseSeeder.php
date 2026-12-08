@@ -4,9 +4,12 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use App\Modules\Core\Templates;
+use App\Modules\Identity\AuthorityLevel;
+use App\Modules\Identity\Role;
 use App\Modules\Records\AuditRecorder;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DatabaseSeeder extends Seeder
 {
@@ -47,11 +50,11 @@ class DatabaseSeeder extends Seeder
             ['Amir Hakimi', 'amir.hakimi@learner.example.test', 'student', null, 'en', 'Participant', 'Peserta'],
             ['Dr. Aina Zulkifli', 'aina.zulkifli@utem.example.test', 'lecturer', 'FTMK', 'en', 'Course Coordinator / Senior Lecturer, FTMK', 'Penyelaras Kursus / Pensyarah Kanan, FTMK'],
             ['Hakim Rahman', 'hakim.rahman@utem.example.test', 'deputy_dean', 'FTMK', 'en', 'Deputy Dean (Academic), FTMK', 'Timbalan Dekan (Akademik), FTMK'],
-            ['Prof. Dr. Zulkifli Ahmad', 'zulkifli.ahmad@utem.example.test', 'academic_authority', null, 'en', 'Senate Academic Representative / PBA (P3)', 'Wakil Senat / Pihak Berkuasa Akademik (P3)'],
-            ['Dr. Norazlina Mohd', 'norazlina.mohd@utem.example.test', 'qa_officer', null, 'en', 'Quality Assurance Officer, PKA (P4)', 'Pegawai Jaminan Kualiti, PKA (P4)'],
+            ['Prof. Dr. Zulkifli Ahmad', 'zulkifli.ahmad@utem.example.test', 'academic_authority', null, 'en', 'Senate Academic Representative / Academic Authority', 'Wakil Senat / Pihak Berkuasa Akademik'],
+            ['Dr. Norazlina Mohd', 'norazlina.mohd@utem.example.test', 'qa_officer', null, 'en', 'Quality Assurance Officer, Academic Quality Centre', 'Pegawai Jaminan Kualiti, Pusat Kualiti Akademik'],
             ['Farid Hashim', 'farid.hashim@utem.example.test', 'codl_admin', null, 'en', 'Administrator, CODL', 'Pentadbir, CODL'],
-            ['Hasnah Abu Bakar', 'hasnah.bakar@utem.example.test', 'records_custodian', null, 'en', 'Senior Assistant Registrar, Records Unit (P6)', 'Penolong Pendaftar Kanan, Unit Rekod (P6)'],
-            ['Nurul Izzah', 'nurul.izzah@utem.example.test', 'abc_depositor', null, 'en', 'Authorized Records & ABC Depositor Officer (P6/P7)', 'Pegawai Rekod & Depositor ABC Diberi Kuasa (P6/P7)'],
+            ['Hasnah Abu Bakar', 'hasnah.bakar@utem.example.test', 'records_custodian', null, 'en', 'Senior Assistant Registrar, Records Unit', 'Penolong Pendaftar Kanan, Unit Rekod'],
+            ['Nurul Izzah', 'nurul.izzah@utem.example.test', 'abc_depositor', null, 'en', 'Authorized Records & ABC Depositor Officer', 'Pegawai Rekod & Depositor ABC Diberi Kuasa'],
             ['Ir. Siti Aminah', 'siti.aminah@industry.example.test', 'industry_expert', null, 'ms', 'Industry Subject-Matter Expert', 'Pakar Bidang Industri'],
         ] as [$name, $email, $role, $code, $locale, $posEn, $posMs]) {
             $u = User::firstOrCreate(['email' => $email], ['name' => $name, 'upn' => $email, 'locale' => $locale, 'position' => $posEn, 'position_ms' => $posMs, 'participant_group' => $role === 'student' ? 'working professional' : null, 'institution_id' => $role === 'student' ? 'B032410001' : null]);
@@ -60,15 +63,55 @@ class DatabaseSeeder extends Seeder
             $u->roleAssignments()->firstOrCreate(['role' => $role], ['scope_type' => $scopeType, 'ptj_id' => $code ? $ptj($code) : null, 'reason' => 'Seed data']);
         }
 
-        // Nurul Izzah holds both P6 (records_custodian) and P7 (abc_depositor) per her dual portfolio
+        // Nurul Izzah holds both records_custodian and abc_depositor per her dual portfolio
         $nurul = User::where('email', 'nurul.izzah@utem.example.test')->first();
         if ($nurul) {
             $nurul->roleAssignments()->firstOrCreate(['role' => 'records_custodian'], ['scope_type' => 'university', 'reason' => 'Seed data']);
         }
 
+        $this->backfillUserAuthorities();
+
         $this->call(UcredsReferenceSeeder::class);
 
         $this->tasks();
+    }
+
+    /** Ensure explicit functional authority levels (D-79) are populated for all active role assignments. */
+    private function backfillUserAuthorities(): void
+    {
+        if (! Schema::hasTable('user_authorities') || ! Schema::hasTable('role_assignments')) {
+            return;
+        }
+        $assignments = DB::table('role_assignments')
+            ->where(fn ($q) => $q->whereNull('valid_to')->orWhere('valid_to', '>=', today()))
+            ->get();
+
+        foreach ($assignments as $a) {
+            $role = Role::tryFrom((string) $a->role);
+            if (! $role) {
+                continue;
+            }
+            foreach (AuthorityLevel::defaultsForRole($role) as $level) {
+                $exists = DB::table('user_authorities')
+                    ->where('user_id', $a->user_id)
+                    ->where('authority_level', $level->value)
+                    ->where('ptj_id', $a->ptj_id)
+                    ->exists();
+                if (! $exists) {
+                    DB::table('user_authorities')->insert([
+                        'user_id' => $a->user_id,
+                        'authority_level' => $level->value,
+                        'ptj_id' => $a->ptj_id,
+                        'assigned_by' => $a->assigned_by ?? null,
+                        'starts_at' => $a->valid_from,
+                        'ends_at' => $a->valid_to,
+                        'reason' => 'Seeded default authority for role: '.$role->value,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+        }
     }
 
     /** The public UCreds catalogue (Decision Log v0.7, Appendix A). Reference data; running it twice changes nothing. */

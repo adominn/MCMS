@@ -15,6 +15,7 @@ class IndustryEvidenceDocument extends Model
     protected $fillable = [
         'micro_credential_id',
         'mc_version_id',
+        'evidence_type',
         'title',
         'source_name',
         'evidence_date',

@@ -28,7 +28,10 @@
         <code>{{ substr($f->sha256, 0, 16) }}...</code>
       </div>
     </div>
-    <div class="act" style="display:flex;gap:8px">
+    <div class="act" style="display:flex;gap:8px;flex-wrap:wrap">
+      @if(!empty($f->micro_credential_id) && auth()->user()?->hasRole('lecturer'))
+        <a href="{{ route('mcs.show', ['mc' => $f->micro_credential_id, 'tab' => 'ucreds']) }}" class="btn pri sm">&larr; {{ __('Back to MC Hub') }}</a>
+      @endif
       <a href="{{ request()->fullUrlWithQuery(['print' => 1]) }}" target="_blank" class="btn ter sm">{{ __('Print report (A4)') }}</a>
       <a href="{{ route('ucreds') }}" class="btn ghost sm">&larr; {{ __('Back to exchange') }}</a>
     </div>
@@ -89,6 +92,66 @@
             <button type="submit" class="btn">{{ __('Stage :count rows', ['count' => $ready]) }}</button>
           </form>
         @endif
+      </div>
+    </div>
+  @endif
+
+  @if($f->kind === 'results' && ($stagedMarks ?? collect())->isNotEmpty())
+    <div class="panel" style="margin-bottom:20px">
+      <div class="hd">
+        <h2>{{ $f->status === 'checked' ? __('CSV Marks Preview (Ready to Commit)') : __('Imported Learner Marks & Outcomes') }}</h2>
+        <span class="r"><span class="tag ok">{{ $stagedMarks->count() }} {{ __('learner(s)') }}</span></span>
+      </div>
+      <div class="table-wrap">
+        <table data-plain>
+          <thead>
+            <tr>
+              <th>{{ __('Learner') }}</th>
+              @foreach($components as $comp)
+                <th class="num">{{ $comp->name_en ?: __('Component') }} <div class="small muted" style="font-weight:400">{{ mcms_num($comp->weight_percent) }}% &middot; /{{ mcms_num($comp->max_mark) }}</div></th>
+              @endforeach
+              <th class="num">{{ __('Attendance') }}</th>
+              <th class="num">{{ __('Progress') }}</th>
+              <th class="num">{{ __('Weighted Total') }}</th>
+              <th>{{ __('Outcome & Credential') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($stagedMarks as $lm)
+              <tr>
+                <td>
+                  <strong>{{ $lm->learner_name }}</strong>
+                  <div class="s muted"><code>{{ $lm->institution_id }}</code> &middot; <code>{{ $lm->enrolment_ref }}</code></div>
+                </td>
+                @foreach($components as $comp)
+                  <td class="num tabular">
+                    @if(isset($lm->scores[$comp->id]))
+                      <strong>{{ mcms_num($lm->scores[$comp->id]) }}</strong>
+                      <span class="small muted">/{{ mcms_num($comp->max_mark) }}</span>
+                    @else
+                      <span class="muted">-</span>
+                    @endif
+                  </td>
+                @endforeach
+                <td class="num tabular">{{ $lm->attendance_percent !== null ? mcms_num($lm->attendance_percent).'%' : '-' }}</td>
+                <td class="num tabular">{{ $lm->progress_percent !== null ? $lm->progress_percent.'%' : '-' }}</td>
+                <td class="num tabular"><strong>{{ $lm->weighted_percent !== null ? mcms_num($lm->weighted_percent, 1).'%' : '-' }}</strong></td>
+                <td>
+                  @if($lm->result_status === 'preview')
+                    <span class="tag info">{{ __('Ready to commit') }}</span>
+                  @elseif($lm->enrolment_status === 'completed' || $lm->completion_status === 'complete')
+                    <span class="tag ok">{{ __('Completed') }}</span>
+                    @if($lm->credential_number)<div class="s muted"><code>{{ $lm->credential_number }}</code></div>@endif
+                  @elseif($lm->result_status === 'held')
+                    <span class="tag warn">{{ __('Held (Discrepancy)') }}</span>
+                  @else
+                    <span class="tag info">{{ ucfirst((string) ($lm->result_status ?: $lm->enrolment_status)) }}</span>
+                  @endif
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
       </div>
     </div>
   @endif

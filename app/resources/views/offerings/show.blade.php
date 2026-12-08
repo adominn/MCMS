@@ -227,9 +227,20 @@
     </div>
     <div class="act-right">
       @if($isOwnerLecturer)
-        <a class="btn ter sm" href="{{ route('ucreds') }}">{{ __('Import UCred Marks') }}</a>
+        @php
+          $mImp = $marksSummary['imported'] ?? 0;
+          $mTot = $marksSummary['total'] ?? 0;
+          $mPend = $marksSummary['pending'] ?? 0;
+        @endphp
+        <a class="btn {{ $mImp > 0 ? 'pri' : 'ter' }} sm" href="{{ route('offerings.marks', $o->id) }}">
+          {{ __('Marks & Results') }}@if($mTot > 0) ({{ $mImp }}/{{ $mTot }})@endif
+        </a>
+        @if($mPend > 0 && in_array($o->status, ['running', 'ended'], true))
+          <a class="btn ter sm" href="{{ route('ucreds') }}">{{ __('Import UCred Marks') }}</a>
+        @endif
         <a class="btn ter sm" href="{{ route('cohorts.credits', $o->id) }}">{{ __('Cohort ACR progress') }}</a>
       @elseif($dean)
+        <a class="btn ter sm" href="{{ route('offerings.marks', $o->id) }}">{{ __('Marks & Results') }}</a>
         <a class="btn ter sm" href="{{ route('completion.show', $o->id) }}">{{ __('Cohort completion') }}</a>
       @endif
       @if(!$isSupport)

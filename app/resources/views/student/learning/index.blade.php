@@ -9,7 +9,20 @@
       {{ __('All enrolments, progress, credentials, MMS, and ABC credits in one place') }}
     </div>
   </div>
-  <div class="act" style="display:flex;gap:8px;flex-wrap:wrap">
+  <div class="act" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button type="button"
+      class="btn sec sm action-needed-btn {{ $actionsNeeded->isNotEmpty() ? 'has-actions' : '' }}"
+      data-open-action-modal="learner-actions-modal"
+      aria-haspopup="dialog"
+      aria-controls="learner-actions-modal">
+      @if($actionsNeeded->isNotEmpty())
+        <span class="ping-dot" aria-hidden="true"></span>
+      @endif
+      <span>{{ __('Action needed') }}</span>
+      @if($actionsNeeded->isNotEmpty())
+        <span class="action-count-pill">{{ $actionsNeeded->count() }}</span>
+      @endif
+    </button>
     <a class="btn sec sm" href="{{ route('credit', ['print' => 1]) }}" target="_blank">{{ __('Print credit statement') }}</a>
     <a class="btn primary sm" href="{{ route('catalogue') }}">{{ __('Find a micro-credential') }}</a>
   </div>
@@ -43,34 +56,49 @@
   </div>
 </div>
 
-@if($actionsNeeded->isNotEmpty())
-<div class="panel" style="margin-bottom:20px;border-left:4px solid #0052ff">
-  <div class="hd">
-    <h2>{{ __('Action needed') }}</h2>
-    <span class="r"><span class="tag info">{{ $actionsNeeded->count() }}</span></span>
-  </div>
-  <div class="bd" style="padding:10px 16px">
-    <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
-      @foreach($actionsNeeded as $act)
-        <li style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--hairline)">
-          <div>
-            <strong>{{ app()->getLocale() === 'ms' && !empty($act->name_ms) ? $act->name_ms : $act->name_en }}</strong>
-            <span class="small muted">&middot; {{ $act->cohort_name }}</span>
-            <div class="small muted">
-              @if($act->lifecycle === 'payment_pending')
-                {{ __('Registration payment pending') }} (RM {{ number_format($act->fee_amount, 2) }})
-              @else
-                {{ __('Academic Credit Record ready (:credits credits). Give consent to deposit to external ABC.', ['credits' => mcms_num($act->credits)]) }}
-              @endif
-            </div>
-          </div>
-          <a class="btn pri sm" href="{{ $act->action_url }}">{{ $act->action_label }} &rarr;</a>
-        </li>
-      @endforeach
-    </ul>
+{{-- Action Needed Popup Modal --}}
+<div id="learner-actions-modal" class="action-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="learner-actions-modal-title">
+  <div class="action-modal-card">
+    <div class="action-modal-hd">
+      <h2 id="learner-actions-modal-title">
+        @if($actionsNeeded->isNotEmpty())
+          <span class="ping-dot" aria-hidden="true"></span>
+        @endif
+        <span>{{ __('Action needed') }}</span>
+        @if($actionsNeeded->isNotEmpty())
+          <span class="action-count-pill">{{ $actionsNeeded->count() }}</span>
+        @endif
+      </h2>
+      <button type="button" class="action-modal-close" data-close-action-modal aria-label="{{ __('Close') }}">&times;</button>
+    </div>
+    <div class="action-modal-body">
+      @if($actionsNeeded->isNotEmpty())
+        <ul class="action-modal-list">
+          @foreach($actionsNeeded as $act)
+            <li class="action-modal-item">
+              <div style="min-width:0;flex:1">
+                <strong>{{ app()->getLocale() === 'ms' && !empty($act->name_ms) ? $act->name_ms : $act->name_en }}</strong>
+                <span class="small muted">&middot; {{ $act->cohort_name }}</span>
+                <div class="small muted" style="margin-top:2px">
+                  @if($act->lifecycle === 'payment_pending')
+                    {{ __('Registration payment pending') }} (RM {{ number_format($act->fee_amount, 2) }})
+                  @else
+                    {{ __('Academic Credit Record ready (:credits credits). Give consent to deposit to external ABC.', ['credits' => mcms_num($act->credits)]) }}
+                  @endif
+                </div>
+              </div>
+              <a class="btn pri sm" href="{{ $act->action_url }}" style="flex-shrink:0">{{ $act->action_label }} &rarr;</a>
+            </li>
+          @endforeach
+        </ul>
+      @else
+        <div class="muted" style="text-align:center;padding:28px 12px">
+          {{ __('All caught up — no pending actions right now.') }}
+        </div>
+      @endif
+    </div>
   </div>
 </div>
-@endif
 
 <div class="panel">
   <div class="hd" style="flex-wrap:wrap;gap:10px">

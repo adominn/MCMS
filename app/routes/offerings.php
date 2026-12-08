@@ -42,6 +42,7 @@ Route::middleware('auth')->prefix('offerings')->group(function () {
 
     Route::middleware('role:lecturer,deputy_dean,ptj_authority,codl_admin')->group(function () {
         Route::get('/{id}', [OfferingController::class, 'show'])->whereNumber('id')->name('offerings.show');
+        Route::get('/{id}/marks', [OfferingController::class, 'marks'])->whereNumber('id')->name('offerings.marks');
         Route::get('/{id}/readiness', [OfferingController::class, 'readinessPrint'])->whereNumber('id')->name('offerings.readiness.print');
         Route::post('/{id}/confirm', [OfferingController::class, 'confirm'])->whereNumber('id')->name('offerings.confirm');
     });

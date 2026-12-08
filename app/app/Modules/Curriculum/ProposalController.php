@@ -170,9 +170,22 @@ final class ProposalController
     public function show(Request $request, int $id)
     {
         $v = $this->own($request, $id);
-        $tab = array_key_exists((string) $request->query('tab'), config('proposals.tabs')) ? $request->query('tab') : 'basics';
-        $data = ['v' => $v, 'tab' => $tab, 'tabs' => config('proposals.tabs'), 'cfg' => config('proposals'), 'checks' => $this->checker->check($id), 'locked' => ! in_array($v->status, ['draft', 'returned'], true),
-            'returned' => $v->status === 'returned' ? DB::table('approval_decisions')->where('mc_version_id', $id)->whereIn('decision', ['returned'])->orderByDesc('id')->first() : null];
+        $commentsCount = DB::table('review_comments')->where('mc_version_id', $id)->count();
+        $visibleTabs = config('proposals.tabs');
+        if ($commentsCount === 0) {
+            unset($visibleTabs['comments']);
+        }
+        $tab = array_key_exists((string) $request->query('tab'), $visibleTabs) ? $request->query('tab') : 'basics';
+        $data = [
+            'v' => $v,
+            'tab' => $tab,
+            'tabs' => $visibleTabs,
+            'commentsCount' => $commentsCount,
+            'cfg' => config('proposals'),
+            'checks' => $this->checker->check($id),
+            'locked' => ! in_array($v->status, ['draft', 'returned'], true),
+            'returned' => $v->status === 'returned' ? DB::table('approval_decisions')->where('mc_version_id', $id)->whereIn('decision', ['returned'])->orderByDesc('id')->first() : null,
+        ];
         $data += match ($tab) {
             'basics' => [
                 'minSamcSlt' => (int) $this->settings->get('slt.min_hours_samc'),
@@ -182,18 +195,29 @@ final class ProposalController
             'justification' => [
                 'industryDocs' => IndustryEvidenceDocument::where('mc_version_id', $id)->orderByDesc('evidence_date')->get(),
             ],
-            'outcomes' => [
-                'los' => DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get(),
-                'course' => $v->parent_course_id ? DB::table('parent_courses')->find($v->parent_course_id) : null,
-            ],
-            'modules' => [
-                'modules' => DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get(),
-                'course' => $v->parent_course_id ? DB::table('parent_courses as c')->leftJoin('programmes as p', 'p.id', '=', 'c.programme_id')->where('c.id', $v->parent_course_id)->first(['c.*', 'p.name as programme', 'p.accreditation_status']) : null,
-                'activities' => DB::table('mc_module_activities as a')->join('mc_modules as m', 'm.id', '=', 'a.mc_module_id')->where('m.mc_version_id', $id)->select('a.*')->orderBy('a.id')->get()->groupBy('mc_module_id'),
-                'los' => DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get(),
-                'minSamcSlt' => (int) $this->settings->get('slt.min_hours_samc'),
-                'creditStep' => max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40)),
-            ],
+            'outcomes' => (function () use ($id, $v) {
+                $allLos = DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get();
+                return [
+                    'los' => $allLos,
+                    'clos' => $allLos->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) !== 'mlo')->values(),
+                    'mlosByModule' => $allLos->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) === 'mlo')->groupBy('mc_module_id'),
+                    'modules' => DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get(),
+                    'course' => $v->parent_course_id ? DB::table('parent_courses')->find($v->parent_course_id) : null,
+                ];
+            })(),
+            'modules' => (function () use ($id, $v) {
+                $allLos = DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get();
+                return [
+                    'modules' => DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get(),
+                    'course' => $v->parent_course_id ? DB::table('parent_courses as c')->leftJoin('programmes as p', 'p.id', '=', 'c.programme_id')->where('c.id', $v->parent_course_id)->first(['c.*', 'p.name as programme', 'p.accreditation_status']) : null,
+                    'activities' => DB::table('mc_module_activities as a')->join('mc_modules as m', 'm.id', '=', 'a.mc_module_id')->where('m.mc_version_id', $id)->select('a.*')->orderBy('a.id')->get()->groupBy('mc_module_id'),
+                    'los' => $allLos,
+                    'clos' => $allLos->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) !== 'mlo')->values(),
+                    'mlosByModule' => $allLos->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) === 'mlo')->groupBy('mc_module_id'),
+                    'minSamcSlt' => (int) $this->settings->get('slt.min_hours_samc'),
+                    'creditStep' => max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40)),
+                ];
+            })(),
             'assessment' => ['los' => DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get(),
                 'comps' => DB::table('assessment_components')->where('mc_version_id', $id)->orderBy('id')->get(),
                 'links' => DB::table('assessment_component_outcomes')->get()->groupBy('assessment_component_id'),
@@ -330,7 +354,7 @@ final class ProposalController
         $auto = $request->header('X-Autosave') !== null;
 
         $forbiddenErrors = [];
-        foreach ($request->except(['_token', 'action', 'add_activity_module_id', 'remove_activity_id', 'remove']) as $key => $val) {
+        foreach ($request->except(['_token', 'action', 'add_activity_module_id', 'remove_activity_id', 'add_mlo_module_id', 'remove_mlo_id', 'remove']) as $key => $val) {
             if (is_string($val)) {
                 if ($hit = \App\Modules\Offering\ForbiddenClaims::scan($val)) {
                     $forbiddenErrors[$key] = 'This field contains forbidden claim(s): ' . implode('; ', $hit) . '. Recognition is stated only through official regulatory approval.';
@@ -511,13 +535,16 @@ final class ProposalController
         $v = $this->own($request, $id);
         abort_unless(in_array($v->status, ['draft', 'returned'], true), 403, 'Locked after submission.');
 
+        $validEvTypes = array_keys(config('proposals.evidence_types', []));
         $d = $request->validate([
+            'evidence_type' => 'nullable|string|in:'.implode(',', $validEvTypes),
             'title' => 'required|string|max:180',
             'source_name' => 'required|string|max:180',
             'evidence_date' => 'required|date|before_or_equal:today',
             'notes' => 'nullable|string|max:1000',
             'file' => 'required|file|mimes:pdf,png,jpg,jpeg,doc,docx|max:10240',
         ]);
+        $evType = $d['evidence_type'] ?? 'industry';
 
         $dir = storage_path('app/proposals/'.$id.'/industry-evidence');
         if (! is_dir($dir)) {
@@ -530,6 +557,7 @@ final class ProposalController
         IndustryEvidenceDocument::create([
             'micro_credential_id' => $v->micro_credential_id,
             'mc_version_id' => $id,
+            'evidence_type' => $evType,
             'title' => $d['title'],
             'source_name' => $d['source_name'],
             'evidence_date' => $d['evidence_date'],
@@ -538,7 +566,22 @@ final class ProposalController
             'uploaded_by' => $request->user()->id,
         ]);
 
-        return redirect()->route('proposals.show', ['id' => $id, 'tab' => 'justification'])->with('status', __('Industry evidence document uploaded.'));
+        // Automatically sync this evidence category into mc_versions.evidence_types
+        $existingTypes = json_decode((string) ($v->evidence_types ?? '[]'), true) ?: [];
+        if (! in_array($evType, $existingTypes, true)) {
+            $existingTypes[] = $evType;
+            DB::table('mc_versions')->where('id', $id)->update([
+                'evidence_types' => json_encode(array_values($existingTypes)),
+                'updated_by' => $request->user()->id,
+                'updated_at' => now(),
+            ]);
+        }
+
+        if ($request->input('redirect_to') === 'mc_hub') {
+            return redirect()->route('mcs.show', ['mc' => $v->micro_credential_id, 'tab' => 'evidence'])->with('status', __('Supporting evidence document uploaded.'));
+        }
+
+        return redirect()->route('proposals.show', ['id' => $id, 'tab' => 'justification'])->with('status', __('Supporting evidence document uploaded.'));
     }
 
     public function destroyIndustryEvidence(Request $request, int $id, int $doc)
@@ -547,13 +590,30 @@ final class ProposalController
         abort_unless(in_array($v->status, ['draft', 'returned'], true), 403, 'Locked after submission.');
 
         $record = IndustryEvidenceDocument::where('mc_version_id', $id)->findOrFail($doc);
+        $removedType = $record->evidence_type;
         $path = storage_path('app/proposals/'.$id.'/industry-evidence/'.basename($record->file_path));
         if (is_file($path)) {
             @unlink($path);
         }
         $record->delete();
 
-        return redirect()->route('proposals.show', ['id' => $id, 'tab' => 'justification'])->with('status', __('Industry evidence document removed.'));
+        // Keep mc_versions.evidence_types clean when no remaining docs or legacy files exist for that category
+        if ($removedType) {
+            $stillHasStructured = IndustryEvidenceDocument::where('mc_version_id', $id)->where('evidence_type', $removedType)->exists();
+            $evData = ProposalChecker::parseEvidenceFiles($v->evidence_files ?? null);
+            $stillHasLegacy = ! empty($evData['by_type'][$removedType]);
+            if (! $stillHasStructured && ! $stillHasLegacy) {
+                $existingTypes = json_decode((string) ($v->evidence_types ?? '[]'), true) ?: [];
+                $updated = array_values(array_filter($existingTypes, fn ($t) => $t !== $removedType));
+                DB::table('mc_versions')->where('id', $id)->update(['evidence_types' => json_encode($updated), 'updated_at' => now()]);
+            }
+        }
+
+        if ($request->input('redirect_to') === 'mc_hub') {
+            return redirect()->route('mcs.show', ['mc' => $v->micro_credential_id, 'tab' => 'evidence'])->with('status', __('Supporting evidence document removed.'));
+        }
+
+        return redirect()->route('proposals.show', ['id' => $id, 'tab' => 'justification'])->with('status', __('Supporting evidence document removed.'));
     }
 
     public function downloadIndustryEvidence(Request $request, int $id, int $doc)
@@ -588,8 +648,10 @@ final class ProposalController
             'need' => ($s = trim(mb_substr((string) $request->input('need'), 0, 3000))) === '' ? null : $s,
             'category_justification' => ($s = trim(mb_substr((string) $request->input('category_justification'), 0, 3000))) === '' ? null : $s,
             'added_value' => ($s = trim(mb_substr((string) $request->input('added_value'), 0, 3000))) === '' ? null : $s,
-            'evidence_types' => json_encode(array_values(array_intersect((array) $request->input('evidence_types'), $validTypes))),
         ];
+        if ($request->has('evidence_types')) {
+            $row['evidence_types'] = json_encode(array_values(array_intersect((array) $request->input('evidence_types'), $validTypes)));
+        }
 
         // Preserve legacy columns if present in older records; only update if explicitly submitted.
         foreach (['existing_equivalents', 'recognition_potential', 'follow_up_action'] as $legacyField) {
@@ -791,6 +853,71 @@ final class ProposalController
         if ($rmAct = $request->input('remove_activity_id')) {
             DB::table('mc_module_activities')->where('id', $rmAct)->delete();
         }
+        // Save Module Learning Outcomes (MLOs) edited inside each Module card (Option A: CLO -> Module -> MLO)
+        if ($mloInputs = $request->input('mlos')) {
+            foreach ((array) $mloInputs as $mloId => $mloData) {
+                if (! is_numeric($mloId)) {
+                    continue;
+                }
+                $rawCode = strtoupper(trim((string) ($mloData['code'] ?? '')));
+                $cleanCode = preg_replace('/[^A-Z0-9._-]/', '', $rawCode);
+                $parentCloCode = strtoupper(trim(mb_substr((string) ($mloData['parent_clo_code'] ?? ''), 0, 30))) ?: null;
+                $parentCloId = null;
+                if ($parentCloCode !== null && preg_match('/^CLO(\d+)/i', $parentCloCode, $cm)) {
+                    $parentCloId = (int) $cm[1];
+                } elseif ($isUmc) {
+                    $parentCloId = 1;
+                }
+                $mloUpdate = [
+                    'outcome_level' => 'mlo',
+                    'text_en' => mb_substr(trim((string) ($mloData['text_en'] ?? '')), 0, 1000) ?: null,
+                    'text_ms' => mb_substr(trim((string) ($mloData['text_ms'] ?? '')), 0, 1000) ?: null,
+                    'parent_clo_code' => $parentCloCode,
+                    'parent_clo_id' => $parentCloId,
+                ];
+                if ($cleanCode !== '') {
+                    $mloUpdate['code'] = mb_substr($cleanCode, 0, 20);
+                }
+                DB::table('learning_outcomes')
+                    ->where('id', (int) $mloId)
+                    ->where('mc_version_id', $id)
+                    ->update($mloUpdate);
+            }
+        }
+        if ($newMloMod = $request->input('add_mlo_module_id')) {
+            if (DB::table('mc_modules')->where('id', $newMloMod)->where('mc_version_id', $id)->exists()) {
+                $modMloCount = DB::table('learning_outcomes')
+                    ->where('mc_version_id', $id)
+                    ->where('mc_module_id', (int) $newMloMod)
+                    ->where('outcome_level', 'mlo')
+                    ->count();
+                $nextSort = 1 + (int) DB::table('learning_outcomes')->where('mc_version_id', $id)->max('sort_order');
+                $existingModClo = DB::table('learning_outcomes')
+                    ->where('mc_version_id', $id)
+                    ->where('mc_module_id', (int) $newMloMod)
+                    ->where('outcome_level', 'mlo')
+                    ->whereNotNull('parent_clo_code')
+                    ->orderByDesc('id')
+                    ->value('parent_clo_code');
+                $defaultCloCode = $existingModClo
+                    ?: DB::table('learning_outcomes')->where('mc_version_id', $id)->where('outcome_level', 'clo')->orderBy('sort_order')->value('code')
+                    ?: ($isUmc ? 'CLO1' : null);
+                $defaultCloId = ($defaultCloCode && preg_match('/^CLO(\d+)/i', $defaultCloCode, $cm)) ? (int) $cm[1] : ($isUmc ? 1 : null);
+                DB::table('learning_outcomes')->insert([
+                    'mc_version_id' => $id,
+                    'mc_module_id' => (int) $newMloMod,
+                    'code' => 'MLO'.($modMloCount + 1),
+                    'outcome_level' => 'mlo',
+                    'sort_order' => $nextSort,
+                    'parent_clo_id' => $defaultCloId,
+                    'parent_clo_code' => $defaultCloCode,
+                ]);
+            }
+        }
+        if ($rmMlo = $request->input('remove_mlo_id')) {
+            DB::table('assessment_component_outcomes')->where('learning_outcome_id', (int) $rmMlo)->delete();
+            DB::table('learning_outcomes')->where('id', (int) $rmMlo)->where('mc_version_id', $id)->delete();
+        }
         if ($chosenModel !== 'separate_assessment' && $request->has('credit_model')) {
             DB::table('mc_modules')->where('mc_version_id', $id)->update(['is_assessment' => false]);
         }
@@ -832,6 +959,11 @@ final class ProposalController
             ]);
         }
         if ($rm = $request->input('remove')) {
+            $modMloIds = DB::table('learning_outcomes')->where('mc_version_id', $id)->where('mc_module_id', $rm)->pluck('id')->all();
+            if (! empty($modMloIds)) {
+                DB::table('assessment_component_outcomes')->whereIn('learning_outcome_id', $modMloIds)->delete();
+                DB::table('learning_outcomes')->whereIn('id', $modMloIds)->delete();
+            }
             DB::table('assessment_components')->where('mc_version_id', $id)->where('mc_module_id', $rm)->update(['mc_module_id' => null]);
             DB::table('mc_modules')->where('id', $rm)->where('mc_version_id', $id)->delete();
             foreach (DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->pluck('id')->values() as $i => $mid) {
@@ -851,6 +983,13 @@ final class ProposalController
         $defaultClo = ($v && $v->parent_course_id) ? 1 : null;
 
         foreach ((array) $request->input('rows') as $lid => $r) {
+            $level = in_array(strtolower((string) ($r['outcome_level'] ?? '')), ['clo', 'mlo'], true)
+                ? strtolower((string) $r['outcome_level'])
+                : null;
+            $rawCode = strtoupper(trim((string) ($r['code'] ?? '')));
+            $cleanCode = preg_replace('/[^A-Z0-9._-]/', '', $rawCode);
+            $parentCloCode = strtoupper(trim(mb_substr((string) ($r['parent_clo_code'] ?? ''), 0, 30))) ?: null;
+
             $loUpdate = [
                 'text_en' => mb_substr(trim((string) ($r['text_en'] ?? '')), 0, 1000) ?: null,
                 'text_ms' => mb_substr(trim((string) ($r['text_ms'] ?? '')), 0, 1000) ?: null,
@@ -858,8 +997,19 @@ final class ProposalController
                 'mqf_cluster' => mb_substr(trim((string) ($r['mqf_cluster'] ?? '')), 0, 20) ?: null,
                 'teaching_method' => mb_substr(trim((string) ($r['teaching_method'] ?? '')), 0, 120) ?: null,
             ];
+            if ($cleanCode !== '') {
+                $loUpdate['code'] = mb_substr($cleanCode, 0, 20);
+            }
+            if ($level !== null) {
+                $loUpdate['outcome_level'] = $level;
+            }
+            if (array_key_exists('parent_clo_code', $r)) {
+                $loUpdate['parent_clo_code'] = ($level === 'clo' && ! $v?->parent_course_id) ? null : $parentCloCode;
+            }
             if (array_key_exists('parent_clo_id', $r)) {
                 $loUpdate['parent_clo_id'] = ! empty($r['parent_clo_id']) ? (int) $r['parent_clo_id'] : null;
+            } elseif ($parentCloCode !== null && preg_match('/^CLO(\d+)/i', $parentCloCode, $m)) {
+                $loUpdate['parent_clo_id'] = (int) $m[1];
             } elseif ($defaultClo) {
                 // Preserve existing or default to first parent CLO for UMC
                 $existingClo = DB::table('learning_outcomes')->where('id', $lid)->value('parent_clo_id');
@@ -867,9 +1017,64 @@ final class ProposalController
             }
             DB::table('learning_outcomes')->where('id', $lid)->where('mc_version_id', $id)->update($loUpdate);
         }
-        if ($request->input('action') === 'add') {
-            $n = 1 + (int) DB::table('learning_outcomes')->where('mc_version_id', $id)->max('sort_order');
-            DB::table('learning_outcomes')->insert(['mc_version_id' => $id, 'code' => 'LO'.$n, 'sort_order' => $n, 'parent_clo_id' => $defaultClo]);
+
+        $action = (string) $request->input('action');
+        if ($action === 'import_parent_clos' && $v && $v->parent_course_id) {
+            $course = DB::table('parent_courses')->find($v->parent_course_id);
+            $parentList = $course && ! empty($course->clos)
+                ? array_values(array_filter(array_map('trim', explode(';', (string) $course->clos))))
+                : [];
+            $existingCodes = DB::table('learning_outcomes')
+                ->where('mc_version_id', $id)
+                ->where('outcome_level', 'clo')
+                ->pluck('code')
+                ->all();
+            $nextSort = 1 + (int) DB::table('learning_outcomes')->where('mc_version_id', $id)->max('sort_order');
+            foreach ($parentList as $idx => $txt) {
+                $code = 'CLO'.($idx + 1);
+                if (in_array($code, $existingCodes, true)) {
+                    continue;
+                }
+                DB::table('learning_outcomes')->insert([
+                    'mc_version_id' => $id,
+                    'code' => $code,
+                    'outcome_level' => 'clo',
+                    'text_en' => mb_substr($txt, 0, 1000),
+                    'sort_order' => $nextSort++,
+                    'parent_clo_id' => $idx + 1,
+                    'parent_clo_code' => $code,
+                ]);
+            }
+        }
+        if (in_array($action, ['add', 'add_clo', 'add_mlo'], true)) {
+            $nextSort = 1 + (int) DB::table('learning_outcomes')->where('mc_version_id', $id)->max('sort_order');
+            if ($action === 'add_mlo') {
+                $mloCount = DB::table('learning_outcomes')->where('mc_version_id', $id)->where('outcome_level', 'mlo')->count();
+                $firstCloCode = DB::table('learning_outcomes')
+                    ->where('mc_version_id', $id)
+                    ->where('outcome_level', 'clo')
+                    ->orderBy('sort_order')
+                    ->value('code') ?: ($defaultClo ? 'CLO1' : null);
+                DB::table('learning_outcomes')->insert([
+                    'mc_version_id' => $id,
+                    'code' => 'MLO'.($mloCount + 1),
+                    'outcome_level' => 'mlo',
+                    'sort_order' => $nextSort,
+                    'parent_clo_id' => $defaultClo,
+                    'parent_clo_code' => $firstCloCode,
+                ]);
+            } else {
+                $cloCount = DB::table('learning_outcomes')->where('mc_version_id', $id)->where('outcome_level', 'clo')->count();
+                $prefix = $action === 'add_clo' ? 'CLO' : 'CLO';
+                DB::table('learning_outcomes')->insert([
+                    'mc_version_id' => $id,
+                    'code' => $prefix.($cloCount + 1),
+                    'outcome_level' => 'clo',
+                    'sort_order' => $nextSort,
+                    'parent_clo_id' => $defaultClo,
+                    'parent_clo_code' => $defaultClo ? 'CLO'.$defaultClo : null,
+                ]);
+            }
         }
         if ($rm = $request->input('remove')) {
             DB::table('assessment_component_outcomes')->where('learning_outcome_id', $rm)->delete();
@@ -887,25 +1092,34 @@ final class ProposalController
         $this->update($id, $request, ['assessment_standard', 'integrity_mechanism', 'feedback_method']);
         $owned = DB::table('assessment_components')->where('mc_version_id', $id)->pluck('id')->all();
         $los = DB::table('learning_outcomes')->where('mc_version_id', $id)->pluck('id')->all();
+        $validTypes = array_keys(config('proposals.assessment_types', []));
         foreach ((array) $request->input('rows') as $cid => $r) {
             if (! in_array((int) $cid, $owned, true)) {
                 continue;
             }
             $max = max(1, min(1000, (float) ($r['max_mark'] ?? 100)));
-            DB::table('assessment_components')->where('id', $cid)->update(['name_en' => mb_substr(trim((string) ($r['name_en'] ?? '')), 0, 200) ?: null, 'weight_percent' => max(0, min(100, (float) ($r['weight_percent'] ?? 0))),
-                'csv_key' => preg_match('/^[a-z][a-z0-9_]{1,38}$/', (string) ($r['csv_key'] ?? '')) ? $r['csv_key'] : null, 'max_mark' => $max, 'pass_mark' => max(0, min($max, (float) ($r['pass_mark'] ?? 50))),
+            $rawType = trim((string) ($r['assessment_type'] ?? ''));
+            $assessmentType = in_array($rawType, $validTypes, true) ? $rawType : null;
+            DB::table('assessment_components')->where('id', $cid)->update([
+                'name_en' => mb_substr(trim((string) ($r['name_en'] ?? '')), 0, 200) ?: null,
+                'assessment_type' => $assessmentType,
+                'weight_percent' => max(0, min(100, (float) ($r['weight_percent'] ?? 0))),
+                'csv_key' => preg_match('/^[a-z][a-z0-9_]{1,38}$/', (string) ($r['csv_key'] ?? '')) ? $r['csv_key'] : null,
+                'max_mark' => $max,
+                'pass_mark' => max(0, min($max, (float) ($r['pass_mark'] ?? 50))),
                 'slt_f2f_physical' => max(0, min(1000, (int) ($r['slt_f2f_physical'] ?? 0))),
                 'slt_f2f_online' => max(0, min(1000, (int) ($r['slt_f2f_online'] ?? 0))),
                 'slt_nf2f' => max(0, min(1000, (int) ($r['slt_nf2f'] ?? 0))),
                 'is_final' => ! empty($r['is_final']),
-                'mc_module_id' => ($r['mc_module_id'] ?? '') === '' ? null : DB::table('mc_modules')->where('id', $r['mc_module_id'])->where('mc_version_id', $id)->value('id')]);
+                'mc_module_id' => ($r['mc_module_id'] ?? '') === '' ? null : DB::table('mc_modules')->where('id', $r['mc_module_id'])->where('mc_version_id', $id)->value('id'),
+            ]);
             DB::table('assessment_component_outcomes')->where('assessment_component_id', $cid)->delete();
             foreach (array_intersect(array_map('intval', (array) ($request->input("align.$cid") ?? [])), $los) as $lid) {
                 DB::table('assessment_component_outcomes')->insert(['assessment_component_id' => $cid, 'learning_outcome_id' => $lid]);
             }
         }
         if ($request->input('action') === 'add') {
-            DB::table('assessment_components')->insert(['mc_version_id' => $id]);
+            DB::table('assessment_components')->insert(['mc_version_id' => $id, 'assessment_type' => 'assignment']);
         }
         if ($rm = $request->input('remove')) {
             DB::table('assessment_component_outcomes')->where('assessment_component_id', $rm)->delete();

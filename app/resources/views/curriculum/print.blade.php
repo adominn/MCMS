@@ -172,45 +172,70 @@
   </div>
 </div>
 
-{{-- 5. Learning outcomes --}}
+{{-- 5. Learning outcomes (CLO + Table 4 SIM Mapping MLOs) --}}
+@php
+  $printClos = $los->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) !== 'mlo');
+  $printMlosByMod = $los->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) === 'mlo')->groupBy('mc_module_id');
+@endphp
 <div class="panel" style="margin-bottom:16px">
-  <div class="hd"><h2 style="font-size:11pt">{{ $isMs ? '5. Hasil Pembelajaran' : '5. Learning Outcomes' }}</h2></div>
+  <div class="hd"><h2 style="font-size:11pt">{{ $isMs ? '5. Hasil Pembelajaran Kursus (CLO)' : '5. Course Learning Outcomes (CLO)' }}</h2></div>
   <div class="bd" style="padding:12px 16px">
-    @if($los->isNotEmpty())
+    @if($printClos->isNotEmpty())
       <ol style="margin:0;padding-left:20px;font-size:10pt;line-height:1.6">
-        @foreach($los as $idx => $lo)
+        @foreach($printClos as $idx => $lo)
+          @php
+            $mappedClo = $lo->parent_clo_code ?: ($lo->parent_clo_id ? 'CLO'.$lo->parent_clo_id : null);
+          @endphp
           <li>
-            <b>LO{{ $idx + 1 }}:</b> {{ ($isMs && $lo->text_ms) ? $lo->text_ms : ($lo->text_en ?: $lo->text_ms) }}
-            @if($lo->parent_clo_id)<div class="small muted">{{ $isMs ? 'Penjajaran Kursus Induk:' : 'Parent Course Alignment:' }} CLO{{ $lo->parent_clo_id }}</div>@endif
+            <b>{{ $lo->code ?: ('CLO'.($idx + 1)) }}:</b> {{ ($isMs && $lo->text_ms) ? $lo->text_ms : ($lo->text_en ?: $lo->text_ms) }}
+            @if($lo->plo_code || $lo->mqf_cluster)
+              <span class="small muted">({{ implode(' · ', array_filter([$lo->plo_code, $lo->mqf_cluster])) }})</span>
+            @endif
+            @if($mappedClo && $mappedClo !== $lo->code)<div class="small muted">{{ $isMs ? 'Penjajaran CLO Kursus Induk:' : 'Parent Course CLO:' }} {{ $mappedClo }}</div>@endif
           </li>
         @endforeach
       </ol>
     @else
-      <div class="small muted">{{ $isMs ? 'Tiada hasil pembelajaran dimasukkan.' : 'No learning outcomes entered yet.' }}</div>
+      <div class="small muted">{{ $isMs ? 'Tiada hasil pembelajaran kursus dimasukkan.' : 'No course learning outcomes entered yet.' }}</div>
     @endif
   </div>
 </div>
 
 {{-- 6. Modules and learning time (SLT) --}}
 <div class="panel" style="margin-bottom:16px">
-  <div class="hd"><h2 style="font-size:11pt">{{ $isMs ? '6. Reka Bentuk Pembelajaran & Modul' : '6. Modules and Student Learning Time (SLT)' }}</h2></div>
+  <div class="hd"><h2 style="font-size:11pt">{{ $isMs ? '6. Reka Bentuk Pembelajaran, MLO & Modul (SLT)' : '6. Modules, MLOs & Student Learning Time (SLT)' }}</h2></div>
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th style="width:25%">{{ $isMs ? 'Modul' : 'Module' }}</th>
-          <th style="width:30%">{{ $isMs ? 'Topik Utama' : 'Key Content' }}</th>
-          <th style="width:25%">{{ $isMs ? 'Aktiviti Pembelajaran' : 'Learning Activities' }}</th>
-          @if($v->credit_model === 'separate_assessment')<th style="width:10%">{{ $isMs ? 'Jenis' : 'Type' }}</th>@endif
-          <th class="num" style="width:10%">{{ $isMs ? 'Jam' : 'Hours' }}</th>
+          <th style="width:20%">{{ $isMs ? 'Modul' : 'Module' }}</th>
+          <th style="width:25%">{{ $isMs ? 'CLO & Hasil Pembelajaran Modul (MLO)' : 'Mapped CLO & MLOs' }}</th>
+          <th style="width:22%">{{ $isMs ? 'Topik Utama' : 'Key Content' }}</th>
+          <th style="width:20%">{{ $isMs ? 'Aktiviti Pembelajaran' : 'Learning Activities' }}</th>
+          @if($v->credit_model === 'separate_assessment')<th style="width:8%">{{ $isMs ? 'Jenis' : 'Type' }}</th>@endif
+          <th class="num" style="width:8%">{{ $isMs ? 'Jam' : 'Hours' }}</th>
         </tr>
       </thead>
       <tbody>
         @forelse($modules as $m)
-          @php $modActs = $activities[$m->id] ?? collect(); @endphp
+          @php
+            $modActs = $activities[$m->id] ?? collect();
+            $modMlos = $printMlosByMod->get($m->id, collect());
+          @endphp
           <tr>
             <td>
               <b>{{ ($isMs && $m->name_ms) ? $m->name_ms : ($m->name_en ?: ('Module ' . $m->seq)) }}</b>
+            </td>
+            <td>
+              @if($modMlos->isNotEmpty())
+                @foreach($modMlos as $mlo)
+                  <div style="font-size:8.5pt;margin-bottom:3px">
+                    <b>{{ $mlo->code }}</b>@if($mlo->parent_clo_code) <span class="muted">({{ $mlo->parent_clo_code }})</span>@endif: {{ ($isMs && $mlo->text_ms) ? $mlo->text_ms : ($mlo->text_en ?: $mlo->text_ms) }}
+                  </div>
+                @endforeach
+              @else
+                <span class="small muted">-</span>
+              @endif
             </td>
             <td>
               <div style="font-size:9pt">{{ ($isMs && $m->key_content) ? $m->key_content : ($m->key_content ?: ($m->name_en . ' fundamental principles and applied practices.')) }}</div>
@@ -232,12 +257,12 @@
             <td class="num">{{ $m->slt_hours }} h</td>
           </tr>
         @empty
-          <tr><td colspan="{{ $v->credit_model === 'separate_assessment' ? 5 : 4 }}" class="muted" style="text-align:center">{{ $isMs ? 'Tiada modul dikonfigurasikan.' : 'No modules configured.' }}</td></tr>
+          <tr><td colspan="{{ $v->credit_model === 'separate_assessment' ? 6 : 5 }}" class="muted" style="text-align:center">{{ $isMs ? 'Tiada modul dikonfigurasikan.' : 'No modules configured.' }}</td></tr>
         @endforelse
       </tbody>
       <tfoot>
         <tr style="font-weight:600;border-top:2px solid var(--border)">
-          <td colspan="{{ $v->credit_model === 'separate_assessment' ? 4 : 3 }}">{{ $isMs ? 'Jumlah Masa Pembelajaran Pelajar (SLT)' : 'Total Student Learning Time (SLT)' }}</td>
+          <td colspan="{{ $v->credit_model === 'separate_assessment' ? 5 : 4 }}">{{ $isMs ? 'Jumlah Masa Pembelajaran Pelajar (SLT)' : 'Total Student Learning Time (SLT)' }}</td>
           <td class="num">{{ $sltSum }} h</td>
         </tr>
       </tfoot>
@@ -260,22 +285,27 @@
       <thead>
         <tr>
           <th>{{ $isMs ? 'Komponen Pentaksiran' : 'Assessment Component' }}</th>
+          <th>{{ $isMs ? 'Jenis Pentaksiran' : 'Assessment Type' }}</th>
           <th class="num">{{ $isMs ? 'Pemberat' : 'Weight' }}</th>
         </tr>
       </thead>
       <tbody>
+        @php
+          $printAssessTypes = config('proposals.assessment_types', []);
+        @endphp
         @forelse($comps as $c)
           <tr>
             <td><b>{{ $c->name_en }}</b></td>
+            <td>{{ !empty($c->assessment_type) && isset($printAssessTypes[$c->assessment_type]) ? __($printAssessTypes[$c->assessment_type]) : '-' }}</td>
             <td class="num">{{ mcms_num($c->weight_percent) }}%</td>
           </tr>
         @empty
-          <tr><td colspan="2" class="muted" style="text-align:center">{{ $isMs ? 'Tiada komponen pentaksiran dikonfigurasikan.' : 'No assessment components configured.' }}</td></tr>
+          <tr><td colspan="3" class="muted" style="text-align:center">{{ $isMs ? 'Tiada komponen pentaksiran dikonfigurasikan.' : 'No assessment components configured.' }}</td></tr>
         @endforelse
       </tbody>
       <tfoot>
         <tr style="font-weight:600;border-top:2px solid var(--border)">
-          <td>{{ $isMs ? 'Jumlah' : 'Total' }}</td>
+          <td colspan="2">{{ $isMs ? 'Jumlah' : 'Total' }}</td>
           <td class="num">{{ mcms_num($weightsSum) }}%</td>
         </tr>
       </tfoot>

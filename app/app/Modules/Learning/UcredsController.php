@@ -91,6 +91,26 @@ final class UcredsController
     {
         $d = $request->validate(['offering_id' => 'required|integer', 'kind' => 'required|in:results,badges', 'file' => 'required|file|mimes:csv,txt|max:5120']);
         $o = $this->offering((int) $d['offering_id']);
+
+        if ($d['kind'] === 'results') {
+            $gradableIds = DB::table('enrolments')
+                ->where('offering_id', $o->id)
+                ->whereIn('status', ['enrolled', 'completed', 'not_completed'])
+                ->pluck('id');
+            if ($gradableIds->isNotEmpty()) {
+                $verifiedCount = DB::table('assessment_results')
+                    ->whereIn('enrolment_id', $gradableIds)
+                    ->where('status', 'verified')
+                    ->distinct()
+                    ->count('enrolment_id');
+                if ($verifiedCount >= $gradableIds->count()) {
+                    return back()->withErrors([
+                        'offering_id' => __('All learners in :cohort already have verified marks imported. Open Cohort Marks & Results to review marks.', ['cohort' => $o->cohort_name]),
+                    ]);
+                }
+            }
+        }
+
         $content = file_get_contents($request->file('file')->getRealPath());
         $sha = hash('sha256', $content);
         $result = $this->validator->check($d['kind'], $content, $o);
@@ -118,9 +138,117 @@ final class UcredsController
 
     public function report(int $id)
     {
-        $f = DB::table('import_files as f')->join('offerings as o', 'o.id', '=', 'f.offering_id')->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')->where('f.id', $id)->first(['f.*', 'o.cohort_name', 'v.name_en']) ?? abort(404);
+        $f = DB::table('import_files as f')
+            ->join('offerings as o', 'o.id', '=', 'f.offering_id')
+            ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')
+            ->where('f.id', $id)
+            ->first(['f.*', 'o.cohort_name', 'o.mc_version_id', 'v.name_en', 'v.micro_credential_id']) ?? abort(404);
 
-        return view('ucreds.report', ['f' => $f, 'rowErrs' => DB::table('import_row_errors')->where('import_file_id', $id)->orderBy('line')->get(), 'ready' => max(0, $f->row_count - $f->rejected_count)]);
+        $components = $f->kind === 'results' ? Template::components((int) $f->mc_version_id) : collect();
+        $stagedMarks = collect();
+
+        if ($f->kind === 'results') {
+            $resRows = DB::table('assessment_results as r')
+                ->join('enrolments as e', 'e.id', '=', 'r.enrolment_id')
+                ->join('users as u', 'u.id', '=', 'e.user_id')
+                ->leftJoin('achievement_records as ar', 'ar.enrolment_id', '=', 'e.id')
+                ->leftJoin('credentials as c', 'c.enrolment_id', '=', 'e.id')
+                ->where('r.import_file_id', $id)
+                ->select(
+                    'e.id as enrolment_id',
+                    'e.reference as enrolment_ref',
+                    'e.status as enrolment_status',
+                    'e.progress_percent',
+                    'e.attendance_percent',
+                    'e.modules_completed',
+                    'u.name as learner_name',
+                    'u.institution_id',
+                    'r.assessment_component_id',
+                    'r.score',
+                    'r.status as result_status',
+                    'ar.completion_status',
+                    'ar.final_result',
+                    'c.number as credential_number'
+                )
+                ->get()
+                ->groupBy('enrolment_id');
+
+            foreach ($resRows as $eid => $items) {
+                $first = $items->first();
+                $scores = $items->pluck('score', 'assessment_component_id')->all();
+                $final = json_decode((string) ($first->final_result ?? ''), true) ?: [];
+                $weighted = $final['weighted_percent'] ?? null;
+                if ($weighted === null && $components->isNotEmpty()) {
+                    $wSum = 0.0;
+                    foreach ($components as $comp) {
+                        if (isset($scores[$comp->id]) && (float) $comp->max_mark > 0) {
+                            $wSum += ((float) $scores[$comp->id] / (float) $comp->max_mark) * (float) $comp->weight_percent;
+                        }
+                    }
+                    $weighted = round($wSum, 1);
+                }
+                $stagedMarks->push((object) [
+                    'enrolment_id' => $eid,
+                    'enrolment_ref' => $first->enrolment_ref,
+                    'learner_name' => $first->learner_name,
+                    'institution_id' => $first->institution_id,
+                    'scores' => $scores,
+                    'attendance_percent' => $first->attendance_percent,
+                    'progress_percent' => $first->progress_percent,
+                    'weighted_percent' => $weighted,
+                    'result_status' => $first->result_status,
+                    'enrolment_status' => $first->enrolment_status,
+                    'completion_status' => $first->completion_status,
+                    'credential_number' => $first->credential_number,
+                ]);
+            }
+
+            // If still checked (not yet staged), preview parsed rows straight from CSV so lecturer can verify before committing
+            if ($stagedMarks->isEmpty() && $f->status === 'checked' && empty($f->file_error) && $f->path && Storage::disk('local')->exists($f->path)) {
+                $o = DB::table('offerings')->find($f->offering_id);
+                if ($o) {
+                    $parsed = $this->validator->check($f->kind, (string) Storage::disk('local')->get($f->path), $o);
+                    $userNames = DB::table('users')
+                        ->whereIn('institution_id', array_column($parsed['rows'], 'learner_id'))
+                        ->pluck('name', 'institution_id');
+                    foreach ($parsed['rows'] as $row) {
+                        $scores = [];
+                        $wSum = 0.0;
+                        foreach ($components as $comp) {
+                            $k = Template::key($comp);
+                            if (isset($row[$k]) && $row[$k] !== '') {
+                                $scores[$comp->id] = (float) $row[$k];
+                                if ((float) $comp->max_mark > 0) {
+                                    $wSum += ((float) $row[$k] / (float) $comp->max_mark) * (float) $comp->weight_percent;
+                                }
+                            }
+                        }
+                        $stagedMarks->push((object) [
+                            'enrolment_id' => $row['_enrolment_db_id'] ?? null,
+                            'enrolment_ref' => $row['enrolment_id'] ?? '-',
+                            'learner_name' => $userNames[$row['learner_id'] ?? ''] ?? ($row['learner_id'] ?? '-'),
+                            'institution_id' => $row['learner_id'] ?? '-',
+                            'scores' => $scores,
+                            'attendance_percent' => ($row['attendance_percent'] ?? '') !== '' ? (float) $row['attendance_percent'] : null,
+                            'progress_percent' => (int) ($row['progress_percent'] ?? 0),
+                            'weighted_percent' => round($wSum, 1),
+                            'result_status' => 'preview',
+                            'enrolment_status' => 'enrolled',
+                            'completion_status' => null,
+                            'credential_number' => null,
+                        ]);
+                    }
+                }
+            }
+        }
+
+        return view('ucreds.report', [
+            'f' => $f,
+            'rowErrs' => DB::table('import_row_errors')->where('import_file_id', $id)->orderBy('line')->get(),
+            'ready' => max(0, $f->row_count - $f->rejected_count),
+            'components' => $components,
+            'stagedMarks' => $stagedMarks,
+        ]);
     }
 
     // DOC-14 as a CSV the person can download and fix (FR-113).

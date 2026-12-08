@@ -68,11 +68,17 @@ final class ProposalChecker
         $evTypes = json_decode((string) ($v->evidence_types ?? '[]'), true) ?: [];
         if (! empty($evTypes)) {
             $evData = self::parseEvidenceFiles($v->evidence_files ?? null);
+            $structuredTypes = DB::table('industry_evidence_documents')
+                ->where('mc_version_id', $versionId)
+                ->pluck('evidence_type')
+                ->filter()
+                ->unique()
+                ->all();
             foreach ($evTypes as $evKey) {
-                if ($evKey === 'other' && empty($evData['other_label'])) {
+                if ($evKey === 'other' && empty($evData['other_label']) && ! in_array('other', $structuredTypes, true)) {
                     $block('FR-36', 'justification', __('Specify the "Other" evidence of need.'));
                 }
-                if (empty($evData['by_type'][$evKey])) {
+                if (empty($evData['by_type'][$evKey]) && ! in_array($evKey, $structuredTypes, true)) {
                     $label = __(config("proposals.evidence_types.$evKey", (string) $evKey));
                     $block('FR-36', 'justification', __('Upload at least one supporting document for ":type" under Evidence of need.', ['type' => $label]));
                 }
@@ -142,8 +148,17 @@ final class ProposalChecker
             }
         }
 
+        $assessedMloParentClos = $los
+            ->filter(fn ($l) => strtolower((string) ($l->outcome_level ?? 'clo')) === 'mlo' && $links->contains('learning_outcome_id', $l->id) && ! empty($l->parent_clo_code))
+            ->pluck('parent_clo_code')
+            ->map(fn ($c) => strtoupper((string) $c))
+            ->unique()
+            ->all();
+
         foreach ($los as $lo) {
-            if (! $links->contains('learning_outcome_id', $lo->id)) {
+            $isClo = strtolower((string) ($lo->outcome_level ?? 'clo')) !== 'mlo';
+            $coveredByMlo = $isClo && in_array(strtoupper((string) $lo->code), $assessedMloParentClos, true);
+            if (! $links->contains('learning_outcome_id', $lo->id) && ! $coveredByMlo) {
                 $warn('FR-40', 'assessment', __('Outcome :code has no assessment.', ['code' => $lo->code]));
             }
         }

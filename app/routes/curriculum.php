@@ -8,7 +8,13 @@ Route::get('/proposals/{id}/evidence/{filename}', [ProposalController::class, 'e
 Route::get('/proposals/{id}/industry-evidence/{doc}', [ProposalController::class, 'downloadIndustryEvidence'])->whereNumber(['id', 'doc'])->middleware(['auth', 'role:lecturer,reviewer,deputy_dean,ptj_authority,codl_admin,academic_authority,qa_officer'])->name('proposals.industry-evidence.file');
 
 Route::middleware(['auth', 'role:lecturer'])->prefix('proposals')->group(function () {
-    Route::get('/', [ProposalController::class, 'index'])->name('proposals');
+    Route::get('/', function (\Illuminate\Http\Request $request) {
+        if ($request->boolean('legacy')) {
+            return app(ProposalController::class)->index($request);
+        }
+
+        return redirect()->route('mcs', ['status' => 'draft,returned,submitted,in_review,endorsed,codl_verified']);
+    })->name('proposals');
     Route::get('/new', [ProposalController::class, 'wizard'])->name('proposals.new');
     Route::post('/', [ProposalController::class, 'create'])->name('proposals.create');
     Route::get('/{id}', [ProposalController::class, 'show'])->whereNumber('id')->name('proposals.show');

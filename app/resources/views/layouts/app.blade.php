@@ -83,8 +83,9 @@
   $nav = match ($activeRole) {
     'student' => [
       ['Learning', 'My learning', 'tasks', ['tasks*'], 'home'],
-      ['Learning', 'My Micro-Credentials', 'my-learning', ['my-learning*', 'enrolments*', 'results.mine*', 'records.mine*', 'credentials.wallet*', 'credentials.show*', 'credit*', 'feedback*'], 'award'],
+      ['Learning', 'My Micro-Credentials', 'my-learning', ['my-learning*', 'enrolments*', 'results.mine*', 'records.mine*', 'credentials.wallet*', 'credentials.show*', 'feedback*'], 'award'],
       ['Learning', 'Find a micro-credential', 'catalogue', ['catalogue*', 'public.catalogue*', 'offering*', 'public.offering*', 'register*'], 'search'],
+      ['Credit', 'My Credit', 'credit', ['credit*'], 'bank'],
       ['Credit', 'Credit transfer', 'transfer', ['transfer*'], 'swap'],
       ['Credit', 'My degree plan', 'plan.mine', ['plan.*'], 'cap'],
       ['Credit', 'Degree programmes', 'programmes.index', ['programmes*', 'courses*'], 'list'],
@@ -94,15 +95,12 @@
     ],
     'lecturer' => [
       ['Teaching', 'My tasks', 'tasks', ['tasks*'], 'home'],
-      ['Teaching', 'My micro-credentials', 'mcs', ['mcs*'], 'list'],
-      ['Teaching', 'Proposals and versions', 'proposals', ['proposals*', 'comments.respond*'], 'edit'],
-      ['Teaching', 'Cohorts and results', 'offerings', ['offerings*', 'ucreds*', 'completion.signoff*', 'cohorts.credits*'], 'cap'],
+      ['Teaching', 'My Micro-Credentials', 'mcs', ['mcs*', 'proposals*', 'comments.respond*', 'offerings*', 'cohorts.credits*', 'monitoring*', 'cqi*', 'reviews.periodic*', 'suspensions*', 'quality*'], 'list'],
+      ['Teaching', 'UCred CSV Import', 'ucreds', ['ucreds*'], 'cap'],
       ['Teaching', 'Invitations & reviews', 'reviews', ['reviews*'], 'check'],
-      ['Quality', 'Quality review (CQI)', 'monitoring', ['monitoring*', 'cqi*', 'reviews.periodic*', 'suspensions*'], 'chart'],
-      ['Quality', 'QV evidence', 'quality', ['quality*'], 'shield'],
-      ['Quality', 'Stackable pathways', 'pathways', ['pathways*', 'plans*'], 'cap'],
-      ['Quality', 'Degree programmes', 'programmes.index', ['programmes*', 'courses*'], 'list'],
-      ['Quality', 'Course equivalences', 'equivalences', ['equivalences*'], 'swap'],
+      ['Programmes', 'Stackable pathways', 'pathways', ['pathways*', 'plans*'], 'cap'],
+      ['Programmes', 'Degree programmes', 'programmes.index', ['programmes*', 'courses*'], 'list'],
+      ['Programmes', 'Course equivalences', 'equivalences', ['equivalences*'], 'swap'],
       ['Insight', 'Reports', 'reports', ['reports*'], 'chart'],
       ['Insight', 'Traceability', 'trace', ['trace*', 'cohort.records*', 'records.show*'], 'search'],
       ['General', 'Documents', 'documents', ['documents*'], 'doc'],
@@ -246,7 +244,7 @@
         @foreach(collect($nav)->groupBy(0) as $group => $items)
           @if($group !== 'General' && $group !== 'Messages')<div class="grp">{{ __($group) }}</div>@endif
           @foreach($items as $i)
-            <a href="{{ isset($i[5]) ? route($i[2], $i[5]) : route($i[2]) }}" @if(request()->routeIs(...$i[3])) aria-current="page" @endif title="{{ __($i[1]) }}"><svg viewBox="0 0 16 16" aria-hidden="true">{!! $icons[$i[4]] !!}</svg><span class="lbl">{{ __($i[1]) }}</span>@if($i[1] === 'Notifications' && $unread)<span class="c">{{ $unread }}</span>@elseif($i[2] === 'tasks' && $tasksOpen)<span class="c">{{ $tasksOpen }}</span>@elseif(($counts[$i[2]] ?? 0) > 0)<span class="c">{{ $counts[$i[2]] }}</span>@endif</a>
+            <a href="{{ isset($i[5]) ? route($i[2], $i[5]) : route($i[2]) }}" @if(request()->routeIs(...$i[3])) aria-current="page" @endif title="{{ __($i[1]) }}" @if($i[1] === 'Notifications') data-sidebar-notif-link @endif><svg viewBox="0 0 16 16" aria-hidden="true">{!! $icons[$i[4]] !!}</svg><span class="lbl">{{ __($i[1]) }}</span>@if($i[1] === 'Notifications' && $unread)<span class="c" data-notif-count>{{ $unread }}</span>@elseif($i[2] === 'tasks' && $tasksOpen)<span class="c">{{ $tasksOpen }}</span>@elseif(($counts[$i[2]] ?? 0) > 0)<span class="c">{{ $counts[$i[2]] }}</span>@endif</a>
           @endforeach
         @endforeach
         <div class="side-foot" style="margin-top:auto;padding-top:12px;border-top:1px solid var(--blue-60)">
@@ -297,15 +295,15 @@
         @if(!$isPublicRoute)
         <a class="iconbtn" href="{{ route('help') }}" title="Help" aria-label="Help"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M6 6.2a2 2 0 013.9.6c0 1.3-1.9 1.6-1.9 2.8M8 11.6v.1"/></svg></a>
         <div class="anchor">
-          <button type="button" class="iconbtn" data-menu="pop-notices" aria-haspopup="true" aria-expanded="false" aria-label="Notices: {{ $unread }} unread"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons['bell'] !!}</svg>@if($unread)<span class="badge">{{ $unread }}</span>@endif</button>
+          <button type="button" class="iconbtn" data-menu="pop-notices" data-notif-bell aria-haspopup="true" aria-expanded="false" aria-label="Notices: {{ $unread }} unread"><svg viewBox="0 0 16 16" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons['bell'] !!}</svg>@if($unread)<span class="badge" data-notif-count>{{ $unread }}</span>@endif</button>
           <div class="pop notif" id="pop-notices" hidden>
             <div class="ph" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
               <div>
                 <b>{{ __('Notices') }}</b>
-                <span class="small muted" style="margin-left:4px">{{ __(':count unread', ['count' => $unread]) }}</span>
+                <span class="small muted" style="margin-left:4px" data-notif-unread-label>{{ __(':count unread', ['count' => $unread]) }}</span>
               </div>
               @if($unread > 0)
-                <form method="post" action="{{ route('notifications.readall') }}" style="margin:0">
+                <form method="post" action="{{ route('notifications.readall') }}" data-notif-ajax="readall" style="margin:0">
                   @csrf
                   <button type="submit" class="btn ghost sm notif-markall-btn" title="{{ __('Mark all notices as read') }}">
                     {{ __('Mark all as read') }}
@@ -315,13 +313,13 @@
             </div>
             <div class="notif-list" style="max-height:360px;overflow-y:auto">
               @forelse($recent as $n)
-                <div class="ni {{ $n->read_at ? '' : 'unread' }}">
+                <div class="ni {{ $n->read_at ? '' : 'unread' }}" data-notif-id="{{ $n->id }}">
                   <a class="ni-link" href="{{ route('notifications.open', $n->id) }}">
                     <div class="t">{{ $n->subject }}</div>
                     <div class="s">{{ \Carbon\Carbon::parse($n->created_at)->format('d/m/Y H:i') }}</div>
                   </a>
                   @if(!$n->read_at)
-                    <form method="post" action="{{ route('notifications.read', $n->id) }}" style="margin:0;flex-shrink:0">
+                    <form method="post" action="{{ route('notifications.read', $n->id) }}" data-notif-ajax="read" data-notif-id="{{ $n->id }}" style="margin:0;flex-shrink:0">
                       @csrf
                       <button type="submit" class="notif-read-btn" title="{{ __('Mark as read') }}" aria-label="{{ __('Mark as read') }}">
                         <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin-right:2px"><path d="M2.5 8.5l3.5 3.5 7.5-7.5"/></svg>

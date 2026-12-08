@@ -91,6 +91,8 @@ class WalkthroughDemoSeeder extends Seeder
                     'offering_id' => $off->offering_id,
                     'mc_version_id' => $off->ver_id,
                     'status' => 'completed',
+                    'progress_percent' => 100,
+                    'attendance_percent' => 94,
                     'ack_text' => 'I acknowledge that completing a Micro-Credential does not automatically grant credit transfer or programme admission.',
                     'ack_versions' => json_encode(['v1']),
                     'status_changed_at' => now()->subDays(12 - $idx),
@@ -198,7 +200,7 @@ class WalkthroughDemoSeeder extends Seeder
                 $compDate = now()->subDays(12 - $idx)->toDateString();
                 $checks = [
                     ['category', true, 'yes', "Category {$cat}", "MC Category: {$cat}"],
-                    ['completed', true, 'yes', "Completion signed by Course Coordinator (P1) and confirmed on {$compDate}", "Achievement record #{$achId} ({$compDate})"],
+                    ['completed', true, 'yes', "Completion verified by Course Coordinator and confirmed on {$compDate}", "Achievement record #{$achId} ({$compDate})"],
                     ['identity_results', true, 'yes', 'Identity and all results verified', 'ID: B032510099; all assessment results verified'],
                     ['accredited_parent', true, $isUmc ? 'yes' : 'na', $isUmc ? 'Programme BITS: accredited' : 'Not applicable to a SAMC', $isUmc ? 'BITS (accredited)' : 'Not applicable (SAMC)'],
                     ['qv_valid', true, $isUmc ? 'na' : 'yes', $isUmc ? 'Not applicable to a UMC' : 'Quality Verification valid on completion date', $isUmc ? 'Not applicable (UMC)' : 'QV verified & active'],

@@ -24,6 +24,125 @@ final class CreditBankController
 
     // ---- participant
 
+    public function hub(Request $request)
+    {
+        $userId = (int) $request->user()->id;
+        $acrs = $this->acrs()
+            ->leftJoin('achievement_records as ar', 'ar.id', '=', 'a.achievement_record_id')
+            ->leftJoin('abc_batches as ab', 'ab.id', '=', 'd.abc_batch_id')
+            ->where('a.user_id', $userId)
+            ->orderByDesc('a.id')
+            ->addSelect('ar.enrolment_id', 'ab.reference as batch_reference', 'm.code as mc_code')
+            ->get();
+
+        $today = today()->toDateString();
+        $earned = (float) $acrs->sum('credits');
+        $depositedCredits = (float) $acrs->where('status', 'deposited')->sum('credits');
+        $undepositedCredits = (float) $acrs->where('status', '!=', 'deposited')->sum('credits');
+        $provisional = (float) $acrs->sum(fn ($r) => (float) (($r->credits_provisional ?? 0) > 0 ? $r->credits_provisional : ($r->credit_status === 'provisional' ? $r->credits : 0)));
+        $redeemed = (float) $acrs->sum(fn ($r) => (float) (($r->credits_redeemed ?? 0) > 0 ? $r->credits_redeemed : ($r->credit_status === 'redeemed' ? $r->credits : 0)));
+        $expired = (float) $acrs->filter(fn ($r) => $r->credit_status === 'expired' || ($r->credit_status === 'available' && $r->credit_expiry && $r->credit_expiry < $today))
+            ->sum(fn ($r) => max(0.0, (float) $r->credits - (float) ($r->credits_provisional ?? 0) - (float) ($r->credits_redeemed ?? 0)));
+        $available = (float) $acrs->sum(function ($r) use ($today) {
+            if ($r->credit_status === 'available' && $r->credit_expiry && $r->credit_expiry >= $today) {
+                return max(0.0, (float) $r->credits - (float) ($r->credits_provisional ?? 0) - (float) ($r->credits_redeemed ?? 0));
+            }
+
+            return 0.0;
+        });
+
+        $consentPending = $acrs->filter(fn ($r) => in_array($r->status, ['verified', 'consent_declined'], true))->values();
+        $depositQueue = $acrs->filter(fn ($r) => in_array($r->status, ['consent_given', 'correction', 'prepared'], true))->values();
+        $depositedList = $acrs->filter(fn ($r) => $r->status === 'deposited')->values();
+
+        // Filter for Tab 1 (Credit Ledger)
+        $ledgerFilter = (string) $request->query('filter', 'all');
+        $filteredAcrs = match ($ledgerFilter) {
+            'umc' => $acrs->where('category', 'umc')->values(),
+            'samc' => $acrs->where('category', 'samc')->values(),
+            'undeposited' => $acrs->where('status', '!=', 'deposited')->values(),
+            'deposited' => $acrs->where('status', 'deposited')->values(),
+            default => $acrs,
+        };
+
+        // Tab 3: Credit Transfers
+        $transfers = DB::table('transfer_applications as t')
+            ->join('programmes as p', 'p.id', '=', 't.programme_id')
+            ->where('t.user_id', $userId)
+            ->orderByDesc('t.id')
+            ->get(['t.*', 'p.code as programme_code', 'p.name as programme_name', 'p.total_credits as programme_total_credits', 'p.transfer_limit_percent']);
+
+        $transferLinesByApp = DB::table('transfer_lines as tl')
+            ->leftJoin('parent_courses as pc', 'pc.id', '=', 'tl.parent_course_id')
+            ->whereIn('tl.transfer_application_id', $transfers->pluck('id'))
+            ->get(['tl.*', 'pc.code as target_course_code', 'pc.name as target_course_name'])
+            ->groupBy('transfer_application_id');
+
+        $approvedTransferCredits = (float) DB::table('transfer_lines as tl')
+            ->join('transfer_applications as ta', 'ta.id', '=', 'tl.transfer_application_id')
+            ->where('ta.user_id', $userId)
+            ->whereIn('tl.decision', ['approved', 'partial'])
+            ->sum('tl.credits_approved');
+
+        // Tab 4: Degree Stacking & Plans
+        $plans = DB::table('stackable_plans as s')
+            ->join('programmes as p', 'p.id', '=', 's.programme_id')
+            ->leftJoin('ptjs as ptj', 'ptj.id', '=', 'p.ptj_id')
+            ->where('s.user_id', $userId)
+            ->orderByDesc('s.id')
+            ->get([
+                's.*',
+                'p.code as programme_code',
+                'p.name as programme_name',
+                'p.total_credits',
+                'p.transfer_limit_percent',
+                'p.mqf_level',
+                'ptj.code as faculty_code',
+            ]);
+
+        // Tab 5: Issued Credentials / MMS linked to learner's enrolments
+        $credentials = DB::table('credentials as c')
+            ->join('enrolments as e', 'e.id', '=', 'c.enrolment_id')
+            ->join('offerings as o', 'o.id', '=', 'e.offering_id')
+            ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')
+            ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+            ->where('e.user_id', $userId)
+            ->orderByDesc('c.issued_at')
+            ->get(['c.id', 'c.number', 'c.public_code', 'c.status', 'c.issued_at', 'e.id as enrolment_id', 'v.name_en', 'v.name_ms', 'm.category', 'm.code as mc_code']);
+
+        $activeTab = in_array((string) $request->query('tab'), ['ledger', 'abc', 'transfers', 'stacking', 'statements'], true)
+            ? (string) $request->query('tab')
+            : 'ledger';
+
+        return view('creditbank.hub', [
+            'acrs' => $acrs,
+            'filteredAcrs' => $filteredAcrs,
+            'ledgerFilter' => $ledgerFilter,
+            'consentPending' => $consentPending,
+            'depositQueue' => $depositQueue,
+            'depositedList' => $depositedList,
+            'transfers' => $transfers,
+            'transferLinesByApp' => $transferLinesByApp,
+            'transferStatus' => config('transfer.status', []),
+            'plans' => $plans,
+            'credentials' => $credentials,
+            'activeTab' => $activeTab,
+            'years' => $this->settings->get('credit.abc_validity_years') ?: 10,
+            'acrStatus' => array_merge(self::ACR_STATUS, ['verified' => 'Confirmed, waiting for your consent']),
+            'creditStatus' => self::CREDIT_STATUS,
+            'kpis' => [
+                'earned' => $earned,
+                'deposited' => $depositedCredits,
+                'undeposited' => $undepositedCredits,
+                'available' => $available,
+                'transferred' => max($provisional + $redeemed, $approvedTransferCredits),
+                'provisional' => $provisional,
+                'redeemed' => $redeemed,
+                'expired' => $expired,
+            ],
+        ]);
+    }
+
     public function ledger(Request $request)
     {
         $rows = $this->acrs()->where('a.user_id', $request->user()->id)->orderByDesc('a.id')->get();
@@ -85,7 +204,17 @@ final class CreditBankController
             }
         });
 
-        return redirect()->route('credit.acr', $id)->with('status', match ($d['decision']) { 'given' => 'Consent recorded. The record is now in the deposit queue. A deposit is storage only and is not a credit transfer.', 'postponed' => 'Postponed for 14 days. Hidden from your tasks for now — you can expand the consent section anytime if you decide earlier.', default => 'Declined. Your ACR is kept permanently in MCMS and will not be deposited unless you choose to consent later.' });
+        $statusMsg = match ($d['decision']) {
+            'given' => 'Consent recorded. The record is now in the deposit queue. A deposit is storage only and is not a credit transfer.',
+            'postponed' => 'Postponed for 14 days. Hidden from your tasks for now — you can expand the consent section anytime if you decide earlier.',
+            default => 'Declined. Your ACR is kept permanently in MCMS and will not be deposited unless you choose to consent later.',
+        };
+
+        if ($request->input('redirect_to') === 'my_credit') {
+            return redirect()->route('credit', ['tab' => 'abc'])->with('status', $statusMsg);
+        }
+
+        return redirect()->route('credit.acr', $id)->with('status', $statusMsg);
     }
 
     // ---- deputy dean

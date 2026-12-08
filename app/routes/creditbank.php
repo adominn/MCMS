@@ -12,7 +12,7 @@ Route::middleware(['auth', 'role:student'])->group(function () {
             return app(CreditBankController::class)->ledger($request);
         }
 
-        return redirect()->route('my-learning', ['deposit' => 'undeposited']);
+        return app(CreditBankController::class)->hub($request);
     })->name('credit');
     Route::get('/my-credit/{id}', function (\Illuminate\Http\Request $request, int $id) {
         if ($request->boolean('print') || $request->has('print')) {

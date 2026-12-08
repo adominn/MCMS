@@ -205,6 +205,23 @@ final class OfferingController
             ->orderBy('c.id')
             ->get(['c.*', 'u.name', 'u.position']);
 
+        $activeEnrolIds = DB::table('enrolments')
+            ->where('offering_id', $id)
+            ->whereIn('status', ['enrolled', 'completed', 'not_completed'])
+            ->pluck('id');
+        $markedEnrolIds = $activeEnrolIds->isNotEmpty()
+            ? DB::table('assessment_results')
+                ->whereIn('enrolment_id', $activeEnrolIds)
+                ->where('status', 'verified')
+                ->distinct()
+                ->pluck('enrolment_id')
+            : collect();
+        $marksSummary = [
+            'total' => $activeEnrolIds->count(),
+            'imported' => $markedEnrolIds->count(),
+            'pending' => max(0, $activeEnrolIds->count() - $markedEnrolIds->count()),
+        ];
+
         $viewData = [
             'o' => $o,
             'qv' => $qv,
@@ -215,6 +232,7 @@ final class OfferingController
             'items_cfg' => $readinessCfg,
             'sections' => config('offerings.readiness_sections') ?? [],
             'confirmations' => $confirmations,
+            'marksSummary' => $marksSummary,
             'dean' => $request->user()->hasAnyRole('deputy_dean', 'ptj_authority') && $o->owner_id !== $request->user()->id,
             'support' => $request->user()->hasAnyRole('codl_admin'),
             'editable' => ! in_array($o->status, ['cancelled', 'ended', 'running', 'held'], true),
@@ -240,6 +258,213 @@ final class OfferingController
         $request->query->set('print', '1');
 
         return $this->show($request, $id);
+    }
+
+    /** Dedicated bounded Cohort Marks & Results page (D-67: 12 learners/page, fixed 6 columns, detail modal, filters, sort, CSV export). */
+    public function marks(Request $request, int $id)
+    {
+        $o = $this->find($request, $id);
+        $mcId = (int) DB::table('mc_versions')->where('id', $o->mc_version_id)->value('micro_credential_id');
+        $components = DB::table('assessment_components')
+            ->where('mc_version_id', $o->mc_version_id)
+            ->orderBy('id')
+            ->get();
+        $assessTypes = config('proposals.assessment_types', []);
+
+        $search = trim((string) $request->query('q', ''));
+        $statusFilter = in_array((string) $request->query('status'), ['all', 'completed', 'pending', 'held'], true)
+            ? (string) $request->query('status')
+            : 'all';
+        $sort = in_array((string) $request->query('sort'), ['name', 'score_desc', 'score_asc'], true)
+            ? (string) $request->query('sort')
+            : 'name';
+
+        $allLearners = DB::table('enrolments as e')
+            ->join('users as u', 'u.id', '=', 'e.user_id')
+            ->leftJoin('achievement_records as ar', 'ar.enrolment_id', '=', 'e.id')
+            ->leftJoin('credentials as c', 'c.enrolment_id', '=', 'e.id')
+            ->where('e.offering_id', $id)
+            ->whereIn('e.status', ['enrolled', 'completed', 'not_completed'])
+            ->orderBy('u.name')
+            ->get([
+                'e.id as enrolment_id',
+                'e.reference as enrolment_ref',
+                'e.status as enrolment_status',
+                'e.progress_percent',
+                'e.attendance_percent',
+                'e.modules_completed',
+                'u.name as learner_name',
+                'u.institution_id',
+                'ar.completion_status',
+                'ar.final_result',
+                'c.id as credential_id',
+                'c.number as credential_number',
+                'c.public_code as credential_public_code',
+            ]);
+
+        $allEnrolIds = $allLearners->pluck('enrolment_id')->all();
+        $resultsByEnrol = $allEnrolIds
+            ? DB::table('assessment_results')->whereIn('enrolment_id', $allEnrolIds)->get()->groupBy('enrolment_id')
+            : collect();
+        $heldEnrolIds = $allEnrolIds
+            ? DB::table('integrity_cases')->whereIn('enrolment_id', $allEnrolIds)->where('status', 'open')->pluck('enrolment_id')->all()
+            : [];
+        $allResultIds = $resultsByEnrol->flatten(1)->pluck('id')->all();
+        $pendingChangesByResult = $allResultIds
+            ? DB::table('result_change_requests')
+                ->whereIn('assessment_result_id', $allResultIds)
+                ->whereNull('decided_at')
+                ->get()
+                ->keyBy('assessment_result_id')
+            : collect();
+
+        $enriched = $allLearners->map(function ($r) use ($resultsByEnrol, $heldEnrolIds, $components, $assessTypes, $pendingChangesByResult) {
+            $rItems = $resultsByEnrol->get($r->enrolment_id, collect())->keyBy('assessment_component_id');
+            $final = json_decode((string) ($r->final_result ?? ''), true) ?: [];
+
+            $compRows = [];
+            $wSum = 0.0;
+            $gradedCount = 0;
+            $passedCount = 0;
+            foreach ($components as $idx => $comp) {
+                $cell = $rItems->get($comp->id);
+                $score = ($cell && $cell->score !== null) ? (float) $cell->score : null;
+                $maxMark = max(1.0, (float) $comp->max_mark);
+                $weight = (float) $comp->weight_percent;
+                $passMark = (float) $comp->pass_mark;
+                $contrib = $score !== null ? round(($score / $maxMark) * $weight, 2) : null;
+                $passed = $score !== null ? ($score >= $passMark) : null;
+                if ($score !== null) {
+                    $gradedCount++;
+                    $wSum += ($score / $maxMark) * $weight;
+                    if ($passed) {
+                        $passedCount++;
+                    }
+                }
+                $compRows[] = (object) [
+                    'seq' => $idx + 1,
+                    'comp_id' => $comp->id,
+                    'name_en' => $comp->name_en ?: __('Component :n', ['n' => $idx + 1]),
+                    'type_label' => (! empty($comp->assessment_type) && isset($assessTypes[$comp->assessment_type])) ? __($assessTypes[$comp->assessment_type]) : null,
+                    'weight_percent' => $weight,
+                    'max_mark' => $maxMark,
+                    'pass_mark' => $passMark,
+                    'result_id' => $cell?->id,
+                    'score' => $score,
+                    'contribution' => $contrib,
+                    'passed' => $passed,
+                    'status' => $cell?->status,
+                    'pending_change' => $cell ? $pendingChangesByResult->get($cell->id) : null,
+                ];
+            }
+
+            $weighted = $final['weighted_percent'] ?? ($gradedCount > 0 ? round($wSum, 1) : null);
+            $r->component_rows = $compRows;
+            $r->components_total = count($compRows);
+            $r->components_graded = $gradedCount;
+            $r->components_passed = $passedCount;
+            $r->weighted_percent = $weighted !== null ? round((float) $weighted, 1) : null;
+            $r->result_status = $rItems->first()?->status;
+            $r->has_verified = $rItems->contains(fn ($x) => $x->status === 'verified');
+            $r->is_held = in_array($r->enrolment_id, $heldEnrolIds, true) || $r->result_status === 'held';
+            $r->is_completed = $r->enrolment_status === 'completed' || $r->completion_status === 'complete';
+            $r->is_pending = ! $r->has_verified && ! $r->is_held;
+
+            return $r;
+        });
+
+        // CSV Export (all learners in cohort matching current filter)
+        if ($request->query('export') === 'csv') {
+            $headers = ['learner_name', 'matric_id', 'enrolment_ref'];
+            foreach ($components as $comp) {
+                $headers[] = ($comp->name_en ?: 'component_'.$comp->id).' ('.$comp->weight_percent.'%)';
+            }
+            $headers = array_merge($headers, ['attendance_percent', 'progress_percent', 'weighted_total_percent', 'status', 'credential_number']);
+            $esc = fn ($v) => '"'.str_replace('"', '""', (string) ($v ?? '')).'"';
+            $csv = implode(',', array_map($esc, $headers))."\r\n";
+            foreach ($enriched as $r) {
+                $line = [$r->learner_name, $r->institution_id, $r->enrolment_ref];
+                foreach ($r->component_rows as $cr) {
+                    $line[] = $cr->score !== null ? mcms_num($cr->score) : '';
+                }
+                $line[] = $r->attendance_percent !== null ? mcms_num($r->attendance_percent) : '';
+                $line[] = $r->progress_percent ?? '';
+                $line[] = $r->weighted_percent !== null ? mcms_num($r->weighted_percent, 1) : '';
+                $line[] = $r->is_completed ? 'Completed' : ($r->is_held ? 'Held' : ($r->has_verified ? 'Verified' : 'Pending'));
+                $line[] = $r->credential_number ?? '';
+                $csv .= implode(',', array_map($esc, $line))."\r\n";
+            }
+            $fname = 'marks-'.preg_replace('/[^A-Za-z0-9_-]/', '_', $o->cohort_name).'.csv';
+
+            return response($csv, 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => "attachment; filename=\"$fname\"",
+            ]);
+        }
+
+        // KPI counts across whole cohort
+        $totalLearners = $enriched->count();
+        $importedCount = $enriched->where('has_verified', true)->count();
+        $completedCount = $enriched->where('is_completed', true)->count();
+        $heldCount = $enriched->where('is_held', true)->count();
+        $pendingCount = max(0, $totalLearners - $importedCount);
+        $gradedScores = $enriched->pluck('weighted_percent')->filter(fn ($v) => $v !== null);
+        $avgWeighted = $gradedScores->isNotEmpty() ? round((float) $gradedScores->avg(), 1) : null;
+
+        // Filter & sort
+        $filtered = $enriched
+            ->when($statusFilter === 'completed', fn ($c) => $c->where('is_completed', true))
+            ->when($statusFilter === 'pending', fn ($c) => $c->where('is_pending', true))
+            ->when($statusFilter === 'held', fn ($c) => $c->where('is_held', true))
+            ->when($search !== '', function ($c) use ($search) {
+                $q = mb_strtolower($search);
+
+                return $c->filter(fn ($r) => str_contains(mb_strtolower((string) $r->learner_name), $q)
+                    || str_contains(mb_strtolower((string) $r->institution_id), $q)
+                    || str_contains(mb_strtolower((string) $r->enrolment_ref), $q));
+            });
+
+        $filtered = match ($sort) {
+            'score_desc' => $filtered->sortByDesc(fn ($r) => $r->weighted_percent ?? -1)->values(),
+            'score_asc' => $filtered->sortBy(fn ($r) => $r->weighted_percent ?? 999)->values(),
+            default => $filtered->sortBy(fn ($r) => mb_strtolower((string) $r->learner_name))->values(),
+        };
+
+        $perPage = 12;
+        $page = max(1, (int) $request->query('page', 1));
+        $rows = new \Illuminate\Pagination\LengthAwarePaginator(
+            $filtered->forPage($page, $perPage)->values(),
+            $filtered->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+
+        $imports = DB::table('import_files')
+            ->where('offering_id', $id)
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
+
+        return view('offerings.marks', [
+            'o' => $o,
+            'mcId' => $mcId,
+            'components' => $components,
+            'rows' => $rows,
+            'imports' => $imports,
+            'search' => $search,
+            'statusFilter' => $statusFilter,
+            'sort' => $sort,
+            'isOwnerLecturer' => $o->owner_id === $request->user()->id,
+            'kpis' => [
+                'total' => $totalLearners,
+                'imported' => $importedCount,
+                'pending' => $pendingCount,
+                'completed' => $completedCount,
+                'held' => $heldCount,
+                'avg_weighted' => $avgWeighted,
+            ],
+        ]);
     }
 
     // LEC-09: the participants of a cohort, filtered by status, exportable (FR-108).

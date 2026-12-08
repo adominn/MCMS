@@ -77,8 +77,14 @@
     </div>
 
     <div style="display:flex;flex-direction:column;gap:14px">
+      @php
+        $assessmentTypes = config('proposals.assessment_types', []);
+      @endphp
       @forelse($comps as $idx => $c)
-        @php($linked = ($links[$c->id] ?? collect())->pluck('learning_outcome_id')->all())
+        @php
+          $linked = ($links[$c->id] ?? collect())->pluck('learning_outcome_id')->all();
+          $typeLabel = $c->assessment_type && isset($assessmentTypes[$c->assessment_type]) ? __($assessmentTypes[$c->assessment_type]) : null;
+        @endphp
         <div class="assess-card" style="border:1px solid var(--color-card-border, #090a0f);border-left:4px solid #0052ff;border-radius:4px;background:var(--card-bg, #ffffff);overflow:hidden">
           {{-- Component Header Bar --}}
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 14px;background:var(--surface, #f8fafc);border-bottom:1px solid var(--hairline)">
@@ -89,6 +95,9 @@
               <strong class="assess-title-preview" style="font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
                 {{ $c->name_en ?: __('Untitled Component') }}
               </strong>
+              <span class="tag assess-type-pill" style="font-size:11px;flex-shrink:0;{{ $typeLabel ? '' : 'display:none;' }}">
+                {{ $typeLabel ?? '' }}
+              </span>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
               <span class="tag info assess-weight-pill" style="font-family:var(--mono);font-weight:600">{{ mcms_num($c->weight_percent, 1) }}%</span>
@@ -100,10 +109,19 @@
 
           {{-- Component Body --}}
           <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
-            <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px">
+            <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:12px">
               <div class="field" style="margin:0">
                 <label style="font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px;display:block">{{ __('Component name') }}</label>
-                <input type="text" name="rows[{{ $c->id }}][name_en]" value="{{ $c->name_en }}" class="assess-name-input" placeholder="{{ __('e.g. Practical Lab or Capstone Project') }}" aria-label="Component name" style="width:100%;max-width:100%">
+                <input type="text" name="rows[{{ $c->id }}][name_en]" value="{{ $c->name_en }}" class="assess-name-input" placeholder="{{ __('e.g. Case Study Report or Quiz 1') }}" aria-label="Component name" style="width:100%;max-width:100%">
+              </div>
+              <div class="field" style="margin:0">
+                <label style="font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px;display:block">{{ __('Assessment type') }}</label>
+                <select name="rows[{{ $c->id }}][assessment_type]" class="assess-type-select" aria-label="Assessment type for {{ $c->name_en ?: 'the component' }}" style="width:100%;max-width:100%">
+                  <option value="">{{ __('-- Select type --') }}</option>
+                  @foreach($assessmentTypes as $atk => $atl)
+                    <option value="{{ $atk }}" @selected(($c->assessment_type ?? '') === $atk)>{{ __($atl) }}</option>
+                  @endforeach
+                </select>
               </div>
               <div class="field" style="margin:0">
                 <label style="font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px;display:block">{{ __('Assessed module') }}</label>
@@ -137,19 +155,46 @@
               </div>
             </div>
 
-            {{-- Aligned Learning Outcomes --}}
+            {{-- Aligned Learning Outcomes (MLO & CLO) --}}
+            @php
+              $modSeqById = $modules->pluck('seq', 'id');
+              $mloAlignList = $los->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) === 'mlo');
+              $cloAlignList = $los->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) !== 'mlo');
+            @endphp
             <div style="padding:10px 12px;background:var(--surface, #f8fafc);border:1px solid var(--hairline);border-radius:4px">
               <div style="font-size:11px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#475569;margin-bottom:6px">
-                {{ __('Aligned Learning Outcomes') }}
+                {{ __('Aligned Learning Outcomes (MLO / CLO)') }}
               </div>
               @if($los->isNotEmpty())
-                <div style="display:flex;flex-wrap:wrap;gap:8px">
-                  @foreach($los as $lo)
-                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;padding:4px 10px;background:#ffffff;border:1px solid var(--hairline);border-radius:4px;font-size:12.5px">
-                      <input type="checkbox" name="align[{{ $c->id }}][]" value="{{ $lo->id }}" @checked(in_array($lo->id, $linked)) aria-label="{{ $c->name_en ?: 'Component' }} assesses {{ $lo->code }}" style="margin:0">
-                      <strong style="font-family:var(--mono)">{{ $lo->code }}</strong>
-                    </label>
-                  @endforeach
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  @if($mloAlignList->isNotEmpty())
+                    <div style="display:flex;flex-wrap:wrap;gap:8px">
+                      @foreach($mloAlignList as $lo)
+                        @php
+                          $mSeq = $lo->mc_module_id ? ($modSeqById[$lo->mc_module_id] ?? null) : null;
+                        @endphp
+                        <label title="{{ $lo->text_en }}" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;padding:4px 10px;background:#ffffff;border:1px solid var(--hairline);border-radius:4px;font-size:12.5px">
+                          <input type="checkbox" name="align[{{ $c->id }}][]" value="{{ $lo->id }}" @checked(in_array($lo->id, $linked)) aria-label="{{ $c->name_en ?: 'Component' }} assesses {{ $lo->code }}" style="margin:0">
+                          <span class="tag info" style="font-size:10px;padding:1px 5px">{{ $mSeq ? 'M'.$mSeq.' · MLO' : 'MLO' }}</span>
+                          <strong style="font-family:var(--mono)">{{ $lo->code }}</strong>
+                          @if(!empty($lo->parent_clo_code))
+                            <span class="small muted" style="font-family:var(--mono)">&rarr; {{ $lo->parent_clo_code }}</span>
+                          @endif
+                        </label>
+                      @endforeach
+                    </div>
+                  @endif
+                  @if($cloAlignList->isNotEmpty())
+                    <div style="display:flex;flex-wrap:wrap;gap:8px">
+                      @foreach($cloAlignList as $lo)
+                        <label title="{{ $lo->text_en }}" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;padding:4px 10px;background:#ffffff;border:1px solid var(--hairline);border-radius:4px;font-size:12.5px">
+                          <input type="checkbox" name="align[{{ $c->id }}][]" value="{{ $lo->id }}" @checked(in_array($lo->id, $linked)) aria-label="{{ $c->name_en ?: 'Component' }} assesses {{ $lo->code }}" style="margin:0">
+                          <span class="tag" style="font-size:10px;padding:1px 5px">CLO</span>
+                          <strong style="font-family:var(--mono)">{{ $lo->code }}</strong>
+                        </label>
+                      @endforeach
+                    </div>
+                  @endif
                 </div>
               @else
                 <span class="small muted">
@@ -218,6 +263,21 @@
       var card = this.closest('.assess-card');
       var prev = card ? card.querySelector('.assess-title-preview') : null;
       if (prev) prev.textContent = this.value.trim() || @json(__('Untitled Component'));
+    });
+  });
+  form.querySelectorAll('.assess-type-select').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var card = this.closest('.assess-card');
+      var pill = card ? card.querySelector('.assess-type-pill') : null;
+      if (!pill) return;
+      var opt = this.options[this.selectedIndex];
+      if (this.value && opt) {
+        pill.textContent = opt.textContent.trim();
+        pill.style.display = '';
+      } else {
+        pill.textContent = '';
+        pill.style.display = 'none';
+      }
     });
   });
 })();

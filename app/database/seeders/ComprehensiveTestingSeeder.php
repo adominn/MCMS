@@ -2,8 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Identity\AuthorityLevel;
+use App\Modules\Identity\Role;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Comprehensive Testing Seeder for MCMS (`mcms_demo`).
@@ -105,6 +109,12 @@ class ComprehensiveTestingSeeder extends Seeder
         DB::table('version_transition_rules')->truncate();
         DB::table('audit_events')->truncate();
         DB::table('audit_chain_heads')->truncate();
+
+        foreach (['acr_verifications', 'industry_evidence_documents', 'user_authorities', 'degree_course_equivalences', 'degree_curriculum_courses'] as $extraTable) {
+            if (Schema::hasTable($extraTable)) {
+                DB::table($extraTable)->truncate();
+            }
+        }
 
         // Table: abc_batches (4 records)
         DB::table('abc_batches')->insert([
@@ -2097,5 +2107,300 @@ class ComprehensiveTestingSeeder extends Seeder
             DegreeCurriculumSampleSeeder::class,
             WalkthroughDemoSeeder::class,
         ]);
+
+        $this->seedModernGovernanceAndFeatures();
+    }
+
+    /**
+     * Align seeded data with D-66..D-85 governance rules and populate fields for all newer features:
+     * - Dedicated governance personas (Academic Authority, QA Officer, Records Custodian, ABC Depositor)
+     * - Explicit user_authorities (D-79) and retired industry_expert assignments (D-84/D-85)
+     * - Assessment types, two-level CLO -> Module -> MLO mappings, Unified Supporting Evidence PDFs
+     * - UCred CSV attendance percentages & marks so Cohort Marks & Results (/offerings/{id}/marks) is ready
+     */
+    private function seedModernGovernanceAndFeatures(): void
+    {
+        // 1. Align D-66 governance approval route settings
+        $routeTargets = [
+            'approval.route.senate' => 'academic_authority',
+            'approval.route.transfer' => 'codl_admin',
+            'approval.route.stackable' => 'academic_authority',
+            'approval.route.disposal' => 'academic_authority',
+        ];
+        foreach ($routeTargets as $key => $targetVal) {
+            $settingId = DB::table('settings')->where('key', $key)->value('id');
+            if (! $settingId) {
+                continue;
+            }
+            $latest = DB::table('setting_versions')
+                ->where('setting_id', $settingId)
+                ->orderByDesc('effective_from')
+                ->orderByDesc('id')
+                ->first();
+            $current = $latest ? json_decode((string) $latest->value, true) : null;
+            if ($current !== $targetVal) {
+                DB::table('setting_versions')->insert([
+                    'setting_id' => $settingId,
+                    'value' => json_encode($targetVal),
+                    'effective_from' => now(),
+                    'set_by' => 12,
+                    'reason' => 'D-66 role governance alignment',
+                    'supersedes_id' => $latest?->id,
+                ]);
+            }
+        }
+
+        // 2. Ensure dedicated governance personas exist with clean D-79 titles (no P1-P8 codes)
+        $governanceUsers = [
+            ['Prof. Dr. Zulkifli Ahmad', 'zulkifli.ahmad@utem.example.test', 'academic_authority', 'SEN-UNIV-01', 'Senate Academic Representative / Academic Authority', 'Wakil Senat / Pihak Berkuasa Akademik'],
+            ['Dr. Norazlina Mohd', 'norazlina.mohd@utem.example.test', 'qa_officer', 'QA-PKA-01', 'Quality Assurance Officer, Academic Quality Centre', 'Pegawai Jaminan Kualiti, Pusat Kualiti Akademik'],
+            ['Hasnah Abu Bakar', 'hasnah.bakar@utem.example.test', 'records_custodian', 'REC-BPA-01', 'Senior Assistant Registrar, Records Unit', 'Penolong Pendaftar Kanan, Unit Rekod'],
+        ];
+        foreach ($governanceUsers as [$name, $email, $role, $instId, $posEn, $posMs]) {
+            $uid = DB::table('users')->where('email', $email)->value('id');
+            if (! $uid) {
+                $uid = DB::table('users')->insertGetId([
+                    'name' => $name,
+                    'email' => $email,
+                    'upn' => $email,
+                    'institution_id' => $instId,
+                    'name_on_certificate' => $name,
+                    'password' => Hash::make('password'),
+                    'locale' => 'en',
+                    'position' => $posEn,
+                    'position_ms' => $posMs,
+                    'status' => 'active',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('users')->where('id', $uid)->update(['position' => $posEn, 'position_ms' => $posMs]);
+            }
+            $hasRole = DB::table('role_assignments')->where('user_id', $uid)->where('role', $role)->exists();
+            if (! $hasRole) {
+                DB::table('role_assignments')->insert([
+                    'user_id' => $uid,
+                    'role' => $role,
+                    'scope_type' => 'university',
+                    'ptj_id' => null,
+                    'assigned_by' => 12,
+                    'reason' => 'Governance persona seed',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        // Ensure Nurul Izzah holds abc_depositor + records_custodian alongside clean position labels
+        $nurulId = DB::table('users')->where('email', 'nurul.izzah@utem.example.test')->value('id');
+        if ($nurulId) {
+            DB::table('users')->where('id', $nurulId)->update([
+                'position' => 'Authorized Records & ABC Depositor Officer',
+                'position_ms' => 'Pegawai Rekod & Depositor ABC Diberi Kuasa',
+            ]);
+            foreach (['abc_depositor', 'records_custodian'] as $r) {
+                if (! DB::table('role_assignments')->where('user_id', $nurulId)->where('role', $r)->exists()) {
+                    DB::table('role_assignments')->insert([
+                        'user_id' => $nurulId,
+                        'role' => $r,
+                        'scope_type' => 'university',
+                        'ptj_id' => null,
+                        'assigned_by' => 12,
+                        'reason' => 'Dual Records & ABC Depositor portfolio',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+        }
+
+        // Ensure primary seeded personas have clean positions
+        $positionBackfill = [
+            'amir.hakimi@learner.example.test' => ['Participant', 'Peserta'],
+            'aina.zulkifli@utem.example.test' => ['Course Coordinator / Senior Lecturer, FTMK', 'Penyelaras Kursus / Pensyarah Kanan, FTMK'],
+            'hakim.rahman@utem.example.test' => ['Deputy Dean (Academic), FTMK', 'Timbalan Dekan (Akademik), FTMK'],
+            'farid.hashim@utem.example.test' => ['Administrator, CODL', 'Pentadbir, CODL'],
+        ];
+        foreach ($positionBackfill as $email => [$posEn, $posMs]) {
+            DB::table('users')->where('email', $email)->update(['position' => $posEn, 'position_ms' => $posMs]);
+        }
+
+        // 3. Retire industry_expert active role assignments & open tasks (D-84 / D-85)
+        DB::table('role_assignments')
+            ->where('role', 'industry_expert')
+            ->where(fn ($q) => $q->whereNull('valid_to')->orWhere('valid_to', '>=', today()))
+            ->update(['valid_to' => today()->subDay()->toDateString()]);
+        DB::table('tasks')
+            ->where('assignee_role', 'industry_expert')
+            ->whereNull('completed_at')
+            ->update(['completed_at' => now()]);
+
+        // 4. Populate user_authorities from all active role_assignments (D-79)
+        if (Schema::hasTable('user_authorities')) {
+            $activeAssignments = DB::table('role_assignments')
+                ->where(fn ($q) => $q->whereNull('valid_to')->orWhere('valid_to', '>=', today()))
+                ->get();
+            foreach ($activeAssignments as $a) {
+                $role = Role::tryFrom((string) $a->role);
+                if (! $role) {
+                    continue;
+                }
+                foreach (AuthorityLevel::defaultsForRole($role) as $level) {
+                    $exists = DB::table('user_authorities')
+                        ->where('user_id', $a->user_id)
+                        ->where('authority_level', $level->value)
+                        ->where('ptj_id', $a->ptj_id)
+                        ->exists();
+                    if (! $exists) {
+                        DB::table('user_authorities')->insert([
+                            'user_id' => $a->user_id,
+                            'authority_level' => $level->value,
+                            'ptj_id' => $a->ptj_id,
+                            'assigned_by' => $a->assigned_by ?? 12,
+                            'starts_at' => $a->valid_from,
+                            'ends_at' => $a->valid_to,
+                            'reason' => 'Seeded default authority for role: '.$role->value,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            }
+        }
+
+        // 5. Populate assessment_type on all seeded assessment_components
+        if (Schema::hasColumn('assessment_components', 'assessment_type')) {
+            $components = DB::table('assessment_components')->whereNull('assessment_type')->get(['id', 'name_en']);
+            foreach ($components as $c) {
+                $name = strtolower((string) $c->name_en);
+                $type = match (true) {
+                    str_contains($name, 'quiz') => 'quiz',
+                    str_contains($name, 'final exam') || str_contains($name, 'exam') => 'final_exam',
+                    str_contains($name, 'test') || str_contains($name, 'midterm') => 'test',
+                    str_contains($name, 'lab') || str_contains($name, 'practical') => 'practical_lab',
+                    str_contains($name, 'capstone') || str_contains($name, 'project') => 'project',
+                    str_contains($name, 'case') || str_contains($name, 'dossier') => 'case_study',
+                    str_contains($name, 'pitch') || str_contains($name, 'defence') || str_contains($name, 'presentation') => 'presentation',
+                    str_contains($name, 'portfolio') => 'portfolio',
+                    default => 'assignment',
+                };
+                DB::table('assessment_components')->where('id', $c->id)->update(['assessment_type' => $type]);
+            }
+        }
+
+        // 6. Enrich two-level CLO -> Module -> MLO mapping on Dr. Aina's flagship MCs
+        if (Schema::hasColumn('learning_outcomes', 'outcome_level') && Schema::hasColumn('learning_outcomes', 'mc_module_id')) {
+            DB::table('learning_outcomes')->whereNull('outcome_level')->update(['outcome_level' => 'clo']);
+
+            $ainaId = (int) DB::table('users')->where('email', 'aina.zulkifli@utem.example.test')->value('id');
+            $flagshipVersions = DB::table('mc_versions as v')
+                ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+                ->where('m.owner_id', $ainaId)
+                ->whereIn('v.id', [1, 2, 5, 9, 18])
+                ->pluck('v.id');
+
+            foreach ($flagshipVersions as $vId) {
+                $hasMlo = DB::table('learning_outcomes')->where('mc_version_id', $vId)->where('outcome_level', 'mlo')->exists();
+                if ($hasMlo) {
+                    continue;
+                }
+                $clos = DB::table('learning_outcomes')
+                    ->where('mc_version_id', $vId)
+                    ->where('outcome_level', 'clo')
+                    ->orderBy('sort_order')
+                    ->get();
+                $mods = DB::table('mc_modules')->where('mc_version_id', $vId)->orderBy('seq')->get();
+                if ($clos->isEmpty() || $mods->isEmpty()) {
+                    continue;
+                }
+                $sort = ((int) DB::table('learning_outcomes')->where('mc_version_id', $vId)->max('sort_order')) + 1;
+                foreach ($mods as $mIdx => $mod) {
+                    $parentClo = $clos[$mIdx % $clos->count()];
+                    DB::table('learning_outcomes')->insert([
+                        'mc_version_id' => $vId,
+                        'mc_module_id' => $mod->id,
+                        'code' => 'MLO'.($mIdx + 1).'.1',
+                        'outcome_level' => 'mlo',
+                        'parent_clo_id' => $parentClo->parent_clo_id,
+                        'parent_clo_code' => $parentClo->code,
+                        'text_en' => 'Apply core concepts from '.$mod->name_en.' in hands-on exercises aligned with '.$parentClo->code.'.',
+                        'text_ms' => 'Mengaplikasikan konsep teras daripada '.$mod->name_en.' dalam latihan amali selaras dengan '.$parentClo->code.'.',
+                        'sort_order' => $sort++,
+                    ]);
+                }
+            }
+        }
+
+        // 7. Seed Unified Supporting Evidence documents (with real sample PDF files) on Dr. Aina's MCs
+        if (Schema::hasTable('industry_evidence_documents')) {
+            $ainaId = (int) DB::table('users')->where('email', 'aina.zulkifli@utem.example.test')->value('id');
+            $evidenceSeeds = [
+                [1, 'industry', 'FTMK Industry Advisory Panel Endorsement — Data Structures', 'FTMK Industry Advisory Board (MDEC & Dell Malaysia)', '2026-01-18', 'iap-endorsement-data-structures.pdf', 'Confirmed strong employer demand for modular algorithmic foundations.'],
+                [1, 'programme', 'BITS 1123 Parent Course Mapping Verification', 'FTMK Curriculum Committee', '2026-01-22', 'bits1123-programme-mapping.pdf', 'Verified 100% CLO alignment with accredited BITS 1123 syllabus.'],
+                [2, 'industry', 'Cloud Native Competency Survey Report 2026', 'Malaysian Cloud Practitioners Consortium', '2026-02-10', 'cloud-native-industry-survey.pdf', 'Survey of 42 employers showing 84% demand for Kubernetes & container skills.'],
+                [2, 'standard', 'CNCF Cloud Native Security & OCI Benchmark Mapping', 'Cloud Native Computing Foundation Benchmark', '2026-02-14', 'cncf-benchmark-alignment.pdf', 'Mapped module outcomes against OCI container and Kubernetes baseline standards.'],
+                [9, 'industry', 'DevSecOps & OWASP Skills Gap Brief', 'CyberSecurity Malaysia Industry Working Group', '2026-05-04', 'csm-devsecops-brief.pdf', 'Highlights urgent local industry need for secure SDLC practitioners.'],
+                [5, 'feedback', 'Alumni & Working Professional Demand Feedback', 'CODL Learner Needs Survey Q3 2026', '2026-09-12', 'codl-database-learner-feedback.pdf', 'Requested modular SQL & relational database micro-credential pathway.'],
+            ];
+
+            $samplePdf = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >> endobj\n4 0 obj << /Length 44 >> stream\nBT /F1 12 Tf 72 720 Td (UTeM MCMS Sample Evidence) Tj ET\nendstream endobj\nxref\n0 5\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000202 00000 n \ntrailer << /Size 5 /Root 1 0 R >>\nstartxref\n296\n%%EOF\n";
+
+            foreach ($evidenceSeeds as [$vId, $evType, $title, $source, $date, $filename, $notes]) {
+                $mcId = DB::table('mc_versions')->where('id', $vId)->value('micro_credential_id');
+                if (! $mcId) {
+                    continue;
+                }
+                $dir = storage_path('app/proposals/'.$vId.'/industry-evidence');
+                if (! is_dir($dir)) {
+                    @mkdir($dir, 0755, true);
+                }
+                if (! is_file($dir.'/'.$filename)) {
+                    @file_put_contents($dir.'/'.$filename, $samplePdf);
+                }
+                $payload = [
+                    'micro_credential_id' => $mcId,
+                    'mc_version_id' => $vId,
+                    'title' => $title,
+                    'source_name' => $source,
+                    'evidence_date' => $date,
+                    'file_path' => $filename,
+                    'notes' => $notes,
+                    'uploaded_by' => $ainaId ?: 6,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+                if (Schema::hasColumn('industry_evidence_documents', 'evidence_type')) {
+                    $payload['evidence_type'] = $evType;
+                }
+                DB::table('industry_evidence_documents')->insert($payload);
+
+                // Sync mc_versions.evidence_types
+                $existingTypes = json_decode((string) (DB::table('mc_versions')->where('id', $vId)->value('evidence_types') ?? '[]'), true) ?: [];
+                if (! in_array($evType, $existingTypes, true)) {
+                    $existingTypes[] = $evType;
+                    DB::table('mc_versions')->where('id', $vId)->update(['evidence_types' => json_encode(array_values($existingTypes))]);
+                }
+            }
+        }
+
+        // 8. Populate attendance_percent & UCred marks source on completed enrolments so /offerings/{id}/marks is rich
+        if (Schema::hasColumn('enrolments', 'attendance_percent')) {
+            $completedEnrolments = DB::table('enrolments')
+                ->where('status', 'completed')
+                ->whereNull('attendance_percent')
+                ->orderBy('id')
+                ->get(['id']);
+            foreach ($completedEnrolments as $idx => $e) {
+                $att = 88 + (($idx * 3) % 11); // realistic 88% - 98%
+                DB::table('enrolments')->where('id', $e->id)->update([
+                    'attendance_percent' => $att,
+                    'progress_percent' => 100,
+                ]);
+            }
+        }
+        DB::table('assessment_results')
+            ->where('source', 'manual')
+            ->where('status', 'verified')
+            ->update(['source' => 'ucreds']);
     }
 }

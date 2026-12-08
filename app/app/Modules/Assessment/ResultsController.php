@@ -185,7 +185,7 @@ final class ResultsController
             Tasks::open('deputy_dean', 'result_change', $cid, 'Approve a result change: '.$o->name_en.' '.$o->cohort_name, "/results/{$o->id}", $o->ptj_id, area: 'results');
         });
 
-        return redirect()->route('results.cohort', $r->offering_id)->with('status', 'Change requested. The deputy dean decides it.');
+        return redirect()->route('offerings.marks', $r->offering_id)->with('status', 'Change requested. The deputy dean decides it.');
     }
 
     // ---- the deputy dean
