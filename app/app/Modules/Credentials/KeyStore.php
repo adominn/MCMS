@@ -23,7 +23,20 @@ final class KeyStore
     /** The key that signs now. A development install creates the first one on demand. */
     public static function active(): object
     {
-        return DB::table('signing_keys')->where('status', 'active')->orderByDesc('id')->first() ?? self::rotate();
+        $key = DB::table('signing_keys')->where('status', 'active')->orderByDesc('id')->first();
+        if ($key) {
+            try {
+                self::secret($key);
+
+                return $key;
+            } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+                // Active key was encrypted under a different APP_KEY (e.g. imported SQL dump);
+                // retire it (keeping its public_key for verification) and rotate a fresh key.
+                return self::rotate();
+            }
+        }
+
+        return self::rotate();
     }
 
     public static function rotate(): object

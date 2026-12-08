@@ -21,14 +21,14 @@ This repository contains the complete specification, clickable prototype, and pr
 .
 ├── app/                  # Full-stack Laravel 13 modular monolith web application
 │   ├── app/Modules/      # Modular monolith domains (Curriculum, Offering, Enrolment, Credentials, CreditBank, Monitoring, etc.)
-│   ├── database/         # Migrations, seeders (26 test personas, UCreds reference catalogue)
+│   ├── database/         # Migrations, seeders (31 test personas, UCreds reference catalogue, demo SQL snapshot)
 │   ├── resources/views/  # Plain Blade templates adhering to Carbon Design System
 │   ├── tests/            # Automated test suite (Pest feature tests & Playwright E2E)
 │   └── docker-compose.yml # MySQL 8.4 LTS & PostgreSQL 16 services
 ├── Asset/                # Official branding, logos (CODL, UTeM)
 ├── Document/             # Official specification & audit document suite:
 │   ├── Audit/            # Role-Based Audit v1.0 & Guide Compliance and Verification Audit v2.0
-│   ├── Decision log/     # Glossary & Decision Log (v0.2 – v0.9, D-01 through D-45)
+│   ├── Decision log/     # Glossary & Decision Log (D-01 through D-85)
 │   ├── Diagrams/         # Complete System Flow Maps, ERD Book, and Database Schema
 │   ├── PRD/              # Product Requirements Document (v1.0 – v1.2)
 │   ├── SDD/              # System Design Document (v1.0 – v1.3)
@@ -45,45 +45,68 @@ This repository contains the complete specification, clickable prototype, and pr
 ## 🚀 Quickstart Guide (Local Setup)
 
 ### Prerequisites
-- **PHP**: 8.3 or higher
-- **Composer**: 2.x
-- **Node.js**: 20+ and npm
-- **Docker**: Docker Desktop (for MySQL 8.4)
+- **Git**
+- **PHP 8.3+** with extensions enabled: `sodium` *(required for Ed25519 digital credentials)*, `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `xml`, `curl`, `zip`
+  - *Windows tip:* Open your `php.ini` and make sure `extension=sodium` and `extension=pdo_mysql` are uncommented.
+- **Composer 2.x**
+- **Docker Desktop** (for MySQL 8.4 — or a local MySQL 8.x instance)
+- **Node.js 20+ & npm** *(optional — only required for Playwright E2E tests; the app serves plain CSS/JS from `public/` without needing `npm run dev`)*
 
-### 1. Start the Database
+### 1. Clone the Repository
 ```bash
-cd app
+git clone https://github.com/adominn/MCMS.git
+cd MCMS/app
+```
+
+### 2. Start MySQL via Docker
+```bash
 docker compose up -d mysql
 ```
-*Note: MySQL runs on port `3306` with user `mcms:mcms` and database `mcms`.*
+Wait ~10–15 seconds on first startup for MySQL 8.4 to finish initializing.
+- Default port: `3306` · Credentials: `mcms` / `mcms`
+- Automatically creates databases: `mcms` (default app DB), `mcms_demo`, `mcms_test` (Pest tests), `mcms_e2e`, and `mcms_scenario`.
+- *If you already run local MySQL/XAMPP on port `3306`, stop it first or map a different host port in `docker-compose.yml` and `.env`.*
 
-### 2. Install Dependencies & Setup Environment
+### 3. Install PHP Dependencies & Configure `.env`
 ```bash
 composer install
-npm install
-cp .env.example .env
+php -r "file_exists('.env') || copy('.env.example', '.env');"
 php artisan key:generate
 ```
+*(The default `.env.example` already points to `127.0.0.1:3306`, database `mcms`, user `mcms`, password `mcms`, and sets `MCMS_STUB_IDP=true` so the Test Persona sign-in selector works immediately.)*
 
-### 3. Run Migrations & Seeders
-Start with the base schema, settings, UCreds reference catalogue, and core personas:
+### 4. Run Migrations & Seed Test Data
+Run the migrations and base reference seeders:
 ```bash
 php artisan migrate:fresh --seed
 ```
-To populate the **full cross-faculty testing dataset** (7 UTeM PTJs, approved & draft proposals with CLO/MLO mappings, assessment types, downloadable supporting evidence PDFs, running & completed cohorts with UCred marks/attendance, issued Ed25519 credentials & MMS, ACR credit ledgers, ABC deposits, and transfer applications), run:
+Then load the **full cross-faculty testing dataset** (7 UTeM PTJs, 31 personas, approved & draft proposals with CLO→Module→MLO mappings, assessment types, downloadable supporting evidence PDFs, running & completed cohorts with UCred marks/attendance, issued Ed25519 credentials & MMS, ACR credit ledgers, ABC deposits, and transfer applications):
 ```bash
 php artisan db:seed --class=ComprehensiveTestingSeeder
 ```
-*Alternative:* You can import the pre-populated SQL snapshot (kept in sync with `ComprehensiveTestingSeeder`) directly into MySQL:
-```bash
-docker exec -i app-mysql-1 mysql -u mcms -pmcms mcms < database/mcms_demo.sql
-```
+*Alternative (SQL snapshot):* Instead of running the seeder, you can import `database/mcms_demo.sql` directly into MySQL:
+- **macOS / Linux / Git Bash:**
+  ```bash
+  docker exec -i app-mysql-1 mysql -u mcms -pmcms mcms < database/mcms_demo.sql
+  ```
+- **Windows PowerShell:**
+  ```powershell
+  Get-Content database/mcms_demo.sql -Raw | docker exec -i app-mysql-1 mysql -u mcms -pmcms mcms
+  ```
 
-### 4. Serve the Application
+### 5. Serve the Application
 ```bash
 php artisan serve --port=8110
 ```
 Open **[http://localhost:8110](http://localhost:8110)** in your browser.
+
+---
+
+## 🛠️ Common Setup Troubleshooting
+- **`Call to undefined function sodium_crypto_sign_keypair()`**: Enable `extension=sodium` in your `php.ini` and verify with `php -m | grep sodium` (or `php -m | Select-String sodium` in PowerShell).
+- **`SQLSTATE[HY000] [2002] Connection refused`**: Wait a few seconds after `docker compose up -d mysql` and check `docker compose ps` to confirm `mysql` is running on port `3306`.
+- **Port `3306` already in use**: Stop any local MySQL/XAMPP service, or change `ports: ["3307:3306"]` in `app/docker-compose.yml` and set `DB_PORT=3307` in `app/.env`.
+- **Resetting test data anytime**: Re-run `php artisan migrate:fresh --seed` followed by `php artisan db:seed --class=ComprehensiveTestingSeeder`.
 
 ---
 

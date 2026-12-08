@@ -1652,11 +1652,25 @@ class ComprehensiveTestingSeeder extends Seeder
             ['description_en' => 'Fields shown on the public verification page', 'description_ms' => NULL, 'id' => 34, 'key' => 'verification.public_fields', 'source_ref' => 'FR-154', 'unit' => NULL, 'value_type' => 'text_list'],
         ]);
 
-        // Table: signing_keys (3 records)
+        // Table: signing_keys (3 records — generated/encrypted with this installation's APP_KEY so seeding works on any machine)
+        $genKey = static function (int $id, string $kid, string $status, string $createdAt): array {
+            $pair = sodium_crypto_sign_keypair();
+
+            return [
+                'id' => $id,
+                'kid' => $kid,
+                'public_key' => \App\Modules\Credentials\KeyStore::b64(sodium_crypto_sign_publickey($pair)),
+                'secret_enc' => \Illuminate\Support\Facades\Crypt::encryptString(
+                    \App\Modules\Credentials\KeyStore::b64(sodium_crypto_sign_secretkey($pair))
+                ),
+                'status' => $status,
+                'created_at' => $createdAt,
+            ];
+        };
         DB::table('signing_keys')->insert([
-            ['created_at' => '2025-11-04 01:42:39', 'id' => 1, 'kid' => 'did:utem:codl:vc-2026-01', 'public_key' => '0tcOFzNg9wh6OkvBraHzO2J+3ND5GuyJIFOuw6NBz34=', 'secret_enc' => 'eyJpdiI6IkhhTjBMZ3lRREZZSUcwdVRPSnhKMFE9PSIsInZhbHVlIjoiNTl2clVmK0JURExHQXBBcTVtcEg1YUpNY2dBNWx4SmF1OWxZUGQvaU0zTlhFV09POS9nMThVaWdUMjhhdzhXTk5OUnpRTGFnTktrT2JkSWxkQjBheG9nWFduUWpreW9MMlNjRU9rNENKYWQvUEZCeTY5Q0RpSytKSjdDRkg0WEYiLCJtYWMiOiJjNjAzOGY3ZDRhMGRkNGViY2I1MzlmYzc4MjA2MmNiYTI2N2VjNzBhNmZlNjY4OGRkZWMxNzRjZDFmOTM0NjUzIiwidGFnIjoiIn0=', 'status' => 'active'],
-            ['created_at' => '2024-11-04 01:42:39', 'id' => 2, 'kid' => 'did:utem:codl:vc-2025-01', 'public_key' => 'Kt27I6qPQnrN8wBeeIYDPfmjTjS1zTXDPIuH7ABFyNk=', 'secret_enc' => 'eyJpdiI6ImNQaEl4ejNkaEhvOGxnakRtTFdQMFE9PSIsInZhbHVlIjoiVytmSGh6WnVmZ2cwZ2pNa29OODdLMU5oWjVnZWx0R3NJK21IYVBZMjNJVHVMSW1RRTJYaU01TjNhUlBOYWo0ZG9ydlJScjJjUUdXRzZkQ1Q4QkJ2dDJIeTI5VUpnUlBuSWJpeHlOb0Y3UmtONGQxRjIxbnFTZ21jQzAyYjlCQ2UiLCJtYWMiOiIxY2NlMTVmMzljZDZlN2RmZmJhMTNhOGJhMTFkMGIyZmVkMmFkNmI0ZmEwOWRhYzhjNWIwNzk3MTI5MjA1NzQ0IiwidGFnIjoiIn0=', 'status' => 'retired'],
-            ['created_at' => '2023-11-04 01:42:39', 'id' => 3, 'kid' => 'did:utem:codl:vc-2024-01', 'public_key' => 'JmAUY8do1vTMGYF1I2xK3UuMetsXPu3M76FP64w6VLI=', 'secret_enc' => 'eyJpdiI6IkEwcHBtTUhWZi9vQXNRVUxWT1JydUE9PSIsInZhbHVlIjoiVmZnZWZTQ3h5TjZ6TU0zTSt6bGQ5dmV1bERhd3l2OFNzbno5NkdHZUdPTEt5TE1DRy9KS25DWXNzSWpYMWw5V3NaWjYxRUZVSnRWK3c5bUIvL09PM3N3Ym5qTG9Vbk1Vb2xiRTlCcGhoT0JySnZZSlcrMDdndklaUlg4V2xBSHciLCJtYWMiOiJhYjg5OWM5Yjk2MWZlZDMxMWM1MTcyZTZmNDZiNzlmNmU3OThlOTI0YTQ0Mzc5ZGIxNzk5OWU3Zjg1ZWQyNWJiIiwidGFnIjoiIn0=', 'status' => 'retired'],
+            $genKey(1, 'did:utem:codl:vc-2026-01', 'active', '2025-11-04 01:42:39'),
+            $genKey(2, 'did:utem:codl:vc-2025-01', 'retired', '2024-11-04 01:42:39'),
+            $genKey(3, 'did:utem:codl:vc-2024-01', 'retired', '2023-11-04 01:42:39'),
         ]);
 
         // Table: stackable_plans (4 records)
@@ -2402,5 +2416,21 @@ class ComprehensiveTestingSeeder extends Seeder
             ->where('source', 'manual')
             ->where('status', 'verified')
             ->update(['source' => 'ucreds']);
+
+        // 9. Re-sign seeded credentials with the locally generated active Ed25519 key so public verification always passes
+        $activeKey = \App\Modules\Credentials\KeyStore::active();
+        foreach (DB::table('credentials')->get(['id', 'number', 'content', 'issued_at']) as $cred) {
+            $vc = json_decode((string) $cred->content, true) ?: [];
+            $jwt = \App\Modules\Credentials\Jwt::sign([
+                'iss' => 'https://mcms.utem.edu.my',
+                'sub' => $cred->number,
+                'iat' => $cred->issued_at ? \Carbon\Carbon::parse($cred->issued_at)->timestamp : now()->timestamp,
+                'vc' => $vc,
+            ], $activeKey);
+            DB::table('credentials')->where('id', $cred->id)->update([
+                'kid' => $activeKey->kid,
+                'jwt' => $jwt,
+            ]);
+        }
     }
 }
