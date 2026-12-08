@@ -1,0 +1,41 @@
+<section class="cover">
+  <p class="doc-title">Complete Database Schema &amp; ERD Book</p>
+  <p class="doc-sub">UTeM Micro-Credential Management System (MCMS) &mdash; Version 2.0</p>
+  <h3>Document Control</h3>
+  <table>
+    <thead><tr><th colspan="2">Document Information</th></tr></thead>
+    <tbody>
+      <tr><td>Title</td><td>Complete Database Entity-Relationship Diagrams &amp; Data Dictionary (MCMS v2.0)</td></tr>
+      <tr><td>Date</td><td>8 December 2026</td></tr>
+      <tr><td>Schema Snapshot</td><td>Live MySQL 8.4 LTS (<code>mcms_demo</code>) &bull; 106 Tables &bull; 52 Migrations &bull; 228 Relationships</td></tr>
+      <tr><td>Aligned With</td><td>Glossary &amp; Decision Log v1.4 (D-01 to D-90), SDD v1.7, SRS v1.7, PRD v1.6, UI/UX Spec v1.8</td></tr>
+      <tr><td>Reference</td><td>MCMS_ERD_BOOK_V2.0_Dec_2026</td></tr>
+      <tr><td>Companion Files</td><td><code>mcms_schema_v2.dbml</code> (dbdiagram.io source) &bull; <code>MCMS_ERD_Viewer_v2.html</code> (interactive browser viewer)</td></tr>
+    </tbody>
+  </table>
+  <div class="disclaimer">
+    <b>Schema Integrity Note:</b> Generated directly from live MySQL 8.4 LTS <code>information_schema</code> introspection after executing all 52 Laravel migrations (through <code>2027_02_18_000006_add_evidence_type_to_industry_evidence_documents</code>). Includes all 14 tables added since v1.0 (<code>user_authorities</code>, <code>industry_evidence_documents</code>, <code>acr_verifications</code>, <code>mc_module_activities</code>, <code>offering_facilitators</code>, <code>governance_actions</code>, <code>governance_confirmations</code>, <code>governance_migration_d66_backups</code>, <code>programme_versions</code>, <code>programme_course_placements</code>, <code>course_prerequisites</code>, <code>course_equivalences</code>, <code>elective_pools</code>, <code>elective_pool_courses</code>).
+  </div>
+</section>
+<section class="toc">
+  <div class="toc-title">Table of Contents</div>
+  <div id="toc"></div>
+  <span class="tocend">TOCENDMARKER</span>
+</section>
+<main>
+<h1>1. Schema Overview &amp; Changes from v1.0 (92 &rarr; 106 Tables)</h1>
+<p>This version 2.0 ERD Book supersedes the 6 November 2026 v1.0 baseline (92 tables, 185 FKs) and documents the complete live production schema of <b>106 tables</b> and <b>228 foreign-key and logical relationships</b> across 9 functional domains.</p>
+<table>
+  <thead><tr><th style="width:36%">Functional Domain</th><th style="width:14%;text-align:center">Tables</th><th>Key v2.0 Additions (D-54 to D-90)</th></tr></thead>
+  <tbody>
+    <tr><td>Identity &amp; Access</td><td style="text-align:center">7</td><td><code>user_authorities</code> (8 plain-named Functional Authority Levels, D-79); <code>users.position/position_ms</code></td></tr>
+    <tr><td>Curriculum &amp; Design</td><td style="text-align:center">12</td><td><code>industry_evidence_documents</code> (with <code>evidence_type</code>, D-84/D-87); <code>mc_module_activities</code> (Table 4 SLT, D-81/D-85); <code>learning_outcomes.outcome_level/mc_module_id/parent_clo_code</code>; <code>assessment_components.assessment_type</code></td></tr>
+    <tr><td>Approval &amp; Governance</td><td style="text-align:center">7</td><td><code>governance_actions</code>, <code>governance_confirmations</code>, <code>governance_migration_d66_backups</code>; widened <code>approval_decisions.stage</code> (D-66)</td></tr>
+    <tr><td>Offerings &amp; Enrolment</td><td style="text-align:center">9</td><td><code>offering_facilitators</code>; <code>enrolments.attendance_percent</code> (D-78/D-88); <code>readiness_confirmations.auto_checks_snapshot</code> (D-65)</td></tr>
+    <tr><td>Assessment &amp; Credentials</td><td style="text-align:center">15</td><td>UCred CSV auto-completion &amp; upload gating (D-78/D-88); MQA GGP Appendix 2 MMS support (D-82); portable Ed25519 <code>signing_keys</code> (D-90)</td></tr>
+    <tr><td>Credit Bank &amp; ABC</td><td style="text-align:center">8</td><td><code>acr_verifications</code> (three-party actor snapshots, D-55); <code>acrs.slt_hours/learning_type</code>; <code>acr_checks.result/evidence_ref</code>; External ABC boundary (D-77)</td></tr>
+    <tr><td>Transfer &amp; Stackable Pathways</td><td style="text-align:center">19</td><td><code>programme_versions</code>, <code>programme_course_placements</code>, <code>course_prerequisites</code>, <code>course_equivalences</code>, <code>elective_pools</code>, <code>elective_pool_courses</code>; <code>transfer_applications.document_checklist</code></td></tr>
+    <tr><td>Quality &amp; CQI</td><td style="text-align:center">8</td><td><code>qv_evidence.file_path</code> for downloadable physical QV evidence files; expanded CQI domain checks</td></tr>
+    <tr><td>Records, Audit &amp; Platform</td><td style="text-align:center">21</td><td><code>corrections.acr_id</code>; MySQL 8.4 immutable SHA-256 hash-chained <code>audit_events</code></td></tr>
+  </tbody>
+</table>

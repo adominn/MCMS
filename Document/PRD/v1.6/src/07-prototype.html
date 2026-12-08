@@ -1,0 +1,115 @@
+<!-- ===================== 7. RELEASE 1 PROTOTYPE ===================== -->
+<h1>7. Release 1 Prototype and Demonstration</h1>
+<p>The Release 1 prototype must show, on realistic sample data, that MCMS handles the whole life of a micro-credential and keeps each recognition stage separate. This section fixes the demonstration scenario, the seed data and the behaviour of the stub adapters, so that the Release 1 prototype and its demonstration can be built and tested against a known script. This scenario is the acceptance script of Release 1 (D-31): the UI/UX Design Specification flow FL-19 and the Playwright end-to-end test follow it, act by act.</p>
+
+<h2>7.1 Demonstration Scenario</h2>
+<p>The scenario follows three offerings — one of each category — and one participant, Amir, through every stage. It is the script for the supervisor demonstration (D-23) and the end-to-end acceptance test of Release 1.</p>
+<figure data-f="demo">
+<table class="small storyboard">
+  <thead><tr>
+    <th style="width:25%">Act 1 · Curriculum<br><span style="font-weight:400">Increment 1.2</span></th>
+    <th style="width:25%">Act 2 · Learning and credentials<br><span style="font-weight:400">Increment 1.3</span></th>
+    <th style="width:25%">Act 3 · Credit<br><span style="font-weight:400">Increment 1.4</span></th>
+    <th style="width:25%">Act 4 · Quality<br><span style="font-weight:400">Increment 1.4</span></th>
+  </tr></thead>
+  <tbody><tr>
+    <td><ol>
+      <li>Dr. Aina proposes UMC "Data Structures" from BITS 1123 (120 SLT &rarr; 3 credits auto-computed, 3 modules, CLO&rarr;MLO mapping, dated industry evidence).</li>
+      <li>Table 4 auto-check fails at 110 SLT; fixed to 120 SLT and &ge;80% ODL share passes.</li>
+      <li>Colleague review, Deputy Dean endorsement, CODL verification, and Academic Authority / Senate approval (D-66).</li>
+      <li>Automated ReadinessChecker (12 checks) + 15 grouped confirmations pass; cohort opens in catalogue (D-65).</li>
+    </ol></td>
+    <td><ol>
+      <li>Amir enrolls; dummy payment succeeds.</li>
+      <li>Dr. Aina imports UCred CSV marks &amp; attendance; one bad row flagged in preview &amp; <code>errors.csv</code>.</li>
+      <li>On commit, completion runs automatically with no post-import DD sign-off (D-78); Digital Credential and official MMS (D-82) issue automatically.</li>
+      <li>Lecturer reviews component math in bounded <code>/offerings/{id}/marks</code> Breakdown Modal; redundant upload box is gated (D-88).</li>
+      <li>Employer verifies by QR &amp; downloads MMS/VC-JWT; a name correction regenerates MMS with history kept.</li>
+    </ol></td>
+    <td><ol>
+      <li>System automatically generates ACR for creditable MC and prompts Amir for external ABC deposit consent (D-80).</li>
+      <li>Amir consents in 5-tab <code>/my-credit</code>; Authorized ABC Depositor exports batch and records external ABC receipt (D-77).</li>
+      <li>Credit Ledger: 3 credits Available (10-year validity), undeposited-credit filter updated (D-83).</li>
+      <li>Amir selects credits via responsive cards on <code>/transfer/new</code> (D-86) and submits transfer.</li>
+      <li>CODL evaluates 9 criteria; Academic Authority approves; credit becomes Provisionally Redeemed.</li>
+      <li>A second application using the same credit is blocked; stackable plan checks 30% UTeM home-credit floor.</li>
+    </ol></td>
+    <td><ol>
+      <li>SAMC "Cloud Native" QV evidence linked; QV recorded: 2 credits (80 SLT), MQF level 4.</li>
+      <li>Demo clock passes QV expiry: Quality-Verified claims disappear.</li>
+      <li>MCE "Leadership Essentials" (16 SLT, non-credit) completes: MMS issues with Note 1 N/A fields; no ACR generated.</li>
+      <li>CQI item closes after effectiveness check; traceability view confirms complete audit chain.</li>
+    </ol></td>
+  </tr></tbody>
+</table>
+<figcaption>Release 1 demonstration scenario in four acts (updated for D-65 to D-90). Every governance stage remains a separate, recorded decision.</figcaption>
+</figure>
+
+<p class="tcap" data-t="democheck">What each act proves</p>
+<script type="text/tbl" data-h="Act|What the audience sees|Rules proven" data-w="14%|52%|34%">
+1 Curriculum | Table 4 SLT/ODL auto-checks block invalid proposals; pre-submission supporting evidence replaces external reviewer login; approval binds to one version. | {{br-umcslt}}, {{br-separate}}, {{br-offer}}, D-65, D-66, D-81, D-84
+2 Learning and credentials | Validated UCred CSV import auto-completes without post-import DD approval; signed Ed25519 credential &amp; MMS issue automatically; bounded marks view &amp; upload gating; corrections keep history. | {{br-certwhole}}, {{br-noclaim}}, {{br-audit}}, D-78, D-82, D-88
+3 Credit | Automatic ACR triggers learner consent; external ABC boundary enforced; transfer uses card selection, CODL 9-criterion evaluation &amp; Senate approval; single redemption &amp; 30% home-credit floor enforced. | {{br-acrelig}}, {{br-consent}}, {{br-deposit}}, {{br-equiv}}, {{br-redeem}}, {{br-home30}}, D-77, D-80, D-83
+4 Quality | QV grants credit &amp; MQF level only while valid; MCE (&lt; 40 SLT) issues non-credit MMS with no ACR; CQI closes only after effectiveness check. | {{br-samccredit}}, {{br-qvlapse}}, {{br-mce}}, {{br-cqi}}, D-81, D-82
+</script>
+
+<h2>7.2 Seed Data</h2>
+<p>The system ships with portable, deterministic seeders (<code>DatabaseSeeder</code> + <code>ComprehensiveTestingSeeder</code>, plus synced <code>database/mcms_demo.sql</code>) so any developer can reset and test end-to-end with zero real personal data ({{nfr-envs}}, D-90).</p>
+<script type="text/tbl" data-h="Data|Seed content" data-w="24%|76%">
+PTJs | All 7 official UTeM faculties (FTKEK, FTKE, FTKM, FTKIP, FTMK, FPTT, FAIX).
+Programmes and parent courses | Accredited BITS, BITD, MBA, and multi-faculty programmes with parent courses, degree curriculum courses, and equivalences.
+Micro-credentials | Cross-faculty UMC, SAMC, and MCE proposals (draft, returned, endorsed, approved) populated with CLO&rarr;Module&rarr;MLO mappings, Assessment Types, and downloadable supporting evidence PDFs.
+Users &amp; Authorities | 31 test personas across all 8 plain-named Functional Authority Levels (<code>user_authorities</code>, 0 active <code>industry_expert</code> accounts), including Amir Hakimi, Hana Sofea (4 available ABC deposits), Amirul Hakim (4 active offerings), Dr. Aina Zulkifli, Hakim Rahman, Prof. Dr. Zulkifli Ahmad, Dr. Norazlina Mohd, Hasnah Abu Bakar, Nurul Izzah, and Farid Hashim.
+Credentials &amp; Credit | 16 Ed25519 VC-JWT credentials (generated/signed dynamically against the local <code>APP_KEY</code> so 100% verify on any clone, D-90), 17 completed enrolments with attendance %, 14 ACRs, 11 external ABC deposits, and sample credit transfer applications.
+Settings &amp; Clock | All defaults of SRS Table "Configurable settings" (1 credit = 40 SLT, D-81) plus optional test-only demo clock (<code>MCMS_DEMO_CLOCK</code>).
+</script>
+
+<h2>7.3 Stub and Manual Adapters in the Prototype</h2>
+<script type="text/tbl" data-h="Adapter|Prototype behaviour" data-w="22%|78%">
+Identity (SSO) | Stub sign-in page with persona selector (<code>MCMS_STUB_IDP=true</code>); real Microsoft Entra ID OIDC in production (D-10).
+Learning platform (UCreds) | Roster CSV export and validated UCred CSV marks/attendance import (with staging preview, <code>errors.csv</code>, auto-completion, and upload gating, D-78, D-88) plus 64-course reference catalogue.
+Payment | Dummy service: "Pay" succeeds with a reference number; a test card number forces failure (A-03).
+External National ABC | Strict external boundary (D-77): CSV/PDF batch export of consented ACRs; Authorized ABC Depositor records external ABC receipt reference and status (<code>deposited</code> / <code>abc_rejected</code>); MCMS never simulates the ABC.
+QVC / MQA | Submission package download; QA Officer / authority records QV decision and validity dates.
+Email | Recorded to the administrative Notification log (CODL-09, <code>/admin/notification-log</code>) instead of real inboxes.
+Credential signing | Locally generated Ed25519 keypair (<code>KeyStore::active()</code>, D-90) encrypted with the local <code>APP_KEY</code>; public keys exposed via <code>/.well-known/jwks.json</code>.
+</script>
+
+<h2>7.4 Prototype Constraints</h2>
+<ul>
+  <li>The prototype runs in a test environment with seed data only; it is not a production service.</li>
+  <li>The demo clock and stub sign-in must be impossible to enable in production ({{fr-devidp}}).</li>
+  <li>Performance targets of SRS Section 7.1 are measured once on the test environment and reported, but not tuned beyond Release 1 needs.</li>
+</ul>
+
+<!-- ===================== 8. UX AND DESIGN ===================== -->
+<h1>8. Experience and Design Principles</h1>
+
+<h2>8.1 Design System</h2>
+<p>All screens follow <b>DESIGN.md v3.0 (Linear-Precision, Light-Only)</b> (D-63, D-90): pure white canvas (<code>#ffffff</code>), Jet Black typography (<code>#090a0f</code>), Electric Cobalt primary accent (<code>#0052ff</code>), Deep Cobalt Navy left navigation drawer (<code>#0b1a3d</code>) with 28 px right-edge contours and protruding white semi-pill pull-tab latch (<code>#btnSidebarPullTab</code>), self-hosted <code>Plus Jakarta Sans</code> + <code>IBM Plex Mono</code> typography, controlled micro-radii (2 px&ndash;8 px), and crisp <code>1px solid #090a0f</code> card outlines. Dark mode is retired; bilingual <code>EN | BM</code> switching is preserved (5,479 verified keys in <code>app/lang/ms.json</code>).</p>
+
+<h2>8.2 Product Design Principles</h2>
+<ol>
+  <li><b>Plain language, zero guide jargon (D-64, D-79).</b> Never expose Appendix/Lampiran codes, <code>P1&ndash;P8</code> labels, or clause numbers in any UI label, checklist, printout, or notice.</li>
+  <li><b>Bounded pages &amp; progressive disclosure (D-67, D-89).</b> Cap grids at 12 cards/page, prohibit tables inside repeating cards, collapse growing action queues into pulsing Action Needed modals, and drill down to dedicated detail workspaces (e.g. <code>/offerings/{id}/marks</code>).</li>
+  <li><b>Immediate in-place interaction (D-68, D-75, D-89).</b> Form edits, autosaves, and notification read toggles update in-place via AJAX without page reloads; validation errors pop out as auto-dismissing floating toasts.</li>
+  <li><b>Creation dependency order (D-70).</b> Steps, tabs, and generated documents follow information creation order (e.g. <i>Learning outcomes</i> before <i>Modules</i> before <i>Assessment</i>).</li>
+  <li><b>Unified, bounded table toolbars (D-73, D-74, D-76).</b> Every growing table shares one single-row Search, Filter (taxonomy/date/numeric only), and inline Sort toolbar (<code>.tbar</code>).</li>
+  <li><b>Zero-truncation bilingual documents (D-71, D-72).</b> Every generated PDF extends <code>layouts/print.blade.php</code> with automatic A4 Landscape for wide tables and a request-scoped <code>EN | BM</code> toggle.</li>
+</ol>
+
+<h2>8.3 Status Vocabulary and Tag Policy</h2>
+<p>Statuses use DESIGN.md v3.0 semantic tokens with accessible dark ink and never rely on colour alone ({{nfr-wcag}}) or generic emojis/decorative SVGs (D-53). Badges and buttons are never wrapped in square brackets <code>[...]</code>. Technical-standard tags (<code>Ed25519</code>, <code>W3C VC 2.0</code>) are excluded from end-user views (D-42).</p>
+<p class="tcap" data-t="statuses">Status vocabulary and visual treatment</p>
+<script type="text/tbl" data-h="Stage|Statuses shown|Visual treatment (DESIGN.md v3.0 tokens)" data-w="24%|42%|34%">
+Approval (MC version) | Draft, Submitted, In review, Returned for amendment, Endorsed, CODL Verified, Approved, Superseded, Suspended, Terminated | Neutral slate tag; Approved uses Electric Cobalt info tint
+Module achievement | In progress, Achieved (badge) | Neutral tag with clean typographic badge code &amp; cohort
+MC completion, Credential &amp; MMS | Complete, Issued, Corrected, Replaced, Revoked | Success green for Issued; error red for Revoked
+Quality Verification | Not applied, Preparing, Ready, Submitted, Quality-Verified, Expired, Suspended, Withdrawn | Cobalt info for Quality-Verified; amber warning within 90 days
+ACR and External ABC deposit | Credit earned, Consent pending, Deposit submitted, Deposited, ABC rejected, Non-credit (D-83) | Clear external storage label ("External ABC storage only — not a credit transfer")
+Credit status | Available, Provisionally Redeemed, Redeemed, Expired | Success green, cobalt info, neutral slate, and muted gray
+Credit transfer | Submitted, Under evaluation, Approved, Partly approved, Not approved, More evidence needed | Success / warning / error semantic tints
+</script>
+
+<h2>8.4 Design System Coverage</h2>
+<p><code>DESIGN.md</code> v3.0 now specifies the full application surface: unified <code>.tbar</code> table toolbars (Search, bounded Filter popover, inline Sort), Linear-Precision <code>&lt;x-stepper&gt;</code>, scalable searchable combobox pickers (D-69), pulsing red ping-dot Action Needed modals (D-89), pop-out validation toasts (D-75), responsive selectable transfer cards (D-86), and shared zero-truncation auto-landscape A4 print sheets (<code>layouts/print.blade.php</code>, D-71/D-72). Dark theme is intentionally retired (light-only, D-90).</p>

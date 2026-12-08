@@ -1,0 +1,40 @@
+<!-- ===================== 8. DOCUMENTS AND CONTENT ===================== -->
+<h1>8. Printable Documents and Content</h1>
+
+<h2>8.1 Printable Documents &amp; Zero-Truncation Auto-Landscape Layout (D-71, D-72, D-82)</h2>
+<p>Every generated/printable document in MCMS extends the single shared <code>layouts/print.blade.php</code> layout (no standalone print HTML views, D-71). Text truncation (<code>Str::limit</code>, <code>array_slice</code> dropping items, <code>text-overflow: ellipsis</code>, <code>white-space: nowrap</code> on data cells) is strictly prohibited in generated documents. Multi-page tables repeat <code>&lt;thead&gt;</code> automatically, and wide sections automatically promote to A4 Landscape via CSS named pages (<code>@page a4-landscape</code>) when a table has &ge;6 columns, a matrix has &ge;4 columns, or column width drops below 28 mm (chunking matrices &gt;5 data columns into sequential <i>Part X of Y</i> / <i>Bahagian X daripada Y</i> sub-tables) while surrounding pages remain A4 Portrait. Every document bar (<code>.doc-bar</code>) provides a request-scoped <code>EN | BM</code> toggle (<code>?doc_lang=en|ms</code>, D-72) rendering 100% single-language system text without altering the user's global session locale or machine-translating user-authored fields. All user-facing printouts strictly obey D-64 (zero Guide/Appendix/Lampiran/P-code jargon). No identity number, email or marks appear on public verification slips.</p>
+<p class="tcap" data-t="docs">Printable documents</p>
+<script type="text/tbl" data-h="Document|Opened from|Content|File" data-w="20%|20%|46%|14%" data-cls="small">
+Payment receipt | Student registrations | Receipt number, payer, offering, fee breakdown, method, reference, total; "No payment received" when unpaid | PDF
+Enrolment confirmation | Student registrations | Access to UCreds, dates, withdrawal deadline, recognition statement, separate-stages notice | PDF
+Malaysian Micro-Credential Statement (MMS, DOC-18) | Learner Hub, Cohort Marks Breakdown Modal, Public Verify (<code>/verify/{code}/mms</code>) | Automatically issued on every MC completion (creditable or non-credit) with official MQA GGP Appendix 2 fields, Note 1 N/A handling, SLT &amp; credit basis, QR verification code, per-document EN|BM toggle, and versioned regeneration on correction (D-82) | PDF
+Certificate | Credential pages | Landscape; holder, micro-credential, category, verified credit only, credential ID, verification code and link, QR, two signatures; Revoked band or revision line when relevant | PDF
+Digital Credential | Credential pages | Signed Ed25519 VC-JWT credential shaped on Open Badges 3.0 / W3C VC with summary and cryptographic proof | JSON, JWT, PDF
+Achievement record | Student Learning Hub, profile | Labelled "Internal record, not an Academic Credit Record"; enrolments, modules, badges, completions | PDF
+Academic Credit Record (DOC-06) | 5-tab My Credit Hub, ABC deposit screens | Official A4 ACR covering SLT &amp; QV validity, eligibility checks (<code>Yes/No/N/A</code> + evidence), confirmer &amp; notes, learner consent, 10-year external ABC deposit reference, Single Redemption status, controlled corrections, and three-party verification from real actors | PDF
+Proposal Document | Lecturer MC Hub, approval review | Full structured Table 4 curriculum proposal in creation dependency order (D-70): Basic Info, Justification &amp; Unified Supporting Evidence, CLOs, Modules &amp; MLOs, Assessment Types &amp; Alignment Matrix, Credential, Readiness | PDF
+Senate decision pack | Proposal approval queue | Cover, summary, category verification, reviews, comment resolution, PTj endorsement, CODL verification, space for Senate minute reference | PDF
+Cohort Marks &amp; Results Export | <code>/offerings/{id}/marks?export=csv</code> | Full cohort roster with per-component scores, attendance %, progress %, weighted total, status, and issued credential number (D-88) | CSV
+Report (10 kinds) | Reports | Cover, scope, period, filters, summary figures, tables that add up, method notes, page numbers | PDF, CSV
+External ABC deposit batch (DOC-10) | ABC Deposit Queue | Batch header, one row per consented ACR, totals, real preparer name &amp; position for manual upload to external national ABC (D-77) | PDF, CSV
+QV submission package | QV records | Cover, evidence index, cohort results, quality reviews, declaration | PDF
+Transfer decision letter (DOC-12) | Transfer case (<code>/transfers/{id}/letter?print=1</code>) | Addressed strictly to applicant; supporting documents checklist, 9-criterion equivalence summary, line outcomes, approved credits, real decider, mandatory conditions/justification, non-admission notice, Single Redemption status, three-party sign-off | PDF
+Suspension notice | Suspension | Notice to participants with transition plan; earned credentials stay valid | PDF
+UCreds import report | UCreds exchange, Lecturer MC Hub | File, row counts, staged learner marks &amp; outcomes summary, rejected rows with reasons and downloadable <code>errors.csv</code> (D-78) | PDF, CSV
+Enrolment export | UCreds exchange, Lecturer MC Hub | Template version, columns, one row per enrolled learner | PDF, CSV
+Audit export | Audit trail | Entries with SHA-256 hash-chain integrity line | PDF, CSV
+</script>
+<figure data-f="cert"><img src="./img/v18/v18_public_mms.png" style="width:100%;border:1px solid #090a0f"><figcaption>Live Official Malaysian Micro-Credential Statement (MMS, MQA GGP Appendix 2, DOC-18) extending shared <code>layouts/print.blade.php</code> with QR verification code, per-document <code>EN | BM</code> toggle, and zero-truncation A4 layout (D-71, D-72, D-82, <code>v18_public_mms.png</code>).</figcaption></figure>
+<figure data-f="report"><img src="./img/v18/v18_public_verify.png" style="width:100%;border:1px solid #090a0f"><figcaption>Live Public Verification Certificate Slip with single valid seal, MMS PDF link, Crockford Base32 code, direct cryptographic downloads, and PDPA notice (<code>v18_public_verify.png</code>).</figcaption></figure>
+
+<h2>8.2 Content and Copy</h2>
+<script type="text/tbl" data-h="Rule|Example" data-w="40%|60%">
+Plain, specific sentences with real figures | "Verifying issues module badges to 27 learners. Completion is confirmed separately."
+Sentence case; no exclamation marks; no emoji | "Record Senate decision", not "RECORD SENATE DECISION!"
+Never promise credit or transfer | "You may later apply to have it recognised; each transfer is decided case by case."
+Name the category as in the Glossary | Unbundled Micro-Credential (UMC), Stand-alone Micro-Credential (SAMC), Micro-Credential Eksekutif (MCE)
+No requirement codes in user text | Say the rule ("at least 1 completed cohort is required"), not its code
+Say why a control is disabled | "Submit · 1 check failing", "Withdraw: the deadline 30/11/2026 has passed"
+Status words exactly as in Section 4.8 | "Provisionally redeemed", not "Used"
+Single language driven by <code>EN | BM</code> toggle (D-59) | Screens and A4 PDFs display solely English or solely Bahasa Melayu (3,211 verified keys in <code>ms.json</code>); never combine <code>English / BM</code> slash labels
+</script>

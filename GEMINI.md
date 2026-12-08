@@ -33,21 +33,21 @@
   - After documents change, run `/graphify --update`, then re-run `graphify-out/link_modules.py` to preserve SDD module links.
 
 ## 2. Document Sources of Truth
-- **Primary Regulatory Authority**: `MC UTeM Guide.pdf` (Garis Panduan Micro-Credential UTeM Versi 1.0, 18 September 2026)
-- **Decision Log**: `Document/Decision log/v1.3/` (`MCMS_Glossary_and_Decision_Log_v1.3.pdf`, Decisions D-01 to D-65)
-- **SRS**: `Document/SRS/v1.5/` (`MCMS_SRS_v1.5.pdf`)
-- **PRD**: `Document/PRD/v1.4/` (`MCMS_PRD_v1.4.pdf`)
-- **SDD**: `Document/SDD/v1.5/` (`MCMS_SDD_v1.5.pdf`)
-- **UI/UX Spec**: `Document/UIUX Spec/v1.6/` (`MCMS_UIUX_Spec_v1.6.pdf`)
-- **Audit**: `Document/Audit/v2.2/` (`MCMS_Guide_Compliance_and_Verification_Audit_v2.2.pdf` & `MCMS_Appendix_F_Compliance_Audit_v2.2.pdf`)
-- **Diagrams**: `Document/Diagrams/`
+- **Primary Regulatory Authority**: `MC UTeM Guide.pdf` (Garis Panduan Micro-Credential UTeM Versi 1.0, 18 September 2026) & `Document/Ref/GGP Micro-credentials July 2020.pdf` (MQA GGP Appendix 2 MMS)
+- **Decision Log**: `Document/Decision log/v1.4/` (`MCMS_Glossary_and_Decision_Log_v1.4.pdf`, Decisions D-01 to D-90)
+- **SRS**: `Document/SRS/v1.7/` (`MCMS_SRS_v1.7.pdf`)
+- **PRD**: `Document/PRD/v1.6/` (`MCMS_PRD_v1.6.pdf`)
+- **SDD**: `Document/SDD/v1.7/` (`MCMS_SDD_v1.7.pdf`)
+- **UI/UX Spec**: `Document/UIUX Spec/v1.8/` (`MCMS_UIUX_Spec_v1.8.pdf`)
+- **Audit**: `Document/Audit/v2.4/` (`MCMS_Guide_Compliance_and_Verification_Audit_v2.4.pdf` & `MCMS_Appendix_F_Compliance_Audit_v2.2.pdf`)
+- **Diagrams**: `Document/Diagrams/v4/` (`MCMS_System_Flow_v4.html`)
 - **Prototype**: `UIUX/v2/prototype/`
 
 ## 3. Application Architecture & Testing (`app/`)
-- **Stack**: Laravel 13.38 / PHP 8.3 / MySQL 8.4 LTS (with PostgreSQL 16 backup) modular monolith (93 tables, 26 migrations, 243 routes, 135 Blade views, 7 active roles). Plain Blade + CSS (no Livewire/Vite/Redis). Single-language `EN | BM` toggle backed by `app/lang/ms.json` (3,211 keys).
+- **Stack**: Laravel 13.38 / PHP 8.3 / MySQL 8.4 LTS (with PostgreSQL 16 backup) modular monolith (106 tables, 52 migrations, 293 routes, 157 Blade views, 17 domain modules, 8 plain-named Functional Authority Levels). Plain Blade + CSS (no Livewire/Vite/Redis). Single-language `EN | BM` toggle backed by `app/lang/ms.json` (5,479 keys).
 - **Modules**: `app/app/Modules/*`
 - **Serve**: `cd app; php artisan serve --port=8110`
 - **Database**: Docker Compose (`docker compose up -d mysql` on port 3306; user `mcms:mcms`).
 - **Tests**:
-  - Pest: `php vendor/bin/pest` (410 tests, 5,900+ assertions, 100% green; run only one Pest run at a time to avoid deadlock on `mcms_test`).
+  - Pest: `php vendor/bin/pest` (40 feature test files including `NewGovernanceAndWorkflowTest`, `LearnerMcHubTest`, `LecturerMcHubTest`; run only one Pest run at a time to avoid deadlock on `mcms_test`).
   - Playwright: `npx playwright test` (headed Edge).

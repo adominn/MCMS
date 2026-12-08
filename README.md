@@ -9,9 +9,9 @@ The official academic gateway for proposal governance, quality verification, ver
 
 This repository contains the complete specification, clickable prototype, and production implementation of the **UTeM Micro-Credential Management System (MCMS)**, built in strict adherence to:
 - *Garis Panduan Pembangunan dan Pengendalian Program Micro-Credential UTeM* (Senate-approved)
-- MQA Guidelines to Good Practices: Micro-Credentials (GGP: MC)
+- MQA Guidelines to Good Practices: Micro-Credentials (GGP: MC, including Appendix 2 MMS)
 - Academic Bank of Credit (ABC) regulations for credit accumulation and transfer
-- IBM Carbon Design System guidelines (uLearn Navy `#1e2a6e` institutional theme)
+- Linear-Precision v3 (light-only) design system (`DESIGN.md`: Electric Cobalt `#0052ff`, Deep Cobalt Navy `#0b1a3d` sidebar, crisp `#090a0f` card borders)
 
 ---
 
@@ -22,20 +22,20 @@ This repository contains the complete specification, clickable prototype, and pr
 ├── app/                  # Full-stack Laravel 13 modular monolith web application
 │   ├── app/Modules/      # Modular monolith domains (Curriculum, Offering, Enrolment, Credentials, CreditBank, Monitoring, etc.)
 │   ├── database/         # Migrations, seeders (31 test personas, UCreds reference catalogue, demo SQL snapshot)
-│   ├── resources/views/  # Plain Blade templates adhering to Carbon Design System
-│   ├── tests/            # Automated test suite (Pest feature tests & Playwright E2E)
+│   ├── resources/views/  # Plain Blade templates (157 views, Linear-Precision v3)
+│   ├── tests/            # Automated test suite (40 Pest feature test files & Playwright E2E)
 │   └── docker-compose.yml # MySQL 8.4 LTS & PostgreSQL 16 services
 ├── Asset/                # Official branding, logos (CODL, UTeM)
 ├── Document/             # Official specification & audit document suite:
-│   ├── Audit/            # Role-Based Audit v1.0 & Guide Compliance and Verification Audit v2.0
-│   ├── Decision log/     # Glossary & Decision Log (D-01 through D-85)
-│   ├── Diagrams/         # Complete System Flow Maps, ERD Book, and Database Schema
-│   ├── PRD/              # Product Requirements Document (v1.0 – v1.2)
-│   ├── SDD/              # System Design Document (v1.0 – v1.3)
-│   ├── SRS/              # Software Requirements Specification (v1.0 – v1.3)
-│   └── UIUX Spec/        # UI/UX Specification (v1.0 – v1.4)
+│   ├── Audit/            # Role-Based Audit v1.0 & Guide Compliance and Verification Audit (v2.0 – v2.4)
+│   ├── Decision log/     # Glossary & Decision Log (v0.2 – v1.4, D-01 through D-90)
+│   ├── Diagrams/         # System Flow Maps (v1 – v4), ERD Book v2 (106 tables), Interactive ERD Viewer v2 & DBML
+│   ├── PRD/              # Product Requirements Document (v1.0 – v1.6)
+│   ├── SDD/              # Software Design Description (v1.0 – v1.7)
+│   ├── SRS/              # Software Requirements Specification (v1.0 – v1.7)
+│   └── UIUX Spec/        # UI/UX Specification (v1.0 – v1.8)
 ├── UIUX/                 # Clickable, high-fidelity UI/UX HTML prototype (v2)
-├── DESIGN.md             # Carbon design specifications, color tokens, and layout guidelines
+├── DESIGN.md             # Linear-Precision v3 (light-only) design tokens and layout rules
 ├── HANDOVER.md           # Engineering history, module mapping, and architectural milestones
 └── MC UTeM Guide.pdf     # Garis Panduan Micro-Credential UTeM (Senate Guide)
 ```
@@ -58,7 +58,8 @@ git clone https://github.com/adominn/MCMS.git
 cd MCMS/app
 ```
 
-### 2. Start MySQL via Docker
+### 2. Start MySQL (Docker Recommended, or Local MySQL)
+**Option A — Docker Desktop (recommended):**
 ```bash
 docker compose up -d mysql
 ```
@@ -66,6 +67,9 @@ Wait ~10–15 seconds on first startup for MySQL 8.4 to finish initializing.
 - Default port: `3306` · Credentials: `mcms` / `mcms`
 - Automatically creates databases: `mcms` (default app DB), `mcms_demo`, `mcms_test` (Pest tests), `mcms_e2e`, and `mcms_scenario`.
 - *If you already run local MySQL/XAMPP on port `3306`, stop it first or map a different host port in `docker-compose.yml` and `.env`.*
+
+**Option B — Existing Local MySQL 8.x (XAMPP / Laragon / Homebrew, without Docker):**
+- Create database `mcms` (and `mcms_test` if running Pest tests) with `utf8mb4_unicode_ci`, then update `DB_USERNAME` / `DB_PASSWORD` in `app/.env` after Step 3.
 
 ### 3. Install PHP Dependencies & Configure `.env`
 ```bash
@@ -84,14 +88,14 @@ Then load the **full cross-faculty testing dataset** (7 UTeM PTJs, 31 personas, 
 ```bash
 php artisan db:seed --class=ComprehensiveTestingSeeder
 ```
-*Alternative (SQL snapshot):* Instead of running the seeder, you can import `database/mcms_demo.sql` directly into MySQL:
+*Alternative (SQL snapshot):* Instead of running the seeder, you can import `database/mcms_demo.sql` directly into MySQL (works regardless of your cloned folder name):
 - **macOS / Linux / Git Bash:**
   ```bash
-  docker exec -i app-mysql-1 mysql -u mcms -pmcms mcms < database/mcms_demo.sql
+  docker compose exec -T mysql mysql -u mcms -pmcms mcms < database/mcms_demo.sql
   ```
 - **Windows PowerShell:**
   ```powershell
-  Get-Content database/mcms_demo.sql -Raw | docker exec -i app-mysql-1 mysql -u mcms -pmcms mcms
+  Get-Content database/mcms_demo.sql -Raw | docker compose exec -T mysql mysql -u mcms -pmcms mcms
   ```
 
 ### 5. Serve the Application
@@ -137,6 +141,7 @@ php vendor/bin/pest
 ### Playwright E2E Flows (Frontend)
 ```bash
 cd app
+npm install
 npm run test:e2e
 ```
 

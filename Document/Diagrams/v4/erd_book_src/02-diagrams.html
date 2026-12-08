@@ -1,0 +1,1181 @@
+<h1>2. Entity-Relationship Diagrams by Domain</h1>
+<h2>Core Recognition Spine (D-15, D-77 to D-82)</h2>
+<p>End-to-end separation of MC approval, UCred CSV marks import, automatic completion, Ed25519 Credential & MMS issuance, ACR generation, External National ABC deposit, credit transfer, and single redemption.</p>
+<figure><pre class="mermaid">
+erDiagram
+  users ||--o{ user_authorities : "holds 8 authority levels (D-79)"
+  micro_credentials ||--|{ mc_versions : "versioned as"
+  mc_versions ||--o{ industry_evidence_documents : "supported by (D-84)"
+  mc_versions ||--|{ learning_outcomes : "defines CLOs & MLOs (D-87)"
+  mc_versions ||--o{ mc_modules : "unbundled into"
+  mc_modules ||--o{ learning_outcomes : "owns MLOs"
+  mc_versions ||--o{ offerings : "delivered as"
+  offerings ||--o{ enrolments : "enrolls (attendance_percent)"
+  enrolments ||--o{ assessment_results : "imported via UCred CSV (D-78)"
+  enrolments ||--o| achievement_records : "auto-completes"
+  enrolments ||--o{ credentials : "issues VC-JWT & MMS (D-82)"
+  achievement_records ||--o| acrs : "auto-generates ACR (D-80)"
+  acrs ||--o{ acr_verifications : "three-party snapshots"
+  acrs ||--o{ consents : "learner manual consent"
+  acrs ||--o| abc_deposits : "external ABC receipt (D-77)"
+  abc_deposits ||--o{ transfer_lines : "evaluated for transfer"
+  abc_deposits ||--o{ redemption_events : "single redemption (D-57)"
+</pre><figcaption>Core Recognition Spine (D-15, D-77 to D-82)</figcaption></figure>
+<h2>1. Identity & Functional Authorities (D-79)</h2>
+<p>User accounts decoupled from the 8 plain-named Functional Authority Levels (user_authorities), PTj scopes, sessions, and PDPA acknowledgements.</p>
+<figure><pre class="mermaid">
+erDiagram
+  password_reset_tokens {
+    varchar email PK
+    varchar token
+    timestamp created_at
+  }
+  pdpa_acknowledgements {
+    bigint_unsigned id PK
+    bigint_unsigned user_id FK
+    varchar notice_version
+    timestamp acknowledged_at
+  }
+  ptjs {
+    bigint_unsigned id PK
+    varchar code UK
+    varchar name
+    timestamp created_at
+    timestamp updated_at
+  }
+  role_assignments {
+    bigint_unsigned id PK
+    bigint_unsigned user_id FK
+    varchar role
+    varchar scope_type
+    bigint_unsigned ptj_id FK
+    varchar scope_ref
+    date valid_from
+    date valid_to
+    bigint_unsigned assigned_by FK
+  }
+  sessions {
+    varchar id PK
+    bigint_unsigned user_id
+    varchar ip_address
+    text user_agent
+    longtext payload
+    int last_activity
+  }
+  user_authorities {
+    bigint_unsigned id PK
+    bigint_unsigned user_id FK
+    varchar authority_level
+    bigint_unsigned ptj_id FK
+    bigint_unsigned assigned_by FK
+    date starts_at
+    date ends_at
+    timestamp revoked_at
+    varchar reason
+  }
+  users {
+    bigint_unsigned id PK
+    varchar name
+    varchar email UK
+    timestamp email_verified_at
+    varchar password
+    varchar remember_token
+    timestamp created_at
+    timestamp updated_at
+    varchar entra_oid UK
+  }
+  users ||--o{ pdpa_acknowledgements : "user_id"
+  users ||--o{ role_assignments : "assigned_by"
+  ptjs ||--o{ role_assignments : "ptj_id"
+  users ||--o{ role_assignments : "user_id"
+  users ||--o{ user_authorities : "assigned_by"
+  ptjs ||--o{ user_authorities : "ptj_id"
+  users ||--o{ user_authorities : "user_id"
+</pre><figcaption>1. Identity & Functional Authorities (D-79)</figcaption></figure>
+<h2>2. Curriculum, CLO/MLO & Evidence (D-81, D-84, D-87)</h2>
+<p>Micro-credentials, versions, 3 unbundling models, Table 4 module activities, two-level CLO->Module->MLO outcomes, typed assessment components, and Unified Supporting Evidence PDFs.</p>
+<figure><pre class="mermaid">
+erDiagram
+  assessment_component_outcomes {
+    bigint_unsigned assessment_component_id PK
+    bigint_unsigned learning_outcome_id PK
+  }
+  assessment_components {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    bigint_unsigned mc_module_id FK
+    varchar name_en
+    varchar assessment_type
+    decimal weight_percent
+    varchar csv_key
+    decimal max_mark
+    decimal pass_mark
+  }
+  change_requests {
+    bigint_unsigned id PK
+    bigint_unsigned micro_credential_id FK
+    bigint_unsigned from_version_id FK
+    bigint_unsigned to_version_id FK
+    varchar class
+    json triggers
+    text reason
+    text impact_note
+    tinyint requires_qv
+  }
+  industry_evidence_documents {
+    bigint_unsigned id PK
+    bigint_unsigned micro_credential_id FK
+    bigint_unsigned mc_version_id FK
+    varchar evidence_type
+    varchar title
+    varchar source_name
+    date evidence_date
+    varchar file_path
+    text notes
+  }
+  learning_outcomes {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    bigint_unsigned mc_module_id FK
+    varchar code
+    varchar outcome_level
+    text text_en
+    text text_ms
+    smallint_unsigned sort_order
+    tinyint_unsigned parent_clo_id
+  }
+  mc_module_activities {
+    bigint_unsigned id PK
+    bigint_unsigned mc_module_id FK
+    bigint_unsigned learning_outcome_id FK
+    varchar name_en
+    varchar name_ms
+    varchar activity_type
+    smallint_unsigned slt_hours
+    timestamp created_at
+    timestamp updated_at
+  }
+  mc_modules {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    smallint_unsigned seq
+    varchar name_en
+    varchar name_ms
+    text key_content
+    smallint_unsigned slt_hours
+    tinyint is_assessment
+    tinyint separately_recognisable
+  }
+  mc_versions {
+    bigint_unsigned id PK
+    bigint_unsigned micro_credential_id FK
+    smallint_unsigned version_no
+    varchar proposal_type
+    varchar status
+    varchar name_en
+    varchar name_ms
+    varchar discipline
+    varchar target_group
+  }
+  micro_credentials {
+    bigint_unsigned id PK
+    varchar code UK
+    varchar category
+    varchar category_status
+    varchar origin
+    tinyint qv_planned
+    bigint_unsigned ptj_id FK
+    bigint_unsigned owner_id FK
+    bigint_unsigned category_confirmed_by FK
+  }
+  proposal_readiness {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    varchar item
+    varchar status
+    text note
+  }
+  ucreds_courses {
+    bigint_unsigned id PK
+    int_unsigned course_id UK
+    varchar title
+    varchar kind
+    varchar domain
+    varchar level
+    varchar subject_code
+    varchar duration
+    decimal hours
+  }
+  version_transition_rules {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    bigint_unsigned from_version_id FK
+    varchar rule
+    bigint_unsigned approval_decision_id FK
+    text note
+    timestamp created_at
+  }
+  assessment_components ||--o{ assessment_component_outcomes : "assessment_component_id"
+  learning_outcomes ||--o{ assessment_component_outcomes : "learning_outcome_id"
+  mc_modules ||--o{ assessment_components : "mc_module_id"
+  mc_versions ||--o{ assessment_components : "mc_version_id"
+  mc_versions ||--o{ change_requests : "from_version_id"
+  micro_credentials ||--o{ change_requests : "micro_credential_id"
+  mc_versions ||--o{ change_requests : "to_version_id"
+  mc_versions ||--o{ industry_evidence_documents : "mc_version_id"
+  micro_credentials ||--o{ industry_evidence_documents : "micro_credential_id"
+  mc_modules ||--o{ learning_outcomes : "mc_module_id"
+  mc_versions ||--o{ learning_outcomes : "mc_version_id"
+  learning_outcomes ||--o{ mc_module_activities : "learning_outcome_id"
+  mc_modules ||--o{ mc_module_activities : "mc_module_id"
+  mc_versions ||--o{ mc_modules : "mc_version_id"
+  micro_credentials ||--o{ mc_versions : "micro_credential_id"
+  mc_versions ||--o{ proposal_readiness : "mc_version_id"
+  mc_versions ||--o{ version_transition_rules : "from_version_id"
+  mc_versions ||--o{ version_transition_rules : "mc_version_id"
+</pre><figcaption>2. Curriculum, CLO/MLO & Evidence (D-81, D-84, D-87)</figcaption></figure>
+<h2>3. Review & Governance Approvals (D-66)</h2>
+<p>Peer review assignments, COI declarations, conditional review comments, PTj endorsement, CODL verification, Academic Authority Senate decisions, and governance audit logs.</p>
+<figure><pre class="mermaid">
+erDiagram
+  approval_decisions {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    varchar stage
+    varchar decision
+    bigint_unsigned decided_by FK
+    varchar decided_role
+    varchar verified_category
+    varchar meeting_ref
+    date meeting_date
+  }
+  governance_actions {
+    bigint_unsigned id PK
+    varchar reference UK
+    varchar item
+    varchar responsible_role
+    bigint_unsigned responsible_user_id FK
+    date target_date
+    varchar status
+    text evidence_notes
+    timestamp completed_at
+  }
+  governance_confirmations {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    bigint_unsigned offering_id FK
+    varchar stage
+    bigint_unsigned p1_user_id FK
+    timestamp p1_signed_at
+    bigint_unsigned p2_user_id FK
+    timestamp p2_signed_at
+    bigint_unsigned p3_or_p6_user_id FK
+  }
+  governance_migration_d66_backups {
+    bigint_unsigned id PK
+    varchar kind
+    bigint_unsigned target_id
+    text payload
+    timestamp created_at
+  }
+  review_assignments {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    bigint_unsigned reviewer_id FK
+    varchar kind
+    bigint_unsigned assigned_by FK
+    date due_on
+    text scope
+    varchar status
+    timestamp coi_declared_at
+  }
+  review_comments {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    bigint_unsigned review_assignment_id FK
+    bigint_unsigned author_id FK
+    varchar item
+    text text
+    tinyint blocking
+    varchar status
+    text response
+  }
+  reviews {
+    bigint_unsigned id PK
+    bigint_unsigned review_assignment_id FK
+    json ratings
+    varchar recommendation
+    text summary
+    timestamp submitted_at
+  }
+  review_assignments ||--o{ review_comments : "review_assignment_id"
+  review_assignments ||--o{ reviews : "review_assignment_id"
+</pre><figcaption>3. Review & Governance Approvals (D-66)</figcaption></figure>
+<h2>4. Offerings, Readiness & Enrolment (D-65, D-88)</h2>
+<p>Approved-version cohorts, facilitator invitations, automated ReadinessChecker snapshots, enrolments with attendance_percent, payments, and suspensions.</p>
+<figure><pre class="mermaid">
+erDiagram
+  enrolment_status_log {
+    bigint_unsigned id PK
+    bigint_unsigned enrolment_id FK
+    varchar from_status
+    varchar to_status
+    bigint_unsigned changed_by FK
+    text note
+    timestamp changed_at
+  }
+  enrolments {
+    bigint_unsigned id PK
+    varchar reference UK
+    bigint_unsigned user_id FK
+    bigint_unsigned offering_id FK
+    bigint_unsigned mc_version_id FK
+    varchar status
+    decimal fee_amount
+    text ack_text
+    json ack_versions
+  }
+  module_enrolments {
+    bigint_unsigned id PK
+    bigint_unsigned enrolment_id FK
+    bigint_unsigned mc_module_id FK
+    varchar status
+    timestamp enrolled_at
+    timestamp completed_at
+  }
+  offering_facilitators {
+    bigint_unsigned id PK
+    bigint_unsigned offering_id FK
+    bigint_unsigned user_id FK
+    varchar status
+    bigint_unsigned invited_by
+    timestamp responded_at
+    varchar decline_reason
+    timestamp created_at
+  }
+  offerings {
+    bigint_unsigned id PK
+    bigint_unsigned mc_version_id FK
+    varchar cohort_name
+    date start_date
+    date end_date
+    varchar delivery_mode
+    smallint_unsigned capacity
+    date reg_opens_on
+    date reg_closes_on
+  }
+  payments {
+    bigint_unsigned id PK
+    bigint_unsigned enrolment_id FK
+    decimal amount
+    varchar method
+    varchar card_last4
+    varchar reference UK
+    varchar provider_ref
+    varchar status
+    varchar failure_reason
+  }
+  readiness_confirmations {
+    bigint_unsigned id PK
+    bigint_unsigned offering_id FK
+    varchar role
+    bigint_unsigned user_id FK
+    varchar outcome
+    text conditions
+    timestamp created_at
+    json auto_checks_snapshot
+  }
+  readiness_items {
+    bigint_unsigned id PK
+    bigint_unsigned offering_id FK
+    varchar item
+    varchar status
+    text note
+    tinyint accepted
+  }
+  suspensions {
+    bigint_unsigned id PK
+    bigint_unsigned micro_credential_id FK
+    bigint_unsigned offering_id FK
+    varchar kind
+    text reason
+    date effective_from
+    varchar transition_type
+    text transition_plan
+    json offering_ids
+  }
+  enrolments ||--o{ enrolment_status_log : "enrolment_id"
+  offerings ||--o{ enrolments : "offering_id"
+  enrolments ||--o{ module_enrolments : "enrolment_id"
+  offerings ||--o{ offering_facilitators : "offering_id"
+  enrolments ||--o{ payments : "enrolment_id"
+  offerings ||--o{ readiness_confirmations : "offering_id"
+  offerings ||--o{ readiness_items : "offering_id"
+  offerings ||--o{ suspensions : "offering_id"
+</pre><figcaption>4. Offerings, Readiness & Enrolment (D-65, D-88)</figcaption></figure>
+<h2>5. UCred Import, Marks, Badges & MMS (D-78, D-82)</h2>
+<p>UCred CSV import staging & errors, assessment results & change requests, integrity holds, module achievements, Digital Badges, Ed25519 signing keys, Credentials/MMS, and public verification logs.</p>
+<figure><pre class="mermaid">
+erDiagram
+  achievement_records {
+    bigint_unsigned id PK
+    bigint_unsigned enrolment_id FK
+    bigint_unsigned mc_version_id FK
+    varchar completion_status
+    date completed_on
+    json final_result
+    bigint_unsigned coordinator_signed_by FK
+    timestamp coordinator_signed_at
+    text coordinator_remarks
+  }
+  assessment_result_revisions {
+    bigint_unsigned id PK
+    bigint_unsigned assessment_result_id FK
+    decimal old_score
+    decimal new_score
+    text reason
+    bigint_unsigned requested_by FK
+    bigint_unsigned approved_by FK
+    timestamp created_at
+  }
+  assessment_results {
+    bigint_unsigned id PK
+    bigint_unsigned enrolment_id FK
+    bigint_unsigned assessment_component_id FK
+    decimal score
+    varchar status
+    varchar source
+    bigint_unsigned import_file_id FK
+    bigint_unsigned entered_by FK
+    bigint_unsigned verified_by FK
+  }
+  credential_issue_failures {
+    bigint_unsigned id PK
+    bigint_unsigned enrolment_id FK
+    json reasons
+    timestamp created_at
+  }
+  credential_revisions {
+    bigint_unsigned id PK
+    bigint_unsigned credential_id FK
+    smallint_unsigned revision
+    varchar event
+    json content
+    text jwt
+    text reason
+    bigint_unsigned by_user_id FK
+    timestamp created_at
+  }
+  credentials {
+    bigint_unsigned id PK
+    varchar number UK
+    varchar public_code UK
+    bigint_unsigned enrolment_id FK
+    varchar status
+    smallint_unsigned revision
+    json content
+    text jwt
+    varchar kid
+  }
+  digital_badges {
+    bigint_unsigned id PK
+    bigint_unsigned module_achievement_id FK
+    varchar code UK
+    varchar external_id
+    varchar external_url
+    date external_date
+    timestamp issued_at
+  }
+  export_files {
+    bigint_unsigned id PK
+    bigint_unsigned offering_id FK
+    varchar template_version
+    varchar path
+    char sha256
+    int_unsigned row_count
+    bigint_unsigned run_by FK
+    timestamp created_at
+  }
+  import_files {
+    bigint_unsigned id PK
+    varchar kind
+    bigint_unsigned offering_id FK
+    varchar template_version
+    varchar original_name
+    varchar path
+    char sha256
+    int_unsigned row_count
+    int_unsigned staged_count
+  }
+  import_row_errors {
+    bigint_unsigned id PK
+    bigint_unsigned import_file_id FK
+    int_unsigned line
+    varchar learner_id
+    text message
+  }
+  integrity_cases {
+    bigint_unsigned id PK
+    bigint_unsigned offering_id FK
+    bigint_unsigned enrolment_id FK
+    bigint_unsigned opened_by FK
+    text reason
+    varchar status
+    text outcome
+    bigint_unsigned closed_by FK
+    timestamp closed_at
+  }
+  module_achievements {
+    bigint_unsigned id PK
+    bigint_unsigned enrolment_id FK
+    bigint_unsigned mc_module_id FK
+    bigint_unsigned verified_by FK
+    timestamp achieved_at
+  }
+  result_change_requests {
+    bigint_unsigned id PK
+    bigint_unsigned assessment_result_id FK
+    decimal new_score
+    text reason
+    bigint_unsigned requested_by FK
+    varchar status
+    bigint_unsigned decided_by FK
+    text decision_note
+    timestamp decided_at
+  }
+  signing_keys {
+    bigint_unsigned id PK
+    varchar kid UK
+    varchar public_key
+    text secret_enc
+    varchar status
+    timestamp created_at
+  }
+  verification_log {
+    bigint_unsigned id PK
+    bigint_unsigned credential_id FK
+    varchar outcome
+    varchar via
+    varchar network_address
+    timestamp created_at
+  }
+  assessment_results ||--o{ assessment_result_revisions : "assessment_result_id"
+  import_files ||--o{ assessment_results : "import_file_id"
+  credentials ||--o{ credential_revisions : "credential_id"
+  module_achievements ||--o{ digital_badges : "module_achievement_id"
+  import_files ||--o{ import_row_errors : "import_file_id"
+  assessment_results ||--o{ result_change_requests : "assessment_result_id"
+  credentials ||--o{ verification_log : "credential_id"
+</pre><figcaption>5. UCred Import, Marks, Badges & MMS (D-78, D-82)</figcaption></figure>
+<h2>6. Credit Bank, ACR & External ABC (D-77, D-80, D-83)</h2>
+<p>Automatic ACR generation, eligibility checks, three-party verification actor snapshots, learner deposit consents, External National ABC batches & receipts, ledger entries, and single redemption events.</p>
+<figure><pre class="mermaid">
+erDiagram
+  abc_batches {
+    bigint_unsigned id PK
+    varchar reference UK
+    bigint_unsigned ptj_id FK
+    varchar format_version
+    smallint_unsigned row_count
+    bigint_unsigned prepared_by FK
+    timestamp created_at
+    json acr_ids
+  }
+  abc_deposits {
+    bigint_unsigned id PK
+    bigint_unsigned acr_id FK
+    bigint_unsigned abc_batch_id FK
+    varchar abc_reference
+    date deposit_date
+    decimal credits
+    decimal credits_provisional
+    decimal credits_redeemed
+    date credit_expiry
+  }
+  acr_checks {
+    bigint_unsigned id PK
+    bigint_unsigned acr_id FK
+    bigint_unsigned enrolment_id FK
+    varchar check_key
+    tinyint passed
+    varchar result
+    text detail
+    varchar evidence_ref
+    timestamp checked_at
+  }
+  acr_verifications {
+    bigint_unsigned id PK
+    bigint_unsigned acr_id FK
+    varchar role_slot
+    varchar status
+    bigint_unsigned user_id FK
+    varchar actor_name_snapshot
+    varchar actor_position_snapshot
+    timestamp verified_at
+    text remarks
+  }
+  acrs {
+    bigint_unsigned id PK
+    varchar reference UK
+    bigint_unsigned user_id FK
+    bigint_unsigned achievement_record_id FK
+    bigint_unsigned mc_version_id FK
+    bigint_unsigned qv_record_id FK
+    decimal credits
+    tinyint_unsigned mqf_level
+    varchar learning_type
+  }
+  consents {
+    bigint_unsigned id PK
+    bigint_unsigned acr_id FK
+    varchar decision
+    varchar channel
+    text wording
+    json template_versions
+    bigint_unsigned decided_by FK
+    timestamp decided_at
+  }
+  credit_ledger_entries {
+    bigint_unsigned id PK
+    bigint_unsigned abc_deposit_id FK
+    varchar event
+    varchar from_status
+    varchar to_status
+    decimal credits
+    bigint_unsigned redemption_event_id FK
+    bigint_unsigned recorded_by FK
+    timestamp occurred_at
+  }
+  redemption_events {
+    bigint_unsigned id PK
+    bigint_unsigned abc_deposit_id FK
+    bigint_unsigned transfer_line_id
+    varchar event
+    varchar evidence_ref
+    date abc_updated_on
+    varchar abc_update_ref
+    bigint_unsigned recorded_by FK
+    timestamp occurred_at
+  }
+  abc_batches ||--o{ abc_deposits : "abc_batch_id"
+  acrs ||--o{ abc_deposits : "acr_id"
+  acrs ||--o{ acr_checks : "acr_id"
+  acrs ||--o{ acr_verifications : "acr_id"
+  acrs ||--o{ consents : "acr_id"
+  abc_deposits ||--o{ credit_ledger_entries : "abc_deposit_id"
+  redemption_events ||--o{ credit_ledger_entries : "redemption_event_id"
+  abc_deposits ||--o{ redemption_events : "abc_deposit_id"
+</pre><figcaption>6. Credit Bank, ACR & External ABC (D-77, D-80, D-83)</figcaption></figure>
+<h2>7. Degree Curriculum, Transfers & Pathways (D-57, D-86)</h2>
+<p>Accredited programmes, versioned degree curricula, course placements, prerequisites, elective pools, course equivalences, transfer applications & 9-criterion evaluations, stackable pathways, and study plans.</p>
+<figure><pre class="mermaid">
+erDiagram
+  admissions {
+    bigint_unsigned id PK
+    bigint_unsigned user_id FK
+    bigint_unsigned programme_id FK
+    varchar intake
+    varchar evidence_ref
+    bigint_unsigned recorded_by FK
+    timestamp recorded_at
+  }
+  course_equivalences {
+    bigint_unsigned id PK
+    varchar reference UK
+    bigint_unsigned source_course_id FK
+    bigint_unsigned source_programme_id FK
+    bigint_unsigned target_course_id FK
+    bigint_unsigned target_programme_id FK
+    varchar equivalence_type
+    decimal credits_counted
+    varchar direction
+  }
+  course_prerequisites {
+    bigint_unsigned id PK
+    bigint_unsigned parent_course_id FK
+    bigint_unsigned prerequisite_course_id FK
+    bigint_unsigned programme_version_id FK
+    varchar rule_type
+    smallint_unsigned min_credits
+    varchar logic_group
+    varchar min_grade
+    timestamp created_at
+  }
+  elective_pool_courses {
+    bigint_unsigned id PK
+    bigint_unsigned elective_pool_id FK
+    bigint_unsigned parent_course_id FK
+    tinyint is_available
+  }
+  elective_pools {
+    bigint_unsigned id PK
+    bigint_unsigned programme_version_id FK
+    varchar code
+    varchar name_en
+    varchar name_ms
+    tinyint_unsigned required_count
+    decimal credits_per_course
+    timestamp created_at
+    timestamp updated_at
+  }
+  equivalence_assessments {
+    bigint_unsigned id PK
+    bigint_unsigned transfer_line_id FK
+    varchar target_outcome
+    bigint_unsigned source_outcome_id FK
+    varchar match
+    text note
+    bigint_unsigned evaluator_id FK
+  }
+  equivalence_criteria {
+    bigint_unsigned id PK
+    bigint_unsigned transfer_line_id FK
+    varchar criterion
+    text finding
+    varchar result
+    bigint_unsigned evaluator_id FK
+  }
+  parent_courses {
+    bigint_unsigned id PK
+    varchar code UK
+    varchar name
+    varchar name_ms
+    smallint_unsigned credit
+    smallint_unsigned slt_hours
+    tinyint_unsigned lecture_hours
+    tinyint_unsigned lab_hours
+    text clos
+  }
+  pathway_items {
+    bigint_unsigned id PK
+    bigint_unsigned pathway_id FK
+    bigint_unsigned micro_credential_id FK
+    bigint_unsigned parent_course_id FK
+    decimal credits
+    varchar lo_equivalence
+    varchar content_equivalence
+    varchar preliminary
+    json plo_map
+  }
+  pathways {
+    bigint_unsigned id PK
+    varchar reference UK
+    bigint_unsigned programme_id FK
+    smallint_unsigned version_no
+    varchar status
+    json plos
+    json bok
+    varchar approval_ref
+    date approved_on
+  }
+  plan_requirements {
+    bigint_unsigned id PK
+    bigint_unsigned stackable_plan_id FK
+    varchar requirement_key
+    tinyint met
+    text detail
+    timestamp checked_at
+  }
+  programme_course_placements {
+    bigint_unsigned id PK
+    bigint_unsigned programme_version_id FK
+    bigint_unsigned parent_course_id FK
+    tinyint_unsigned year_no
+    tinyint_unsigned semester_no
+    varchar semester_type
+    smallint_unsigned sort_order
+    varchar component_code
+    varchar requirement_type
+  }
+  programme_versions {
+    bigint_unsigned id PK
+    bigint_unsigned programme_id FK
+    varchar academic_session
+    varchar version_label
+    smallint_unsigned total_credits
+    json component_summary
+    varchar status
+    date effective_from
+    bigint_unsigned created_by FK
+  }
+  programmes {
+    bigint_unsigned id PK
+    varchar code UK
+    varchar name
+    varchar name_ms
+    tinyint_unsigned mqf_level
+    varchar level_type
+    varchar mode
+    varchar accreditation_status
+    smallint_unsigned total_credits
+  }
+  qualification_awards {
+    bigint_unsigned id PK
+    bigint_unsigned stackable_plan_id FK
+    varchar evidence_ref
+    date awarded_on
+    bigint_unsigned recorded_by FK
+    timestamp created_at
+  }
+  stackable_plans {
+    bigint_unsigned id PK
+    varchar reference UK
+    bigint_unsigned user_id FK
+    bigint_unsigned pathway_id FK
+    bigint_unsigned programme_id FK
+    json item_ids
+    decimal other_credits
+    decimal transfer_credits
+    decimal utem_percent
+  }
+  transfer_applications {
+    bigint_unsigned id PK
+    varchar reference UK
+    bigint_unsigned user_id FK
+    bigint_unsigned programme_id FK
+    varchar institution
+    text documents
+    json document_checklist
+    text evidence_request
+    varchar status
+  }
+  transfer_decisions {
+    bigint_unsigned id PK
+    bigint_unsigned transfer_application_id FK
+    varchar outcome
+    bigint_unsigned decided_by FK
+    varchar decided_by_name
+    varchar decided_by_position
+    date decided_on
+    varchar authority
+    varchar decision_ref
+  }
+  transfer_lines {
+    bigint_unsigned id PK
+    bigint_unsigned transfer_application_id FK
+    bigint_unsigned acr_id FK
+    bigint_unsigned abc_deposit_id FK
+    bigint_unsigned mc_version_id FK
+    bigint_unsigned parent_course_id FK
+    decimal credits_requested
+    decimal credits_approved
+    varchar decision
+  }
+  programmes ||--o{ admissions : "programme_id"
+  parent_courses ||--o{ course_equivalences : "source_course_id"
+  programmes ||--o{ course_equivalences : "source_programme_id"
+  parent_courses ||--o{ course_equivalences : "target_course_id"
+  programmes ||--o{ course_equivalences : "target_programme_id"
+  parent_courses ||--o{ course_prerequisites : "parent_course_id"
+  parent_courses ||--o{ course_prerequisites : "prerequisite_course_id"
+  programme_versions ||--o{ course_prerequisites : "programme_version_id"
+  elective_pools ||--o{ elective_pool_courses : "elective_pool_id"
+  parent_courses ||--o{ elective_pool_courses : "parent_course_id"
+  programme_versions ||--o{ elective_pools : "programme_version_id"
+  transfer_lines ||--o{ equivalence_assessments : "transfer_line_id"
+  transfer_lines ||--o{ equivalence_criteria : "transfer_line_id"
+  programmes ||--o{ parent_courses : "programme_id"
+  parent_courses ||--o{ pathway_items : "parent_course_id"
+  pathways ||--o{ pathway_items : "pathway_id"
+  programmes ||--o{ pathways : "programme_id"
+  stackable_plans ||--o{ plan_requirements : "stackable_plan_id"
+  elective_pools ||--o{ programme_course_placements : "elective_pool_id"
+  parent_courses ||--o{ programme_course_placements : "parent_course_id"
+  programme_versions ||--o{ programme_course_placements : "programme_version_id"
+  programmes ||--o{ programme_versions : "programme_id"
+  stackable_plans ||--o{ qualification_awards : "stackable_plan_id"
+  pathways ||--o{ stackable_plans : "pathway_id"
+  programmes ||--o{ stackable_plans : "programme_id"
+  programmes ||--o{ transfer_applications : "programme_id"
+  transfer_applications ||--o{ transfer_decisions : "transfer_application_id"
+  parent_courses ||--o{ transfer_lines : "parent_course_id"
+  transfer_applications ||--o{ transfer_lines : "transfer_application_id"
+</pre><figcaption>7. Degree Curriculum, Transfers & Pathways (D-57, D-86)</figcaption></figure>
+<h2>8. Quality Verification (QV) & CQI</h2>
+<p>SAMC Quality Verification cycles & evidence files, anonymous learner feedback, CQI records, issues, actions, quality domain checks, and periodic reviews.</p>
+<figure><pre class="mermaid">
+erDiagram
+  cqi_actions {
+    bigint_unsigned id PK
+    bigint_unsigned cqi_record_id FK
+    bigint_unsigned cqi_issue_id FK
+    text description
+    bigint_unsigned responsible_id FK
+    date due_on
+    text success_indicator
+    varchar affects
+    varchar status
+  }
+  cqi_issues {
+    bigint_unsigned id PK
+    bigint_unsigned cqi_record_id FK
+    varchar title
+    text evidence
+    text root_cause
+    text impact
+    varchar priority
+    timestamp created_at
+  }
+  cqi_records {
+    bigint_unsigned id PK
+    varchar reference UK
+    bigint_unsigned offering_id FK
+    bigint_unsigned owner_id FK
+    json indicators
+    varchar status
+    timestamp submitted_at
+    bigint_unsigned confirmed_by FK
+    timestamp confirmed_at
+  }
+  feedback_responses {
+    bigint_unsigned id PK
+    bigint_unsigned offering_id FK
+    bigint_unsigned enrolment_id FK
+    json answers
+    text comment
+    timestamp submitted_at
+  }
+  periodic_reviews {
+    bigint_unsigned id PK
+    bigint_unsigned micro_credential_id FK
+    date due_on
+    date completed_on
+    varchar outcome
+    text note
+    bigint_unsigned decided_by FK
+    timestamp reminded_at
+    timestamp created_at
+  }
+  quality_domain_checks {
+    bigint_unsigned id PK
+    bigint_unsigned cqi_record_id FK
+    varchar domain
+    tinyint met
+    varchar status
+    text finding
+    bigint_unsigned checked_by FK
+    timestamp checked_at
+  }
+  qv_evidence {
+    bigint_unsigned id PK
+    bigint_unsigned qv_record_id FK
+    varchar item
+    varchar category
+    varchar status
+    text file_ref
+    varchar file_path
+    text notes
+    tinyint linked
+  }
+  qv_records {
+    bigint_unsigned id PK
+    bigint_unsigned micro_credential_id FK
+    smallint_unsigned cycle_no
+    varchar status
+    json change_review
+    varchar readiness_decision
+    text readiness_missing
+    date target_date
+    bigint_unsigned readiness_by FK
+  }
+  cqi_issues ||--o{ cqi_actions : "cqi_issue_id"
+  cqi_records ||--o{ cqi_actions : "cqi_record_id"
+  cqi_records ||--o{ cqi_issues : "cqi_record_id"
+  cqi_records ||--o{ quality_domain_checks : "cqi_record_id"
+  qv_records ||--o{ qv_evidence : "qv_record_id"
+</pre><figcaption>8. Quality Verification (QV) & CQI</figcaption></figure>
+<h2>9. Audit Trail, Notifications & Platform</h2>
+<p>SHA-256 hash-chained audit trail, discrepancies, corrections, retention holds & disposal, versioned settings & templates, AJAX notifications, tasks, integration logs, and Laravel queue/cache tables.</p>
+<figure><pre class="mermaid">
+erDiagram
+  audit_chain_heads {
+    bigint_unsigned id PK
+    varchar chain UK
+    bigint_unsigned last_seq
+    char last_hash
+    bigint_unsigned verified_seq
+    timestamp verified_at
+  }
+  audit_events {
+    bigint_unsigned id PK
+    bigint_unsigned seq UK
+    timestamp occurred_at
+    bigint_unsigned actor_id FK
+    varchar actor_role
+    varchar action
+    varchar subject_type
+    varchar subject_id
+    json before
+  }
+  cache {
+    varchar key PK
+    mediumtext value
+    bigint expiration
+  }
+  cache_locks {
+    varchar key PK
+    varchar owner
+    bigint expiration
+  }
+  corrections {
+    bigint_unsigned id PK
+    bigint_unsigned discrepancy_id FK
+    bigint_unsigned acr_id FK
+    varchar record_type
+    varchar record_ref
+    json original
+    text reason
+    text action
+    tinyint source_checked
+  }
+  discrepancies {
+    bigint_unsigned id PK
+    varchar kind
+    varchar key
+    bigint_unsigned user_id FK
+    bigint_unsigned ptj_id FK
+    varchar subject_type
+    varchar subject_id
+    text description
+    varchar status
+  }
+  disposal_records {
+    bigint_unsigned id PK
+    varchar category
+    date cutoff
+    int_unsigned row_count
+    smallint_unsigned retention_years
+    bigint_unsigned approved_by FK
+    timestamp approved_at
+  }
+  failed_jobs {
+    bigint_unsigned id PK
+    varchar uuid UK
+    text connection
+    text queue
+    longtext payload
+    longtext exception
+    timestamp failed_at
+  }
+  integration_calls {
+    bigint_unsigned id PK
+    varchar adapter
+    varchar operation
+    varchar external_ref
+    json payload
+    varchar status
+    smallint_unsigned attempts
+    text last_error
+    timestamp next_attempt_at
+  }
+  job_batches {
+    varchar id PK
+    varchar name
+    int total_jobs
+    int pending_jobs
+    int failed_jobs
+    longtext failed_job_ids
+    mediumtext options
+    int cancelled_at
+    int created_at
+  }
+  jobs {
+    bigint_unsigned id PK
+    varchar queue
+    longtext payload
+    tinyint_unsigned attempts
+    int_unsigned reserved_at
+    int_unsigned available_at
+    int_unsigned created_at
+  }
+  migrations {
+    int_unsigned id PK
+    varchar migration
+    int batch
+  }
+  notification_preferences {
+    bigint_unsigned id PK
+    bigint_unsigned user_id FK
+    varchar template_key
+    tinyint enabled
+  }
+  notifications {
+    bigint_unsigned id PK
+    bigint_unsigned user_id FK
+    varchar template_key
+    varchar channel
+    varchar locale
+    varchar subject
+    text body
+    varchar status
+    varchar dedupe_key
+  }
+  report_runs {
+    bigint_unsigned id PK
+    varchar kind
+    bigint_unsigned user_id FK
+    varchar format
+    int_unsigned row_count
+    json scope
+    timestamp ran_at
+  }
+  retention_holds {
+    bigint_unsigned id PK
+    varchar category
+    text reason
+    bigint_unsigned placed_by FK
+    timestamp placed_at
+    bigint_unsigned lifted_by FK
+    timestamp lifted_at
+  }
+  setting_versions {
+    bigint_unsigned id PK
+    bigint_unsigned setting_id FK
+    json value
+    timestamp effective_from
+    bigint_unsigned set_by FK
+    text reason
+    bigint_unsigned supersedes_id FK
+  }
+  settings {
+    bigint_unsigned id PK
+    varchar key UK
+    varchar value_type
+    varchar unit
+    varchar description_en
+    varchar description_ms
+    varchar source_ref
+  }
+  tasks {
+    bigint_unsigned id PK
+    varchar assignee_role
+    varchar area
+    varchar title
+    varchar subject_ref
+    timestamp created_at
+    timestamp completed_at
+    bigint_unsigned ptj_id FK
+    bigint_unsigned user_id FK
+  }
+  template_versions {
+    bigint_unsigned id PK
+    bigint_unsigned template_id FK
+    varchar locale
+    int_unsigned version
+    varchar subject
+    text body
+    bigint_unsigned set_by FK
+    text reason
+    timestamp created_at
+  }
+  templates {
+    bigint_unsigned id PK
+    varchar key UK
+    varchar kind
+    tinyint mandatory
+    varchar description
+  }
+  discrepancies ||--o{ corrections : "discrepancy_id"
+  settings ||--o{ setting_versions : "setting_id"
+  templates ||--o{ template_versions : "template_id"
+</pre><figcaption>9. Audit Trail, Notifications & Platform</figcaption></figure>

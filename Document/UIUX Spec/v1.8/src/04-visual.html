@@ -1,0 +1,60 @@
+<!-- ===================== 3. VISUAL DESIGN SYSTEM ===================== -->
+<h1>3. Visual Design System</h1>
+<p>MCMS strictly implements the <b>Linear-Precision v3 (Light-Only)</b> design specification (<code>DESIGN.md</code> v3.0, D-63, D-90): pure white canvas (<code>#ffffff</code>), self-hosted geometric typography (<i>Plus Jakarta Sans</i> + <i>IBM Plex Mono</i> / <i>JetBrains Mono</i>), crisp black card outlines (<code>#090a0f</code>), high-contrast Deep Cobalt Navy left navigation drawer (<code>#0b1a3d</code>) with 28 px right-edge contours and protruding white semi-pill pull-tab latch handle (<code>#btnSidebarPullTab</code>), Electric Cobalt primary accents (<code>#0052ff</code>), and multi-state linear progress steppers. Dark mode CSS blocks and theme toggle buttons are formally retired (light-only, D-90); bilingual <code>EN | BM</code> switching (5,479 verified keys) is preserved. {{fig:shellcollapsed}} shows the collapsed sidebar shell state.</p>
+<figure data-f="shellcollapsed"><img src="./img/sys_sidebar_collapsed.png" style="width:100%;border:1px solid #090a0f"><figcaption>Protruding white pull-tab latch handle (<code>#btnSidebarPullTab</code>) with animated flipping chevron mounted on the Deep Cobalt Navy sidebar boundary, allowing frictionless collapsing and expansion to maximise analytical viewport width (<code>sys_sidebar_collapsed.png</code>).</figcaption></figure>
+
+<h2>3.1 Colour Matrix (Light Theme Only, WCAG 2.1 AA)</h2>
+<p class="tcap" data-t="colours">Linear-Precision v3 colour tokens (DESIGN.md v3.0)</p>
+<script type="text/tbl" data-h="Token role|CSS Token|Value|Usage" data-w="22%|24%|16%|38%">
+Brand Primary | <code>--color-primary</code> | #0052ff | Electric Cobalt: primary actions, focus rings, active tabs, stepper pulse
+Sidebar Navy | <code>--color-sidebar-bg</code> | #0b1a3d | Deep Cobalt Navy: persistent left navigation drawer with 28 px right-edge radius
+Page Canvas | <code>--color-canvas</code> | #ffffff | Pure white default page floor; <code>#f8fafc</code> subtle alternating headers
+Surface / Panel | <code>--color-surface-1</code> | #f1f5f9 | Cool slate-100 secondary panels, inputs, code chips; <code>#e2e8f0</code> hairlines
+Card Outlines | <code>--color-card-border</code> | #090a0f | Crisp 1 px jet black card borders and structural dividers
+Ink (Text Primary) | <code>--color-ink</code> | #090a0f | ~18:1 contrast — headlines, primary metrics, active labels
+Muted (Text Secondary) | <code>--color-ink-muted</code> | #475569 | ~4.6:1 contrast — subtitles, metadata, table headers (<code>#94a3b8</code> borders only)
+Semantic Feedback | <code>--color-success/warning/error</code> | #24a148 / #b28900 / #da1e28 | Accessible dark ink on pastel tints (<code>#edfcf0</code>, <code>#fefdf0</code>, <code>#fff1f1</code>)
+</script>
+
+<h2>3.2 Typography</h2>
+<p><i>Plus Jakarta Sans</i> is the primary geometric typeface; <i>JetBrains Mono</i> / <i>IBM Plex Mono</i> is used strictly for identifiers, cryptographic hashes, verification codes, and tabular values. Every metric in forms, KPI strips, and financial summaries uses tabular figures.</p>
+<script type="text/tbl" data-h="Role|Size and weight|Use" data-w="24%|22%|54%">
+Page title | 28 / 700 | One per screen, sentence case, tight letter-spacing
+KPI value | 28 / 600 | Figures in a KPI strip; high contrast
+Section title | 16 / 600 | Panel and section headings
+Body, cells, navigation | 14 / 400, tracking 0.16 px | Primary UI copy and data tables
+Labels, meta, table headers | 12 / 500 | Uppercase tracked 0.5px or sentence case muted
+Verification code | 14 / 500 Mono | Crockford Base32 credential identifier
+Documents | 11 pt body, 20 pt bold title | Carbon A4 printable documents (Section 8)
+</script>
+
+<h2>3.3 Linear Process Stepper</h2>
+<p>Multi-step institutional governance processes (such as Curriculum Proposal Endorsement and Credit Transfer Equivalence Evaluation) employ the <code>.linear-stepper</code> component ({{fig:stepperdemo}}):</p>
+<ul>
+  <li><b>Completed step</b>: Solid black circular badge (<code>#090a0f</code>) enclosing a white checkmark icon (<code>&#10003;</code>), linked by a crisp solid progress line.</li>
+  <li><b>Active step</b>: Electric Cobalt glowing circular badge (<code>#0052ff</code>) with subtle radial pulse ring, displaying the 2-digit numeral (e.g. <code>03</code>) and bold blue stage title.</li>
+  <li><b>Pending step</b>: Light outline circle with muted 2-digit numeral (e.g. <code>04</code>) and muted label indicating future workflow requirements.</li>
+</ul>
+<figure data-f="stepperdemo"><img src="./img/v18/v18_lecturer_proposal_outcomes.png" style="width:100%;border:1px solid #090a0f"><figcaption>Live December 2026 Proposal Workspace with Linear Process Stepper, creation-dependency tab sequence (D-70), and full-width Course Learning Outcomes (CLO) cards with live Table 4 auto-checks (<code>v18_lecturer_proposal_outcomes.png</code>).</figcaption></figure>
+
+<h2>3.4 Layout, Shell &amp; Protruding Pull-Tab</h2>
+<script type="text/tbl" data-h="Region|Specification" data-w="22%|78%">
+Top bar (52 px, sticky) | Product brand · global role-scoped search pill (12 px radius) · single-click EN/BM language switcher (light-only, no theme toggle) · help link · AJAX notification bell with unread badge · user account &amp; active authority switcher
+Side navigation (260 px / 68 px collapsed, Deep Cobalt Navy) | Pure white top-left brand header · grouped route navigation with 12 px white active pill · protruding white semi-pill pull-tab latch handle (<code>#btnSidebarPullTab</code>) · centralized hubs: <i>My Learning</i>, <i>My Credit</i> (5 tabs), <i>My Micro-Credentials</i> (6 tabs)
+Content area (max 1440 px) | Breadcrumb · page title with compact pulsing Action Needed button (opening scrollable modal when pending actions exist, D-89) · linear process stepper · KPI summary cards · bounded tables with shared <code>.tbar</code> Search/Filter/Sort toolbar (D-67, D-73 to D-76)
+Public site | Single-level white header (Home, Catalogue, Pathways, How it works, FAQ, Verify, EN/BM, Sign In) and footer with CODL branding &amp; legal/PDPA notices
+</script>
+
+<h2>3.5 Components Catalogue</h2>
+<p class="tcap" data-t="comps">Linear-Precision v3 component catalogue</p>
+<script type="text/tbl" data-h="Component|Specification" data-w="22%|78%" data-cls="small">
+Buttons | 40 px high, 6 px micro-radius. Primary (Electric Cobalt <code>#0052ff</code>, one per view), secondary (crisp ink outline), ghost (borderless text), danger (crimson). Disabled states display clear rationale (e.g. "Submit · 1 check failing").
+Linear Stepper | <code>&lt;x-stepper&gt;</code> rendering multi-stage lifecycle with completed checkmarks, glowing 2-digit active state, and pending outline stages.
+Protruding Latch Handle | White rounded pull-tab protruding 18px past the sidebar boundary, containing a centered flipping chevron icon that toggles sidebar width between 250px and 64px.
+Status seals &amp; tags | Crisp semantic tags with light pastel backgrounds and dark saturated text; strictly reserved for operational states, outcomes, and eligibility. Generic icons and emojis are strictly prohibited per D-53.
+Precision Inputs | Labels positioned above in 12 px muted weight, crisp 1 px border on white or dark canvas, Electric Cobalt 2 px focus ring.
+Choice cards | Interactive radio/checkbox containers with crisp outlines, bold title, and one-line policy consequence.
+Data tables | 12 px muted uppercase-tracked headers, crisp row dividers, right-aligned numeric data, instant client/server pagination with search filtering.
+Tabs | Clean horizontal segment controls with Electric Cobalt active indicator pill and counter badges.
+A4 Document Viewers | Structured Carbon printouts formatted for standard A4 output with 4-column KPI strip, barcode/QR verification seals, and bilingual metadata.
+</script>
