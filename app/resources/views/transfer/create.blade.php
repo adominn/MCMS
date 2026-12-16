@@ -18,6 +18,11 @@
 
 <x-credit-lifecycle :stage="7" :note="__('Preparing credit transfer application')" />
 
+<div class="note info" role="status" style="margin-bottom:18px">
+  <b>{{ __('Credit Transfer & Residency Guidance:') }}</b>
+  {{ __('Accumulate your eligible micro-credential credits before applying once firm on your target programme. Credit transfer covers up to 70% of programme credits (minimum 30% residency at UTeM) and should not be submitted piecemeal.') }}
+</div>
+
 <div class="cols">
   <div>
     <form method="post" action="{{ route('transfer.store') }}" enctype="multipart/form-data">

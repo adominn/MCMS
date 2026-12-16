@@ -372,6 +372,11 @@ final class UcredsController
             }
             DB::table('enrolments')->where('id', $eid)->update($enrolUpdate);
 
+            // Award module achievements & digital badges for passed modules before running auto-completion
+            if (! $hasOpenCase) {
+                app(\App\Modules\Assessment\Verifier::class)->achievements($eid, (int) $o->mc_version_id, $by->id);
+            }
+
             // Auto-completion (D-78): no DD confirmation required; held only on open discrepancy.
             if (! $hasOpenCase && Completion::check($eid)['met']) {
                 Completion::record($eid);

@@ -183,6 +183,16 @@
       </div>
     </div>
 
+    @if($v->category === 'mce')
+      <div class="field" style="margin-top:12px;max-width:320px">
+        <label for="planned_slt">{{ __('Total planned learning time (SLT hours)') }} *</label>
+        <input type="number" id="planned_slt" name="planned_slt" min="1" max="{{ max(1, (int) ($minSamcSlt ?? 40) - 1) }}" value="{{ $v->planned_slt ?? '' }}" placeholder="e.g. 16">
+        <div class="small muted" style="margin-top:4px">
+          {{ __('MCE is a single non-credit short course (under :min SLT) and skips module breakdown.', ['min' => $minSamcSlt ?? 40]) }}
+        </div>
+      </div>
+    @endif
+
     @unless($locked)
       <p style="margin-top:16px;margin-bottom:0">
         <button type="submit" name="action" value="save" class="btn sm">{{ __('Save') }}</button>

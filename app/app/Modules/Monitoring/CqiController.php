@@ -350,21 +350,37 @@ final class CqiController
         $d = $request->validate([
             'c9_decision' => 'required|in:'.implode(',', array_keys(config('monitoring.c9_decisions'))),
             'c9_is_material_change' => 'required|boolean',
+            'c9_content_change_percent' => 'nullable|integer|min:0|max:100',
             'c9_affected_components' => 'nullable|array',
             'c9_learner_implications' => 'nullable|string|max:2000',
             'c9_follow_up_actions' => 'nullable|string|max:2000',
         ]);
 
+        $changePercent = isset($d['c9_content_change_percent']) && $d['c9_content_change_percent'] !== ''
+            ? (int) $d['c9_content_change_percent']
+            : null;
+        $isMaterial = (bool) $d['c9_is_material_change'];
+
+        if ($changePercent !== null && $changePercent > 30) {
+            if (in_array($d['c9_decision'], ['continue_no_change', 'continue_minor_cqi'], true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'c9_decision' => __('Content changes exceeding 30% constitute a material change and require a new version or re-application.'),
+                ]);
+            }
+            $isMaterial = true;
+        }
+
         DB::table('cqi_records')->where('id', $id)->update([
             'c9_decision' => $d['c9_decision'],
-            'c9_is_material_change' => $d['c9_is_material_change'],
+            'c9_is_material_change' => $isMaterial,
+            'c9_content_change_percent' => $changePercent,
             'c9_affected_components' => ! empty($d['c9_affected_components']) ? json_encode(array_values($d['c9_affected_components'])) : null,
             'c9_learner_implications' => $d['c9_learner_implications'] ?? null,
             'c9_follow_up_actions' => $d['c9_follow_up_actions'] ?? null,
             'updated_at' => now(),
         ]);
 
-        $this->audit->record('cqi.decision_recorded', ['type' => 'CqiRecord', 'id' => $id], after: ['decision' => $d['c9_decision']]);
+        $this->audit->record('cqi.decision_recorded', ['type' => 'CqiRecord', 'id' => $id], after: ['decision' => $d['c9_decision'], 'is_material_change' => $isMaterial, 'content_change_percent' => $changePercent]);
 
         return back()->with('status', 'Offering review decision saved.');
     }

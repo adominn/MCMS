@@ -93,7 +93,8 @@
 </div>
 
 @php
-  $tabKeys = array_keys($tabs);
+  $commentsEnabledFlag = $commentsEnabled ?? (($commentsCount ?? 0) > 0 || $v->status !== 'draft');
+  $tabKeys = array_values(array_filter(array_keys($tabs), fn ($k) => ! ($k === 'comments' && ! $commentsEnabledFlag)));
   $currentTabIdx = array_search($tab, $tabKeys, true);
   $prevTabKey = ($currentTabIdx !== false && $currentTabIdx > 0) ? $tabKeys[$currentTabIdx - 1] : null;
   $nextTabKey = ($currentTabIdx !== false && $currentTabIdx < count($tabKeys) - 1) ? $tabKeys[$currentTabIdx + 1] : null;
@@ -101,12 +102,18 @@
 
 <nav class="tabs" aria-label="Proposal sections" style="margin-bottom:20px">
   @foreach($tabs as $k => $label)
-    <a href="{{ route('proposals.show', ['id' => $v->id, 'tab' => $k]) }}" @if($tab === $k) aria-current="page" class="on" @endif>
-      <span style="opacity:.6;margin-right:3px;font-variant-numeric:tabular-nums">{{ $loop->iteration }}.</span>{{ __($label) }}
-      @if($k === 'comments' && !empty($commentsCount))
-        <span class="c">{{ $commentsCount }}</span>
-      @endif
-    </a>
+    @if($k === 'comments' && ! $commentsEnabledFlag)
+      <span class="tab-disabled" aria-disabled="true" title="{{ __('Available after initial submission and reviewer or Deputy Dean feedback.') }}">
+        <span style="opacity:.5;margin-right:3px;font-variant-numeric:tabular-nums">{{ $loop->iteration }}.</span>{{ __($label) }}
+      </span>
+    @else
+      <a href="{{ route('proposals.show', ['id' => $v->id, 'tab' => $k]) }}" @if($tab === $k) aria-current="page" class="on" @endif>
+        <span style="opacity:.6;margin-right:3px;font-variant-numeric:tabular-nums">{{ $loop->iteration }}.</span>{{ __($label) }}
+        @if($k === 'comments' && !empty($commentsCount))
+          <span class="c">{{ $commentsCount }}</span>
+        @endif
+      </a>
+    @endif
   @endforeach
 </nav>
 

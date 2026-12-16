@@ -285,7 +285,7 @@
           <div class="bd">
             <div class="note info" style="margin-top:0;margin-bottom:16px">
               <div>
-                <strong>{{ __('Deposit Storage Notice:') }}</strong> {{ __('A deposit is storage in the Academic Bank of Credit only and is not a credit transfer. On success, this credit will be Available for :years years from the deposit date.', ['years' => $years ?? 10]) }}
+                <strong>{{ __('Deposit Storage Notice:') }}</strong> {{ __('A deposit is storage in the Academic Bank of Credit only and is not a credit transfer. On success, this credit will be Available for :years years from the deposit date, subject to the target programme curriculum remaining current.', ['years' => $years ?? 10]) }}
               </div>
             </div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px">
@@ -368,7 +368,7 @@
                 <tbody>
                   <tr><th scope="row" style="width:240px">{{ __('ACR Reference') }}</th><td><code>{{ $a->reference }}</code></td></tr>
                   <tr><th scope="row">{{ __('ACR Created Date') }}</th><td>{{ $a->created_at ? \Carbon\Carbon::parse($a->created_at)->format('d/m/Y H:i') : __('Not yet recorded') }}</td></tr>
-                  <tr><th scope="row">{{ __('Confirmed By') }}</th><td>@if($a->confirmed_by_name)<b>{{ $a->confirmed_by_name }}</b>@if($a->confirmed_by_position)<div class="s muted">{{ $a->confirmed_by_position }}</div>@endif @else<span class="not-recorded">{{ __('Not yet recorded') }}</span>@endif</td></tr>
+                  <tr><th scope="row">{{ __('Confirmed By') }}</th><td>@if($a->confirmed_by_name)<b>{{ $a->confirmed_by_name }}</b>@if($a->confirmed_by_position)<div class="s muted">{{ $a->confirmed_by_position }}</div>@endif @elseif($a->confirmed_at)<b>{{ __('Automated system verification') }}</b>@else<span class="not-recorded">{{ __('Not yet recorded') }}</span>@endif</td></tr>
                   <tr><th scope="row">{{ __('Confirmation Date') }}</th><td>{{ $a->confirmed_at ? \Carbon\Carbon::parse($a->confirmed_at)->format('d/m/Y H:i') : __('Not yet recorded') }}</td></tr>
                   <tr><th scope="row">{{ __('ACR Status & Remarks') }}</th><td>{{ __($acrStatus[$a->status] ?? ucfirst($a->status)) }}@if($a->notes)<div class="s muted">{{ $a->notes }}</div>@endif</td></tr>
                 </tbody>
@@ -466,7 +466,7 @@
                   <tr><th scope="row">{{ __('ABC Reference') }}</th><td>@if($a->abc_reference)<code>{{ $a->abc_reference }}</code>@else<span class="not-recorded">{{ __('Not yet recorded') }}</span>@endif</td></tr>
                   <tr><th scope="row">{{ __('Deposit Date') }}</th><td>{{ $a->deposit_date ? \Carbon\Carbon::parse($a->deposit_date)->format('d/m/Y') : __('Not yet recorded') }}</td></tr>
                   <tr><th scope="row">{{ __('Credits Deposited') }}</th><td>@if($a->deposited_credits !== null)<b>{{ $fmtNum($a->deposited_credits) }} {{ __('credits') }}</b>@else<span class="not-recorded">{{ __('Not yet recorded') }}</span>@endif</td></tr>
-                  <tr><th scope="row">{{ __('Credit Validity Expiry') }}</th><td>@if($a->credit_expiry)<b>{{ \Carbon\Carbon::parse($a->credit_expiry)->format('d/m/Y') }}</b> <span class="small muted">({{ __('10 years from deposit date') }})</span>@else<span class="not-recorded">{{ __('Not yet recorded') }}</span>@endif</td></tr>
+                  <tr><th scope="row">{{ __('Credit Validity Expiry') }}</th><td>@if($a->credit_expiry)<b>{{ \Carbon\Carbon::parse($a->credit_expiry)->format('d/m/Y') }}</b> <span class="small muted">({{ __('10 years from deposit date, subject to target programme curriculum currency') }})</span>@else<span class="not-recorded">{{ __('Not yet recorded') }}</span>@endif</td></tr>
                   <tr><th scope="row">{{ __('Deposit Status') }}</th><td>{{ $a->deposit_status ? ($depositStatusLabels[$a->deposit_status] ?? __(ucfirst($a->deposit_status))) : __('Not yet recorded') }}</td></tr>
                   <tr><th scope="row">{{ __('Recorded By (ABC Depositor)') }}</th><td>@if($a->deposited_by_name)<b>{{ $a->deposited_by_name }}</b>@if($a->deposited_by_position)<div class="s muted">{{ $a->deposited_by_position }}</div>@endif @else<span class="not-recorded">{{ __('Not yet recorded') }}</span>@endif</td></tr>
                   <tr><th scope="row">{{ __('Credit Ledger Status') }}</th><td>{{ $a->credit_status ? __($creditStatus[$a->credit_status] ?? ucfirst($a->credit_status)) : __('Not yet in ABC') }}</td></tr>
@@ -927,6 +927,8 @@
             @if($a->confirmed_by_name)
               <span class="val-strong">{{ $a->confirmed_by_name }}</span>
               @if($a->confirmed_by_position)<span class="val-sub">{{ $a->confirmed_by_position }}</span>@endif
+            @elseif($a->confirmed_at)
+              <span class="val-strong">{{ __('Automated system verification') }}</span>
             @else
               <span class="not-recorded">{{ __('Not yet recorded') }}</span>
             @endif

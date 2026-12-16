@@ -216,7 +216,7 @@ final class LearnerMcHubService
         $payments = DB::table('payments')->where('enrolment_id', $enrolmentId)->orderByDesc('id')->get();
 
         $components = DB::table('assessment_components as c')
-            ->leftJoin('assessment_results as r', fn ($j) => $j->on('r.assessment_component_id', '=', 'c.id')->where('r.enrolment_id', '=', $enrolmentId))
+            ->leftJoin('assessment_results as r', fn ($j) => $j->on('r.assessment_component_id', '=', 'c.id')->where('r.enrolment_id', '=', $enrolmentId)->where('r.status', '=', 'verified'))
             ->where('c.mc_version_id', $enrolment->mc_version_id)
             ->orderBy('c.id')
             ->get(['c.id', 'c.name_en', 'c.weight_percent', 'c.max_mark', 'c.pass_mark', 'r.score', 'r.status as result_status', 'r.source', 'r.verified_at']);

@@ -9,6 +9,7 @@
   $autoChecks = $autoChecks ?? ['checks' => [], 'blocking' => [], 'warnings' => [], 'assisted_hints' => [], 'summary' => ['total' => 0, 'passed' => 0, 'warnings' => 0, 'failed' => 0]];
   $lecturerSent = !empty($confirmations) && $confirmations->where('role', 'lecturer')->isNotEmpty();
   $rState = $o->readiness_state ?? null;
+  $isEndorsed = $rState === 'endorsed';
   $isConfirmed = in_array($o->status, ['ready', 'open', 'running', 'ended'], true) || ($rState && in_array($rState, ['ready', 'ready_conditions', 'ready_with_conditions', 'confirmed'], true));
   $canEditChecklist = $isOwnerLecturer && $editable && !$isConfirmed;
   $acSummary = $autoChecks['summary'] ?? ['total' => 0, 'passed' => 0, 'warnings' => 0, 'failed' => 0];
@@ -292,10 +293,10 @@
         ],
         [
           'n' => '02',
-          'title' => __('2. Readiness & Confirmation'),
+          'title' => __('2. Readiness & Approvals'),
           'done' => $step2Done,
           'active' => $step2Active,
-          'sub' => $step2Done ? __('Confirmed') : ($lecturerSent ? __('Pending confirmation') : __('In Progress')),
+          'sub' => $step2Done ? __('Approved by CODL') : ($isEndorsed ? __('Endorsed · Pending CODL') : ($lecturerSent ? __('Pending Deputy Dean') : __('In Progress'))),
         ],
         [
           'n' => '03',
@@ -878,11 +879,65 @@
         </tbody>
       </table>
 
+      {{-- 3-Stage Offering Readiness Approval Progress --}}
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px">
+        @php
+          $deanEndorsedStep = $isEndorsed || $isConfirmed;
+        @endphp
+        <div style="padding:10px 12px;border:1px solid #090a0f;border-left:4px solid {{ $lecturerSent ? '#0e6027' : '#0052ff' }};border-radius:4px;background:#fff">
+          <div class="small muted" style="font-size:11px;font-weight:700;text-transform:uppercase">{{ __('Stage 1') }}</div>
+          <div style="font-weight:700;font-size:13px">{{ __('Lecturer Checklist') }}</div>
+          <div class="small" style="color:{{ $lecturerSent ? '#0e6027' : '#0052ff' }}">{{ $lecturerSent ? __('Submitted') : __('In progress') }}</div>
+        </div>
+        <div style="padding:10px 12px;border:1px solid #090a0f;border-left:4px solid {{ $deanEndorsedStep ? '#0e6027' : ($lecturerSent ? '#0052ff' : '#cbd5e1') }};border-radius:4px;background:#fff">
+          <div class="small muted" style="font-size:11px;font-weight:700;text-transform:uppercase">{{ __('Stage 2') }}</div>
+          <div style="font-weight:700;font-size:13px">{{ __('Deputy Dean Endorsement') }}</div>
+          <div class="small" style="color:{{ $deanEndorsedStep ? '#0e6027' : ($lecturerSent ? '#0052ff' : '#64748b') }}">{{ $deanEndorsedStep ? __('Endorsed') : ($lecturerSent ? __('Awaiting review') : __('Pending')) }}</div>
+        </div>
+        <div style="padding:10px 12px;border:1px solid #090a0f;border-left:4px solid {{ $isConfirmed ? '#0e6027' : ($isEndorsed ? '#0052ff' : '#cbd5e1') }};border-radius:4px;background:#fff">
+          <div class="small muted" style="font-size:11px;font-weight:700;text-transform:uppercase">{{ __('Stage 3') }}</div>
+          <div style="font-weight:700;font-size:13px">{{ __('CODL Final Approval') }}</div>
+          <div class="small" style="color:{{ $isConfirmed ? '#0e6027' : ($isEndorsed ? '#0052ff' : '#64748b') }}">{{ $isConfirmed ? __('Approved') : ($isEndorsed ? __('Awaiting approval') : __('Pending')) }}</div>
+        </div>
+      </div>
+
       {{-- Role-Specific Decision Form --}}
       @if($dean && $editable)
         <div style="border-top:1px solid var(--border);padding-top:18px;margin-bottom:24px">
           @if(!$lecturerSent)
-            <div class="note info" style="margin:0">{{ __('You can confirm once the lecturer has sent the checklist.') }}</div>
+            <div class="note info" style="margin:0">{{ __('You can endorse readiness once the lecturer has sent the checklist.') }}</div>
+          @elseif($isEndorsed)
+            @php $lastDeanConf = $confirmations->where('role', 'ptj')->last(); @endphp
+            <div class="note info" style="margin-bottom:14px">
+              <b>{{ __('Endorsed by Deputy Dean — awaiting CODL final approval.') }}</b>
+              @if($lastDeanConf)
+                {{ __('Endorsed as :outcome by :by on :date.', [
+                  'outcome' => __(config('offerings.outcomes')[$lastDeanConf->outcome] ?? $lastDeanConf->outcome),
+                  'by' => $lastDeanConf->name,
+                  'date' => \Carbon\Carbon::parse($lastDeanConf->created_at)->format('d/m/Y H:i'),
+                ]) }}
+              @endif
+            </div>
+            <details style="border:1px solid var(--hairline);border-radius:4px;padding:10px 14px;background:var(--surface, #f8fafc)">
+              <summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--ink)">{{ __('Update faculty endorsement') }}</summary>
+              <div style="margin-top:14px">
+                <div style="display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:14px;align-items:end;margin-bottom:14px">
+                  <div class="field" style="margin:0">
+                    <label for="outcome">{{ __('Outcome') }}</label>
+                    <select id="outcome" name="outcome">
+                      @foreach(config('offerings.outcomes') as $k => $l)
+                        <option value="{{ $k }}" @selected(old('outcome', $lastDeanConf->outcome ?? 'ready') === $k)>{{ __($l) }}</option>
+                      @endforeach
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0">
+                    <label for="conditions">{{ __('Conditions (for "Ready with conditions")') }}</label>
+                    <input type="text" id="conditions" name="conditions" value="{{ old('conditions', $lastDeanConf->conditions ?? '') }}" placeholder="{{ __('Specify any conditions if applicable') }}">
+                  </div>
+                </div>
+                <button type="submit" class="btn ter sm">{{ __('Record decision') }}</button>
+              </div>
+            </details>
           @elseif($isConfirmed)
             @php $lastDeanConf = $confirmations->where('role', 'ptj')->last(); @endphp
             <div style="padding:14px 16px;background:#edfcf0;border:1px solid #0e6027;border-left:4px solid #0e6027;border-radius:4px;margin-bottom:14px">
@@ -943,22 +998,45 @@
       @elseif($isSupport && $editable)
         <div style="border-top:1px solid var(--border);padding-top:18px;margin-bottom:24px">
           @if(!$lecturerSent)
-            <p class="muted" style="margin:0">{{ __('Waiting for the course coordinator to submit the checklist before recording platform support confirmation.') }}</p>
+            <p class="muted" style="margin:0">{{ __('Waiting for the course coordinator to submit the checklist and for Deputy Dean endorsement before CODL final approval.') }}</p>
+          @elseif(!$isEndorsed && !$isConfirmed)
+            <div class="note info" style="margin:0">{{ __('Waiting for Deputy Dean endorsement before CODL can grant final approval.') }}</div>
+          @elseif($isConfirmed)
+            @php $lastCodlConf = $confirmations->where('role', 'support')->last(); @endphp
+            <div style="padding:14px 16px;background:#edfcf0;border:1px solid #0e6027;border-left:4px solid #0e6027;border-radius:4px;margin-bottom:14px">
+              <div style="font-weight:700;color:#0e6027;font-size:13.5px">{{ __('Approved by CODL') }}</div>
+              <div class="small" style="color:#14532d;margin-top:2px">
+                @if($lastCodlConf)
+                  {{ __('Approved as :outcome by :by on :date.', [
+                    'outcome' => __(config('offerings.outcomes')[$lastCodlConf->outcome] ?? $lastCodlConf->outcome),
+                    'by' => $lastCodlConf->name,
+                    'date' => \Carbon\Carbon::parse($lastCodlConf->created_at)->format('d/m/Y H:i'),
+                  ]) }}
+                @else
+                  {{ __('This cohort is approved and will open automatically on its registration date.') }}
+                @endif
+              </div>
+            </div>
           @else
-            <h3 style="margin-top:0">{{ __('Platform support confirmation (CODL)') }}</h3>
-            <div class="field" style="margin-bottom:16px;max-width:320px">
-              <label for="outcome">{{ __('Support readiness outcome') }}</label>
-              <select id="outcome" name="outcome">
-                @foreach(config('offerings.outcomes') as $k => $l)
-                  <option value="{{ $k }}" @selected(old('outcome') === $k)>{{ __($l) }}</option>
-                @endforeach
-              </select>
+            <div style="padding:16px;border:1px solid #090a0f;border-radius:6px;background:var(--surface, #f8fafc)">
+              <h3 style="margin:0 0 6px;font-size:14.5px">{{ __('CODL Final Approval') }}</h3>
+              <p class="small muted" style="margin:0 0 14px">{{ __('Deputy Dean has endorsed this offering. Grant CODL final approval to allow registration to open.') }}</p>
+              <div style="display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:14px;align-items:end;margin-bottom:16px">
+                <div class="field" style="margin:0">
+                  <label for="outcome">{{ __('CODL approval outcome') }}</label>
+                  <select id="outcome" name="outcome">
+                    @foreach(config('offerings.outcomes') as $k => $l)
+                      <option value="{{ $k }}" @selected(old('outcome') === $k)>{{ __($l) }}</option>
+                    @endforeach
+                  </select>
+                </div>
+                <div class="field" style="margin:0">
+                  <label for="conditions">{{ __('Conditions or remarks') }}</label>
+                  <input type="text" id="conditions" name="conditions" value="{{ old('conditions') }}" placeholder="{{ __('Required only for Ready with conditions') }}">
+                </div>
+              </div>
+              <button type="submit" class="btn">{{ __('Approve offering') }}</button>
             </div>
-            <div class="field" style="margin-bottom:20px;max-width:540px">
-              <label for="conditions">{{ __('Conditions or platform remarks') }}</label>
-              <input type="text" id="conditions" name="conditions" value="{{ old('conditions') }}">
-            </div>
-            <button type="submit" class="btn">{{ __('Record support confirmation') }}</button>
           @endif
         </div>
       @elseif($isOwnerLecturer && $editable)
@@ -1001,6 +1079,11 @@
                 <button type="submit" name="action" value="send" class="btn ter sm">{{ __('Resend updated checklist') }}</button>
               </div>
             </details>
+          @elseif($isEndorsed)
+            <div class="note info" style="margin-bottom:14px">
+              <b>{{ __('Endorsed by Deputy Dean:') }}</b>
+              {{ __('Faculty endorsement is complete. Awaiting CODL final approval before registration opens.') }}
+            </div>
           @elseif($lecturerSent)
             @php $lastSent = $confirmations->where('role', 'lecturer')->last(); @endphp
             <div class="note info" style="margin-bottom:14px">

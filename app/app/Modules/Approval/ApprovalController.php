@@ -281,7 +281,9 @@ final class ApprovalController
         $allowedSenateRoles = in_array($configuredSenateRole, ['academic_authority', 'codl_admin'], true)
             ? ['academic_authority', 'codl_admin']
             : [$configuredSenateRole];
-        abort_unless($request->user()->hasAnyRole(...$allowedSenateRoles) || $request->user()->hasAuthority('academic_approval'), 403, 'Final Senate decisions are now recorded by CODL and the Academic Authority (Senate).');
+        $canSenate = $request->user()->hasAnyRole(...$allowedSenateRoles)
+            || ($configuredSenateRole === 'academic_authority' && $request->user()->hasAuthority('academic_approval'));
+        abort_unless($canSenate, 403, 'Final Senate decisions are now recorded by CODL and the Academic Authority (Senate).');
         abort_unless($request->user()->canApproveSubject($v->owner_id), 403, 'You cannot approve your own proposal.');
         $e = DB::table('approval_decisions')->where('mc_version_id', $id)->where('decision', 'endorsed')->orderByDesc('id')->first();
         $codlV = DB::table('approval_decisions as d')->join('users as u', 'u.id', '=', 'd.decided_by')->where('d.mc_version_id', $id)->where('d.stage', 'codl_verification')->where('d.decision', 'verified')->orderByDesc('d.id')->first(['d.*', 'u.name as by']);
@@ -297,7 +299,9 @@ final class ApprovalController
         $allowedSenateRoles = in_array($configuredSenateRole, ['academic_authority', 'codl_admin'], true)
             ? ['academic_authority', 'codl_admin']
             : [$configuredSenateRole];
-        abort_unless($request->user()->hasAnyRole(...$allowedSenateRoles) || $request->user()->hasAuthority('academic_approval'), 403, 'Final Senate decisions are now recorded by CODL and the Academic Authority (Senate).');
+        $canSenate = $request->user()->hasAnyRole(...$allowedSenateRoles)
+            || ($configuredSenateRole === 'academic_authority' && $request->user()->hasAuthority('academic_approval'));
+        abort_unless($canSenate, 403, 'Final Senate decisions are now recorded by CODL and the Academic Authority (Senate).');
         abort_unless($request->user()->canApproveSubject($v->owner_id), 403, 'You cannot approve your own proposal.');
         abort_unless(in_array($v->status, ['endorsed', 'codl_verified'], true), 403, 'The Senate decision is recorded after endorsement.');
         $check = $this->checker->check($id);

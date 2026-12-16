@@ -18,12 +18,13 @@ Route::middleware(['auth', 'role:student'])->group(function () {
         if ($request->boolean('print') || $request->has('print')) {
             return app(CreditBankController::class)->mine($request, $id);
         }
-        $eid = \Illuminate\Support\Facades\DB::table('acrs as a')
+        $row = \Illuminate\Support\Facades\DB::table('acrs as a')
             ->join('achievement_records as ar', 'ar.id', '=', 'a.achievement_record_id')
             ->where('a.id', $id)
-            ->value('ar.enrolment_id');
+            ->first(['ar.enrolment_id', 'a.user_id']);
+        abort_unless($row && (int) $row->user_id === (int) $request->user()->id, 404);
 
-        return $eid ? redirect()->route('my-learning.show', ['enrolment' => $eid, 'tab' => 'credit']) : redirect()->route('my-learning');
+        return redirect()->route('my-learning.show', ['enrolment' => $row->enrolment_id, 'tab' => 'credit']);
     })->whereNumber('id')->name('credit.acr');
     Route::post('/my-credit/{id}/consent', [CreditBankController::class, 'consent'])->whereNumber('id')->name('credit.consent');
 });

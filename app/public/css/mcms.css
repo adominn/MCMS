@@ -1923,6 +1923,17 @@ code, code.vc {
   border-bottom-color: var(--color-primary);
   background: transparent;
 }
+.tabs .tab-disabled {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 16px;
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--color-ink-muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+  user-select: none;
+}
 
 /* Notices & Alerts (4px radius, 3px semantic bar) */
 .status, .alert, .note {

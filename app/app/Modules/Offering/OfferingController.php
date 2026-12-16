@@ -587,6 +587,10 @@ final class OfferingController
                     'auto_checks_snapshot' => json_encode($autoChecks),
                     'created_at' => now(),
                 ]);
+                if (in_array($o->readiness_state, ['endorsed', 'not_ready'], true)) {
+                    DB::table('offerings')->where('id', $id)->update(['readiness_state' => 'pending', 'codl_approval_state' => null, 'updated_at' => now()]);
+                    Tasks::close('readiness_codl', $id);
+                }
                 $this->audit->record('readiness.sent', ['type' => 'Offering', 'id' => $id], after: ['outcome' => $d['outcome']], reason: $d['conditions'] ?? null);
                 if (! DB::table('tasks')->where('kind', 'readiness')->where('ref_id', $id)->whereNull('completed_at')->exists()) {
                     Tasks::open('deputy_dean', 'readiness', $id, 'Confirm readiness: '.$o->name_en.' '.$o->cohort_name, "/offerings/$id", $o->ptj_id, area: 'offerings');
@@ -634,7 +638,9 @@ final class OfferingController
             }
             $this->requireAnswered($request, $id, $d['outcome'], accepted: true);
 
-            DB::transaction(function () use ($id, $d, $o, $user, $autoChecks) {
+            $isEndorsing = in_array($d['outcome'], ['ready', 'ready_conditions'], true);
+
+            DB::transaction(function () use ($id, $d, $o, $user, $autoChecks, $isEndorsing) {
                 DB::table('readiness_confirmations')->insert([
                     'offering_id' => $id,
                     'role' => 'ptj',
@@ -644,28 +650,82 @@ final class OfferingController
                     'auto_checks_snapshot' => json_encode($autoChecks),
                     'created_at' => now(),
                 ]);
-                DB::table('offerings')->where('id', $id)->update(['readiness_state' => $d['outcome'], 'updated_at' => now()]);
-                $this->audit->record('readiness.confirmed', ['type' => 'Offering', 'id' => $id], after: ['outcome' => $d['outcome']], reason: $d['conditions'] ?? null); // EV-17
+                DB::table('offerings')->where('id', $id)->update([
+                    'readiness_state' => $isEndorsing ? 'endorsed' : 'not_ready',
+                    'codl_approval_state' => $isEndorsing ? 'pending' : null,
+                    'updated_at' => now(),
+                ]);
+                $this->audit->record('readiness.endorsed', ['type' => 'Offering', 'id' => $id], after: ['outcome' => $d['outcome'], 'readiness_state' => $isEndorsing ? 'endorsed' : 'not_ready'], reason: $d['conditions'] ?? null);
+                $this->audit->record('readiness.confirmed', ['type' => 'Offering', 'id' => $id], after: ['outcome' => $d['outcome'], 'stage' => 'ptj_endorsement'], reason: $d['conditions'] ?? null); // EV-17
                 Tasks::close('readiness', $id);
+                if ($isEndorsing) {
+                    if (! DB::table('tasks')->where('kind', 'readiness_codl')->where('ref_id', $id)->whereNull('completed_at')->exists()) {
+                        Tasks::open('codl_admin', 'readiness_codl', $id, 'Approve offering readiness: '.$o->name_en.' '.$o->cohort_name, "/offerings/$id", null, area: 'offerings');
+                    }
+                } else {
+                    Tasks::close('readiness_codl', $id);
+                }
                 $owner = User::find($o->owner_id);
-                $this->notifier->send($owner, 'decision.made', ['name' => $owner->name, 'item' => $o->name_en.' '.$o->cohort_name, 'decision' => 'Readiness: '.config('offerings.outcomes')[$d['outcome']]], dedupe: "readiness-$id-".now()->timestamp);
+                if ($owner) {
+                    $decisionText = $isEndorsing
+                        ? 'Faculty endorsed ('.config('offerings.outcomes')[$d['outcome']].') — awaiting CODL final approval'
+                        : 'Readiness: '.config('offerings.outcomes')[$d['outcome']];
+                    $this->notifier->send($owner, 'decision.made', ['name' => $owner->name, 'item' => $o->name_en.' '.$o->cohort_name, 'decision' => $decisionText], dedupe: "readiness-ptj-$id-".now()->timestamp);
+                }
             });
+
+            $this->status->refresh();
+
+            return redirect()->route('offerings.show', $id)->with('status', $isEndorsing
+                ? __('Faculty endorsement recorded. Sent to CODL for final approval before registration can open.')
+                : __('Recorded as not ready. Registration stays closed.'));
         } elseif ($isSupport) {
-            DB::table('readiness_confirmations')->insert([
-                'offering_id' => $id,
-                'role' => 'support',
-                'user_id' => $user->id,
-                'outcome' => $d['outcome'],
-                'conditions' => $d['conditions'] ?? null,
-                'auto_checks_snapshot' => json_encode($autoChecks),
-                'created_at' => now(),
-            ]);
-            $this->audit->record('readiness.support_confirmed', ['type' => 'Offering', 'id' => $id], after: ['outcome' => $d['outcome']], reason: $d['conditions'] ?? null);
+            $hasDeanEndorsement = $o->readiness_state === 'endorsed'
+                || DB::table('readiness_confirmations')->where('offering_id', $id)->where('role', 'ptj')->whereIn('outcome', ['ready', 'ready_conditions'])->exists();
+            abort_unless($hasDeanEndorsement, 403, 'Deputy Dean endorsement is required before CODL can approve this offering.');
+
+            if (in_array($d['outcome'], ['ready', 'ready_conditions'], true) && ! empty($autoChecks['blocking'])) {
+                $request->session()->flash('readiness_active_tab', 'system_checks');
+                $request->session()->flash('readiness_error_tabs', ['system_checks']);
+                throw ValidationException::withMessages(['outcome' => __('Cannot approve offering while automated checks have blocking errors: :reasons', ['reasons' => implode(' ', array_column($autoChecks['blocking'], 'reason'))])]);
+            }
+
+            $isApproving = in_array($d['outcome'], ['ready', 'ready_conditions'], true);
+
+            DB::transaction(function () use ($id, $d, $o, $user, $autoChecks, $isApproving) {
+                DB::table('readiness_confirmations')->insert([
+                    'offering_id' => $id,
+                    'role' => 'support',
+                    'user_id' => $user->id,
+                    'outcome' => $d['outcome'],
+                    'conditions' => $d['conditions'] ?? null,
+                    'auto_checks_snapshot' => json_encode($autoChecks),
+                    'created_at' => now(),
+                ]);
+                DB::table('offerings')->where('id', $id)->update([
+                    'readiness_state' => $d['outcome'],
+                    'codl_approval_state' => $isApproving ? 'approved' : 'rejected',
+                    'updated_at' => now(),
+                ]);
+                $this->audit->record('readiness.codl_approved', ['type' => 'Offering', 'id' => $id], after: ['outcome' => $d['outcome'], 'codl_approval_state' => $isApproving ? 'approved' : 'rejected'], reason: $d['conditions'] ?? null);
+                $this->audit->record('readiness.support_confirmed', ['type' => 'Offering', 'id' => $id], after: ['outcome' => $d['outcome']], reason: $d['conditions'] ?? null);
+                Tasks::close('readiness_codl', $id);
+                $owner = User::find($o->owner_id);
+                if ($owner) {
+                    $this->notifier->send($owner, 'decision.made', ['name' => $owner->name, 'item' => $o->name_en.' '.$o->cohort_name, 'decision' => 'CODL Final Approval: '.config('offerings.outcomes')[$d['outcome']]], dedupe: "readiness-codl-$id-".now()->timestamp);
+                }
+            });
+
+            $this->status->refresh();
+
+            return redirect()->route('offerings.show', $id)->with('status', $isApproving
+                ? __('Offering approved by CODL. Registration opens on its date, and the cohort shows in the public catalogue.')
+                : __('Recorded as not ready. Registration stays closed.'));
         }
 
         $this->status->refresh();
 
-        return redirect()->route('offerings.show', $id)->with('status', $d['outcome'] === 'not_ready' ? 'Recorded as not ready. Registration stays closed.' : 'Readiness confirmed. Registration opens on its date, and the cohort shows in the public catalogue.');
+        return redirect()->route('offerings.show', $id);
     }
 
     public function cancel(Request $request, int $id)
@@ -683,6 +743,7 @@ final class OfferingController
             $this->notifier->send($u, 'enrolment.cancelled', ['name' => $u->name, 'title' => $o->name_en.' '.$o->cohort_name, 'reason' => 'The cohort was cancelled. Refunds are handled outside MCMS: ask the CODL office.'], dedupe: "cohort-cancel-{$e->id}");
         }
         Tasks::close('readiness', $id);
+        Tasks::close('readiness_codl', $id);
 
         return redirect()->route('offerings.show', $id)->with('status', 'Cohort cancelled.');
     }

@@ -29,7 +29,7 @@ Route::middleware(['auth', 'role:lecturer,codl_admin'])->group(function () {
     Route::post('/results/{result}/change', [ResultsController::class, 'requestChange'])->whereNumber('result')->name('results.change');
 });
 
-Route::middleware(['auth', 'role:codl_admin,records_custodian,records_depositor,deputy_dean,ptj_authority'])->prefix('results')->group(function () {
+Route::middleware(['auth', 'role:deputy_dean,ptj_authority'])->prefix('results')->group(function () {
     Route::get('/', [ResultsController::class, 'index'])->name('results');
     Route::post('/{id}/cases/{case}/resolve', [ResultsController::class, 'resolveCase'])->whereNumber(['id', 'case'])->name('results.case');
     Route::post('/{id}/changes/{change}', [ResultsController::class, 'decideChange'])->whereNumber(['id', 'change'])->name('results.decide');
@@ -37,5 +37,11 @@ Route::middleware(['auth', 'role:codl_admin,records_custodian,records_depositor,
 
 Route::middleware(['auth', 'role:student'])->prefix('my-results')->group(function () {
     Route::get('/', fn () => redirect()->route('my-learning', ['status' => 'in_progress,awaiting_marks,results_received']))->name('results.mine');
-    Route::get('/{id}', fn (int $id) => redirect()->route('my-learning.show', ['enrolment' => $id, 'tab' => 'results']))->whereNumber('id')->name('results.mine.show');
+    Route::get('/{id}', function (\Illuminate\Http\Request $request, int $id) {
+        $owner = \Illuminate\Support\Facades\DB::table('enrolments')->where('id', $id)->value('user_id');
+        abort_unless($owner !== null, 404);
+        abort_unless((int) $owner === (int) $request->user()->id, 403);
+
+        return redirect()->route('my-learning.show', ['enrolment' => $id, 'tab' => 'results']);
+    })->whereNumber('id')->name('results.mine.show');
 });

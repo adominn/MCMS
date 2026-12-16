@@ -17,9 +17,13 @@ final class RecordsController
 
     // ---- reports
 
-    public function reports()
+    public function reports(Request $request)
     {
-        return view('records.reports', ['kinds' => Reports::KINDS]);
+        $codlAnalytics = $request->user()?->hasAnyRole('codl_admin', 'academic_authority', 'qa_officer')
+            ? CodlAnalytics::summary()
+            : null;
+
+        return view('records.reports', ['kinds' => Reports::KINDS, 'codlAnalytics' => $codlAnalytics]);
     }
 
     public function report(Request $request, string $kind)

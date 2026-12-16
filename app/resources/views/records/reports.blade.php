@@ -13,6 +13,10 @@
 </div>
 
 
+@if(!empty($codlAnalytics))
+  <x-codl-analytics :analytics="$codlAnalytics" :compact="false" />
+@endif
+
 <div class="panel">
   <div class="hd">
     <h2>{{ __('Standard reports registry') }}</h2>

@@ -208,7 +208,7 @@
   <div data-pane="abc">
     <div class="note info" style="margin-bottom:16px">
       <strong>{{ __('External National ABC Boundary:') }}</strong>
-      {{ __('UTeM MCMS stores your verified Academic Credit Record (ACR) and exports approved batches to the external National Academic Bank of Credit (ABC) only after you give explicit consent. Depositing credits into ABC is for storage only and does not automatically grant credit transfer.') }}
+      {{ __('UTeM MCMS stores your verified Academic Credit Record (ACR) and exports approved batches to the external National Academic Bank of Credit (ABC) only after you give explicit consent. Depositing credits into ABC is for storage only and does not automatically grant credit transfer. Deposited credits carry a nominal :years-year validity, subject to the target programme curriculum remaining current.', ['years' => $years ?? 10]) }}
     </div>
 
     {{-- Queued for CODL Batch Export --}}

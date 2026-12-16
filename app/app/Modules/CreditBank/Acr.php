@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\CreditBank;
 
+use App\Models\User;
 use App\Modules\Core\Tasks;
+use App\Modules\Notifications\Notifier;
 use App\Modules\Records\AuditRecorder;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +23,7 @@ final class Acr
         'traceable' => 'The source records and the credential can be traced',
     ];
 
-    public function __construct(private AuditRecorder $audit) {}
+    public function __construct(private AuditRecorder $audit, private Notifier $notifier) {}
 
     /** Prepares the ACR for a completed enrolment, or records why not. Repeating it never makes a second ACR. */
     public function prepare(int $enrolmentId, ?int $by = null): ?object
@@ -153,6 +155,9 @@ final class Acr
                 'completion_date' => $x->completed_on,
                 'assessment_basis' => json_decode($cred->content, true)['assessment_basis'] ?? 'Verified marks',
                 'payload' => '{}',
+                'status' => 'verified',
+                'confirmed_by' => null,
+                'confirmed_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -192,8 +197,14 @@ final class Acr
                 self::recordVerification($id, 'academic', (int) $x->confirmed_by, $x->confirmed_at, 'Completion confirmed by faculty academic authority.');
             }
 
-            Tasks::open('records_depositor', 'acr_confirm', $id, "Confirm the Academic Credit Record: {$x->name_en} ({$x->user_name})", "/deposits/$id", $x->ptj_id, area: 'deposits');
-            $this->audit->record('acr.prepared', ['type' => 'Acr', 'id' => $id], after: ['reference' => $ref, 'credits' => (string) $credits], actorId: $by); // EV-43
+            // Auto-confirm ACR when all automated eligibility checks pass; prompt learner directly for ABC consent.
+            $this->audit->record('acr.prepared', ['type' => 'Acr', 'id' => $id], after: ['reference' => $ref, 'credits' => (string) $credits, 'status' => 'verified'], actorId: $by); // EV-43
+            $this->audit->record('acr.auto_confirmed', ['type' => 'Acr', 'id' => $id], before: ['status' => 'prepared'], after: ['status' => 'verified', 'mode' => 'automatic'], actorId: $by);
+
+            if ($learner = User::find($x->user_id)) {
+                Tasks::open('student', 'acr_consent', $id, "Give or decline consent to deposit your Academic Credit Record: {$x->name_en}", "/my-credit/{$id}", userId: $learner->id, area: 'deposits');
+                $this->notifier->send($learner, 'acr.confirmed', ['name' => $learner->name, 'title' => $x->name_en], dedupe: "acr-confirmed-{$id}");
+            }
 
             return DB::table('acrs')->find($id);
         });

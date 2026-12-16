@@ -118,12 +118,14 @@
           </thead>
           <tbody>
             @forelse($detail['outgoing']->concat($detail['incoming']) as $eq)
-              @php($typeClass = match($eq->equivalence_type) {
-                'exact' => 'ok',
-                'partial', 'conditional' => 'warn',
-                'no_transfer' => 'err',
-                default => 'neutral'
-              })
+              @php
+                $typeClass = match($eq->equivalence_type) {
+                  'exact' => 'ok',
+                  'partial', 'conditional' => 'warn',
+                  'no_transfer' => 'err',
+                  default => 'neutral',
+                };
+              @endphp
               <tr>
                 <td class="s muted">{{ $eq->direction === 'bidirectional' ? __('Both ways') : ($eq->source_course_id === $course->id ? __('Transfers to') : __('Receives from')) }}</td>
                 <td>

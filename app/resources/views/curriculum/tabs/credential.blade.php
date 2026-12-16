@@ -80,29 +80,28 @@
   </div>
 
   @php
-    $isUmcSep = $v->category === 'umc' && ($v->credit_model ?? null) === 'separate_assessment';
-    $moduleLevelBlocked = ! $hasBadge || $v->category === 'mce' || $isUmcSep;
-    $effectiveAchLevel = ($moduleLevelBlocked && $v->achievement_level === 'module')
-      ? 'whole'
-      : ($v->achievement_level ?: ($moduleLevelBlocked ? 'whole' : ''));
+    $derivedAchLevel = \App\Modules\Curriculum\ProposalController::derivedAchievementLevel((string) $v->category, $v->credit_model ?? null);
+    $isModuleLevel = $derivedAchLevel === 'module';
   @endphp
   <div class="form-grid {{ $v->category === 'samc' ? 'cols-3' : 'cols-2' }}">
     <div class="field">
-      <label for="achievement_level">{{ __('Achievement level') }}</label>
-      <select id="achievement_level" name="achievement_level">
-        <option value="">-</option>
-        <option value="module" id="ach-opt-module" @selected($effectiveAchLevel === 'module') @disabled($moduleLevelBlocked)>{{ __('Module') }}</option>
-        <option value="whole" id="ach-opt-whole" @selected($effectiveAchLevel === 'whole')>{{ __('Whole micro-credential') }}</option>
-      </select>
+      <label for="achievement_level_display">{{ __('Achievement level') }}</label>
+      <input type="hidden" id="achievement_level" name="achievement_level" value="{{ $derivedAchLevel }}">
+      <div id="achievement_level_display" style="display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 10px;background:var(--surface, #f8fafc);border:1px solid var(--hairline);border-radius:4px">
+        <span class="tag {{ $isModuleLevel ? 'info' : 'ok' }}" style="font-weight:700">
+          {{ $isModuleLevel ? __('Module') : __('Whole micro-credential') }}
+        </span>
+        <span class="small muted">{{ __('Auto-set by category & model') }}</span>
+      </div>
       <div id="achievement-level-hint" class="s muted" style="margin-top:4px;font-size:11px;line-height:1.4">
-        @if($v->category === 'mce')
-          {{ __('MCE is a single non-credit course (< 40h SLT); certificates apply to the Whole micro-credential (Guide Cl. 8.7.4).') }}
-        @elseif($isUmcSep)
-          {{ __('Model (c) Separate Learning & Assessment assesses the integrated whole UMC; achievement level must be Whole micro-credential (Guide Cl. 6.3.1.1(c)).') }}
-        @elseif(! $hasBadge)
-          {{ __('Certificates and Digital Credentials apply to the Whole micro-credential; tick Digital Badge above to allow Module-level badges (Guide Cl. 8.7.1–8.7.3).') }}
+        @if($isModuleLevel)
+          {{ __('Credit-based UMC awards a Digital Badge for each completed module, and a Certificate once all modules are completed.') }}
+        @elseif($v->category === 'mce')
+          {{ __('MCE is a single non-credit short course; recognition applies to the whole micro-credential.') }}
+        @elseif($v->category === 'umc')
+          {{ __('Topic-based and separate learning & assessment models evaluate the integrated whole micro-credential.') }}
         @else
-          {{ __('Digital Badges recognize module completion (Cl. 8.7.1), while Certificates, Digital Credentials and Academic Credit (ACR/ABC) always require Whole micro-credential completion (Cl. 8.7.3 & 12.3.1).') }}
+          {{ __('Stand-alone micro-credentials award recognition upon completing the whole micro-credential.') }}
         @endif
       </div>
     </div>
@@ -170,28 +169,11 @@
   (function () {
     var badgeCheckbox = document.getElementById('cred-type-badge');
     var badgeSection = document.getElementById('badge-config-section');
-    var achSelect = document.getElementById('achievement_level');
-    var modOpt = document.getElementById('ach-opt-module');
-    var achHint = document.getElementById('achievement-level-hint');
-    var isMce = {{ $v->category === 'mce' ? 'true' : 'false' }};
-    var isUmcSep = {{ ($v->category === 'umc' && ($v->credit_model ?? null) === 'separate_assessment') ? 'true' : 'false' }};
 
     function syncCredentialUI() {
       var hasBadge = !!(badgeCheckbox && badgeCheckbox.checked);
       if (badgeSection) {
         badgeSection.style.display = hasBadge ? '' : 'none';
-      }
-      var blockModule = !hasBadge || isMce || isUmcSep;
-      if (modOpt) {
-        modOpt.disabled = blockModule;
-      }
-      if (achSelect && blockModule && achSelect.value === 'module') {
-        achSelect.value = 'whole';
-      }
-      if (achHint && !isMce && !isUmcSep) {
-        achHint.textContent = hasBadge
-          ? @json(__('Digital Badges recognize module completion (Cl. 8.7.1), while Certificates, Digital Credentials and Academic Credit (ACR/ABC) always require Whole micro-credential completion (Cl. 8.7.3 & 12.3.1).'))
-          : @json(__('Certificates and Digital Credentials apply to the Whole micro-credential; tick Digital Badge above to allow Module-level badges (Guide Cl. 8.7.1–8.7.3).'));
       }
     }
 

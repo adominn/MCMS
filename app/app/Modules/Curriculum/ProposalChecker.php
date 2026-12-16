@@ -51,6 +51,9 @@ final class ProposalChecker
         $comps = DB::table('assessment_components')->where('mc_version_id', $versionId)->get();
         $links = DB::table('assessment_component_outcomes')->whereIn('assessment_component_id', $comps->pluck('id'))->get();
         $total = (int) $modules->sum('slt_hours');
+        if ($v->category === 'mce' && $total === 0 && ! empty($v->planned_slt)) {
+            $total = (int) $v->planned_slt;
+        }
         $b = [];
         $w = [];
         $block = function (string $fr, string $tab, string $msg) use (&$b) { $b[] = compact('fr', 'tab', 'msg'); };
@@ -87,7 +90,7 @@ final class ProposalChecker
         if ($los->isEmpty()) {
             $block('FR-37', 'outcomes', __('Add at least one learning outcome.'));
         }
-        if ($modules->isEmpty()) {
+        if ($v->category !== 'mce' && $modules->isEmpty()) {
             $block('FR-52', 'modules', __('Add at least one module.'));
         }
         foreach ($modules as $m) {
@@ -171,17 +174,19 @@ final class ProposalChecker
             $warn('FR-30', 'credential', __('You seek credit but Quality Verification is not planned.'));
         }
         $credTypes = json_decode((string) ($v->credential_types ?? '[]'), true) ?: [];
+        $derivedLevel = ProposalController::derivedAchievementLevel((string) $v->category, $v->credit_model ?? null);
         if ($v->achievement_level === 'module') {
-            if (! in_array('badge', $credTypes, true)) {
-                $block('FR-42', 'credential', __('Module-level achievement requires Digital Badge to be selected; Certificates and Digital Credentials apply to the whole micro-credential (Guide Cl. 8.7.3).'));
-            } elseif ($v->category === 'umc' && $v->credit_model === 'separate_assessment') {
-                $block('FR-42', 'credential', __('Separate Learning & Assessment UMC evaluates integrated assessment across the whole micro-credential; select Whole micro-credential.'));
-            } elseif ($v->category === 'mce') {
-                $block('FR-29', 'credential', __('MCE is a single non-credit short course; achievement level must be Whole micro-credential.'));
+            if ($derivedLevel !== 'module') {
+                $block('FR-42', 'credential', __('This micro-credential category and structure awards achievement at the whole micro-credential level.'));
+            } elseif (! in_array('badge', $credTypes, true)) {
+                $block('FR-42', 'credential', __('Module-level achievement requires Digital Badge to be selected; Certificates and Digital Credentials apply to the whole micro-credential.'));
             }
         }
-        $notYet = DB::table('proposal_readiness')->where('mc_version_id', $versionId)->where('status', 'not_yet')->count();
-        $unset = count(config('proposals.readiness')) - DB::table('proposal_readiness')->where('mc_version_id', $versionId)->count();
+        $readinessRows = DB::table('proposal_readiness')->where('mc_version_id', $versionId)->pluck('status', 'item');
+        $notYet = $readinessRows->filter(fn ($st) => $st === 'not_yet')->count();
+        // Learning platform defaults to UCreds unless explicitly marked not_yet
+        $effectiveCount = $readinessRows->count() + ($readinessRows->has('platform') ? 0 : 1);
+        $unset = max(0, count(config('proposals.readiness')) - $effectiveCount);
         if ($notYet + $unset > 0) {
             $warn('FR-43', 'readiness', __(':count readiness items are not yet ready.', ['count' => $notYet + $unset]));
         }
@@ -219,11 +224,22 @@ final class ProposalChecker
         }
         if ($v->credit_model === 'credit_based') {
             $per = max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40));
+            $expectedCount = $course ? max(1, (int) round((float) ($course->credit ?: intdiv((int) $course->slt_hours, $per)))) : 0;
+            if ($expectedCount > 0 && $modules->isNotEmpty() && $modules->count() !== $expectedCount) {
+                $block('FR-55', 'modules', __('A :credits-credit credit-based UMC requires exactly :count modules of :step SLT each (currently :actual).', [
+                    'credits' => $expectedCount,
+                    'count' => $expectedCount,
+                    'step' => $per,
+                    'actual' => $modules->count(),
+                ]));
+            }
             foreach ($modules as $m) {
                 if ($m->slt_hours < $per) {
                     $block('FR-55', 'modules', __('Module :seq has :hours SLT; the credit-based model needs at least :min.', ['seq' => $m->seq, 'hours' => $m->slt_hours, 'min' => $per]));
+                } elseif ($expectedCount > 0 && (int) $m->slt_hours !== $per) {
+                    $block('FR-55', 'modules', __('Module :seq has :hours SLT; each credit-based module must be exactly :step SLT (1 credit per module).', ['seq' => $m->seq, 'hours' => $m->slt_hours, 'step' => $per]));
                 } elseif ($m->slt_hours % $per !== 0) {
-                    $block('FR-55', 'modules', __('Module :seq has :hours SLT; credit-based modules must be multiples of :step SLT (e.g. 40, 80, 120).', ['seq' => $m->seq, 'hours' => $m->slt_hours, 'step' => $per]));
+                    $block('FR-55', 'modules', __('Module :seq has :hours SLT; credit-based modules must be multiples of :step SLT.', ['seq' => $m->seq, 'hours' => $m->slt_hours, 'step' => $per]));
                 }
             }
             if ($comps && $warn && $comps->whereNotNull('mc_module_id')->isNotEmpty()) {
@@ -262,8 +278,10 @@ final class ProposalChecker
 
     private function mce(object $v, int $total, int $min, \Closure $block): void
     {
-        if ($total >= $min) {
-            $block('FR-29', 'modules', __('An MCE is below :min hours; the modules total :total hours. Reclassify it as a SAMC.', ['min' => $min, 'total' => $total]));
+        if ($total <= 0) {
+            $block('FR-29', 'basics', __('Enter the total planned learning time (SLT) for this MCE (under :min SLT).', ['min' => $min]));
+        } elseif ($total >= $min) {
+            $block('FR-29', 'basics', __('An MCE is below :min hours; total learning time is :total hours. Reclassify it as a SAMC.', ['min' => $min, 'total' => $total]));
         }
         if ($v->proposed_credit !== null || $v->proposed_mqf_level !== null) {
             $block('FR-29', 'credential', __('An MCE carries no credit or MQF level. Clear the proposed credit and MQF level.'));

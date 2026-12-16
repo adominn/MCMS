@@ -23,6 +23,10 @@
   @endif
 </div>
 
+@if(!empty($codlAnalytics))
+  <x-codl-analytics :analytics="$codlAnalytics" :compact="true" />
+@endif
+
 @if($kpis)
   <div class="kpis" style="margin-bottom:20px">
     @foreach($kpis as $l => $n)

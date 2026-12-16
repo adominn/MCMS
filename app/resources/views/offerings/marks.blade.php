@@ -12,7 +12,7 @@
   <div>
     <h1>{{ __('Cohort Marks & Results') }} &mdash; {{ $o->cohort_name }}</h1>
     <div class="sub">
-      {{ $o->name_en }} &middot;
+      {{ $o->name_en }}@if(!empty($o->lecturer_name)) &middot; {{ $o->lecturer_name }}@endif &middot;
       {{ \Carbon\Carbon::parse($o->start_date)->format('d/m/Y') }} &ndash; {{ \Carbon\Carbon::parse($o->end_date)->format('d/m/Y') }} &middot;
       {{ $components->count() }} {{ __('assessment component(s)') }}
     </div>

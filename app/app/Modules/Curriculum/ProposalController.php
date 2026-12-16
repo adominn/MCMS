@@ -81,15 +81,32 @@ final class ProposalController
         $r = CategoryRules::determine($d['origin'], (int) ($d['slt'] ?? 0), ($d['credit'] ?? 'no') === 'yes', (int) $this->settings->get('slt.min_hours_samc')); // never trust the page: decide again
 
         $vid = DB::transaction(function () use ($d, $r, $request) {
+            $parentCourse = ($d['origin'] === 'unbundled' && ! empty($d['parent_course_id']))
+                ? DB::table('parent_courses')->find((int) $d['parent_course_id'])
+                : null;
+            $plannedSlt = $parentCourse ? (int) $parentCourse->slt_hours : ($d['slt'] ?? null);
+
             $mc = DB::table('micro_credentials')->insertGetId([
                 'category' => $r['category'], 'category_status' => 'proposed', 'origin' => $d['origin'], 'qv_planned' => $r['qv_planned'],
                 'ptj_id' => $d['ptj_id'], 'owner_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
             $vid = DB::table('mc_versions')->insertGetId([
-                'micro_credential_id' => $mc, 'proposal_type' => 'new', 'name_en' => $d['name_en'], 'planned_slt' => $d['slt'] ?? null,
-                'credit_sought' => $r['category'] === 'mce' ? false : (($d['credit'] ?? 'no') === 'yes'), 'parent_course_id' => $d['origin'] === 'unbundled' ? $d['parent_course_id'] : null,
-                'updated_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
+                'micro_credential_id' => $mc,
+                'proposal_type' => 'new',
+                'name_en' => $d['name_en'],
+                'planned_slt' => $plannedSlt,
+                'achievement_level' => self::derivedAchievementLevel($r['category'], null),
+                'credit_sought' => $r['category'] === 'mce' ? false : (($d['credit'] ?? 'no') === 'yes'),
+                'parent_course_id' => $d['origin'] === 'unbundled' ? $d['parent_course_id'] : null,
+                'updated_by' => $request->user()->id,
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
+
+            if ($r['category'] === 'mce') {
+                $this->syncMceBackingModule($vid, $d['name_en'], (int) ($plannedSlt ?? 0));
+            }
+
             $this->audit->record('proposal.created', ['type' => 'McVersion', 'id' => $vid], after: ['category' => $r['category'], 'category_status' => 'proposed', 'name_en' => $d['name_en']]);
 
             return $vid;
@@ -128,16 +145,19 @@ final class ProposalController
                 'updated_at' => now(),
             ]);
 
+            $creditStep = max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40));
+            $effectiveModel = $newCategory === 'umc' ? ($v->credit_model ?: 'credit_based') : null;
             $verUpdate = [
                 'planned_slt' => $d['slt'] !== null && $d['slt'] !== '' ? (int) $d['slt'] : null,
                 'credit_sought' => $newCategory === 'mce' ? false : $creditSought,
                 'parent_course_id' => $newCategory === 'umc' ? (int) $d['parent_course_id'] : null,
+                'credit_model' => $effectiveModel,
+                'achievement_level' => self::derivedAchievementLevel($newCategory, $effectiveModel),
                 'updated_by' => $request->user()->id,
                 'updated_at' => now(),
             ];
 
             if ($newCategory !== 'umc') {
-                $verUpdate['credit_model'] = null;
                 DB::table('learning_outcomes')->where('mc_version_id', $id)->update(['parent_clo_id' => null]);
             }
             if ($newCategory === 'mce') {
@@ -151,6 +171,15 @@ final class ProposalController
             }
 
             DB::table('mc_versions')->where('id', $id)->update($verUpdate);
+
+            if ($newCategory === 'mce') {
+                $this->syncMceBackingModule($id, $v->name_en, (int) ($verUpdate['planned_slt'] ?? 0));
+            } elseif ($newCategory === 'umc' && $effectiveModel === 'credit_based') {
+                $parentCourse = DB::table('parent_courses')->find((int) $d['parent_course_id']);
+                if ($parentCourse) {
+                    $this->syncCreditBasedModules($id, $parentCourse, $creditStep);
+                }
+            }
 
             $this->audit->record(
                 'proposal.category_changed',
@@ -171,16 +200,24 @@ final class ProposalController
     {
         $v = $this->own($request, $id);
         $commentsCount = DB::table('review_comments')->where('mc_version_id', $id)->count();
+        $commentsEnabled = $commentsCount > 0 || $v->status !== 'draft';
         $visibleTabs = config('proposals.tabs');
-        if ($commentsCount === 0) {
-            unset($visibleTabs['comments']);
+        if ($v->category === 'mce') {
+            unset($visibleTabs['modules']);
         }
-        $tab = array_key_exists((string) $request->query('tab'), $visibleTabs) ? $request->query('tab') : 'basics';
+        $requestedTab = (string) $request->query('tab');
+        if ($v->category === 'mce' && $requestedTab === 'modules') {
+            return redirect()->route('proposals.show', ['id' => $id, 'tab' => 'basics']);
+        }
+        $tab = (array_key_exists($requestedTab, $visibleTabs) && ! ($requestedTab === 'comments' && ! $commentsEnabled))
+            ? $requestedTab
+            : 'basics';
         $data = [
             'v' => $v,
             'tab' => $tab,
             'tabs' => $visibleTabs,
             'commentsCount' => $commentsCount,
+            'commentsEnabled' => $commentsEnabled,
             'cfg' => config('proposals'),
             'checks' => $this->checker->check($id),
             'locked' => ! in_array($v->status, ['draft', 'returned'], true),
@@ -206,16 +243,23 @@ final class ProposalController
                 ];
             })(),
             'modules' => (function () use ($id, $v) {
+                $creditStep = max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40));
+                $course = $v->parent_course_id ? DB::table('parent_courses as c')->leftJoin('programmes as p', 'p.id', '=', 'c.programme_id')->where('c.id', $v->parent_course_id)->first(['c.*', 'p.name as programme', 'p.accreditation_status']) : null;
+                $mods = DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get();
+                if ($v->category === 'umc' && $v->credit_model === 'credit_based' && $course && $mods->isEmpty() && in_array($v->status, ['draft', 'returned'], true)) {
+                    $this->syncCreditBasedModules($id, $course, $creditStep);
+                    $mods = DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get();
+                }
                 $allLos = DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get();
                 return [
-                    'modules' => DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get(),
-                    'course' => $v->parent_course_id ? DB::table('parent_courses as c')->leftJoin('programmes as p', 'p.id', '=', 'c.programme_id')->where('c.id', $v->parent_course_id)->first(['c.*', 'p.name as programme', 'p.accreditation_status']) : null,
+                    'modules' => $mods,
+                    'course' => $course,
                     'activities' => DB::table('mc_module_activities as a')->join('mc_modules as m', 'm.id', '=', 'a.mc_module_id')->where('m.mc_version_id', $id)->select('a.*')->orderBy('a.id')->get()->groupBy('mc_module_id'),
                     'los' => $allLos,
                     'clos' => $allLos->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) !== 'mlo')->values(),
                     'mlosByModule' => $allLos->filter(fn ($lo) => strtolower((string) ($lo->outcome_level ?? 'clo')) === 'mlo')->groupBy('mc_module_id'),
                     'minSamcSlt' => (int) $this->settings->get('slt.min_hours_samc'),
-                    'creditStep' => max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40)),
+                    'creditStep' => $creditStep,
                 ];
             })(),
             'assessment' => ['los' => DB::table('learning_outcomes')->where('mc_version_id', $id)->orderBy('sort_order')->get(),
@@ -246,6 +290,10 @@ final class ProposalController
                     ->all();
 
                 $autoHints = [
+                    'platform' => [
+                        'ready' => true,
+                        'note' => 'UCreds (UTeM Micro-Credential Platform)',
+                    ],
                     'assessment' => [
                         'ready' => $comps->isNotEmpty() && abs($compWeight - 100.0) <= 0.001 && ! empty($v->feedback_method),
                         'note' => $comps->count().' assessment component(s) totaling '.mcms_num($compWeight, 1).'% with rubric feedback defined.',
@@ -260,8 +308,17 @@ final class ProposalController
                     ],
                 ];
 
+                $ready = DB::table('proposal_readiness')->where('mc_version_id', $id)->get()->keyBy('item');
+                if (! $ready->has('platform')) {
+                    $ready->put('platform', (object) [
+                        'item' => 'platform',
+                        'status' => 'yes',
+                        'note' => 'UCreds (UTeM Micro-Credential Platform)',
+                    ]);
+                }
+
                 return [
-                    'ready' => DB::table('proposal_readiness')->where('mc_version_id', $id)->get()->keyBy('item'),
+                    'ready' => $ready,
                     'autoHints' => $autoHints,
                     'ptjLecturers' => $ptjLecturers,
                 ];
@@ -391,7 +448,7 @@ final class ProposalController
 
         DB::transaction(function () use ($request, $id, $tab) {
             match ($tab) {
-                'basics' => $this->update($id, $request, ['name_en', 'name_ms', 'discipline', 'target_group', 'delivery_mode', 'delivery_mode_other', 'delivery_language', 'offering_period']),
+                'basics' => $this->basics($id, $request),
                 'justification' => $this->justification($id, $request),
                 'modules' => $this->modules($id, $request),
                 'outcomes' => $this->outcomes($id, $request),
@@ -767,21 +824,135 @@ final class ProposalController
         DB::table('mc_versions')->where('id', $id)->update($row + ['updated_by' => $request->user()->id, 'updated_at' => now()]);
     }
 
+    public static function derivedAchievementLevel(string $category, ?string $creditModel): string
+    {
+        return ($category === 'umc' && $creditModel === 'credit_based') ? 'module' : 'whole';
+    }
+
+    private function expectedCreditModules(?object $course, int $creditStep): int
+    {
+        if (! $course) {
+            return 0;
+        }
+        $credits = (int) round((float) ($course->credit ?? 0));
+        if ($credits > 0) {
+            return $credits;
+        }
+        $slt = (int) ($course->slt_hours ?? 0);
+
+        return $slt >= $creditStep ? intdiv($slt, $creditStep) : 0;
+    }
+
+    private function syncMceBackingModule(int $versionId, ?string $nameEn, int $sltHours): void
+    {
+        $mods = DB::table('mc_modules')->where('mc_version_id', $versionId)->orderBy('seq')->get();
+        $cleanSlt = max(0, min(5000, $sltHours));
+        $title = mb_substr(trim((string) $nameEn), 0, 200) ?: 'Short Course';
+
+        if ($mods->isEmpty()) {
+            DB::table('mc_modules')->insert([
+                'mc_version_id' => $versionId,
+                'seq' => 1,
+                'name_en' => $title,
+                'slt_hours' => $cleanSlt,
+                'is_assessment' => false,
+            ]);
+
+            return;
+        }
+
+        $first = $mods->first();
+        DB::table('mc_modules')->where('id', $first->id)->update([
+            'seq' => 1,
+            'name_en' => $title,
+            'slt_hours' => $cleanSlt,
+            'is_assessment' => false,
+        ]);
+
+        $extraIds = $mods->slice(1)->pluck('id')->all();
+        if (! empty($extraIds)) {
+            DB::table('assessment_components')->where('mc_version_id', $versionId)->whereIn('mc_module_id', $extraIds)->update(['mc_module_id' => $first->id]);
+            DB::table('learning_outcomes')->where('mc_version_id', $versionId)->whereIn('mc_module_id', $extraIds)->update(['mc_module_id' => null]);
+            DB::table('mc_modules')->whereIn('id', $extraIds)->delete();
+        }
+    }
+
+    private function syncCreditBasedModules(int $versionId, object $course, int $creditStep): void
+    {
+        $expected = $this->expectedCreditModules($course, $creditStep);
+        if ($expected <= 0) {
+            return;
+        }
+        $existing = DB::table('mc_modules')->where('mc_version_id', $versionId)->orderBy('seq')->get();
+
+        // Trim trailing modules if count exceeds expected credits
+        if ($existing->count() > $expected) {
+            $dropIds = $existing->slice($expected)->pluck('id')->all();
+            DB::table('assessment_components')->where('mc_version_id', $versionId)->whereIn('mc_module_id', $dropIds)->update(['mc_module_id' => null]);
+            DB::table('learning_outcomes')->where('mc_version_id', $versionId)->whereIn('mc_module_id', $dropIds)->update(['mc_module_id' => null]);
+            DB::table('mc_modules')->whereIn('id', $dropIds)->delete();
+            $existing = $existing->take($expected);
+        }
+
+        // Normalize existing modules to 1 credit (40h SLT) each
+        foreach ($existing->values() as $idx => $m) {
+            DB::table('mc_modules')->where('id', $m->id)->update([
+                'seq' => $idx + 1,
+                'slt_hours' => $creditStep,
+                'is_assessment' => false,
+            ]);
+        }
+
+        // Append missing modules up to expected credit count
+        for ($i = $existing->count() + 1; $i <= $expected; $i++) {
+            DB::table('mc_modules')->insert([
+                'mc_version_id' => $versionId,
+                'seq' => $i,
+                'name_en' => 'Module '.$i,
+                'slt_hours' => $creditStep,
+                'is_assessment' => false,
+            ]);
+        }
+
+        DB::table('mc_versions')->where('id', $versionId)->update(['planned_slt' => $expected * $creditStep]);
+    }
+
+    private function basics(int $id, Request $request): void
+    {
+        $this->update($id, $request, ['name_en', 'name_ms', 'discipline', 'target_group', 'delivery_mode', 'delivery_mode_other', 'delivery_language', 'offering_period']);
+        $cat = DB::table('mc_versions as v')->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')->where('v.id', $id)->value('m.category');
+        if ($cat === 'mce') {
+            $ver = DB::table('mc_versions')->where('id', $id)->first(['name_en', 'planned_slt']);
+            $slt = $request->has('planned_slt')
+                ? max(0, min(5000, (int) $request->input('planned_slt')))
+                : (int) ($ver->planned_slt ?? 0);
+            if ($request->has('planned_slt')) {
+                DB::table('mc_versions')->where('id', $id)->update(['planned_slt' => $slt]);
+            }
+            $this->syncMceBackingModule($id, $ver?->name_en, $slt);
+        }
+    }
+
     private function modules(int $id, Request $request): void
     {
         $verRow = DB::table('mc_versions as v')
             ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
             ->leftJoin('parent_courses as c', 'c.id', '=', 'v.parent_course_id')
             ->where('v.id', $id)
-            ->first(['v.id', 'v.credit_model', 'v.parent_course_id', 'm.category', 'c.slt_hours as parent_slt']);
+            ->first(['v.id', 'v.credit_model', 'v.parent_course_id', 'm.category', 'c.slt_hours as parent_slt', 'c.credit as parent_credit']);
         $isUmc = ($verRow->category ?? null) === 'umc';
         $parentSlt = (int) ($verRow->parent_slt ?? 0);
         $creditStep = max(1, (int) ($this->settings->get('slt.min_hours_module_credit_model') ?: 40));
+        $parentCourseStub = $verRow && $verRow->parent_course_id ? (object) ['credit' => $verRow->parent_credit, 'slt_hours' => $verRow->parent_slt] : null;
+        $expectedCreditCount = $isUmc ? $this->expectedCreditModules($parentCourseStub, $creditStep) : 0;
 
         if ($request->has('credit_model')) {
             $m = (string) $request->input('credit_model');
             $chosenModel = array_key_exists($m, config('proposals.credit_models')) ? $m : null;
-            DB::table('mc_versions')->where('id', $id)->update(['credit_model' => $chosenModel]);
+            DB::table('mc_versions')->where('id', $id)->update([
+                'credit_model' => $chosenModel,
+                'achievement_level' => self::derivedAchievementLevel((string) ($verRow->category ?? ''), $chosenModel),
+            ]);
         } else {
             $chosenModel = $verRow->credit_model ?? null;
         }
@@ -805,9 +976,7 @@ final class ProposalController
                 : max(0, min(2000, (int) ($r['slt_hours'] ?? 0)));
 
             if ($isUmc && $chosenModel === 'credit_based') {
-                $maxAllowed = $parentSlt >= $creditStep ? $parentSlt : 2000;
-                $snapped = (int) round($rowSlt / $creditStep) * $creditStep;
-                $rowSlt = max($creditStep, min($maxAllowed, $snapped ?: $creditStep));
+                $rowSlt = $creditStep;
                 $isAssess = false;
             } elseif ($isUmc && in_array($chosenModel, ['topic_based', 'separate_assessment'], true) && $rowSlt <= 0) {
                 $rowSlt = 20;
@@ -922,13 +1091,10 @@ final class ProposalController
             DB::table('mc_modules')->where('mc_version_id', $id)->update(['is_assessment' => false]);
         }
         if ($isUmc && $chosenModel === 'credit_based' && $request->has('credit_model') && empty($request->input('rows'))) {
-            $existingMods = DB::table('mc_modules')->where('mc_version_id', $id)->get(['id', 'slt_hours']);
-            $maxAllowed = $parentSlt >= $creditStep ? $parentSlt : 2000;
-            foreach ($existingMods as $em) {
-                if ((int) $em->slt_hours < $creditStep || ((int) $em->slt_hours % $creditStep) !== 0) {
-                    $snapped = max($creditStep, min($maxAllowed, (int) round((int) $em->slt_hours / $creditStep) * $creditStep ?: $creditStep));
-                    DB::table('mc_modules')->where('id', $em->id)->update(['slt_hours' => $snapped]);
-                }
+            if ($parentCourseStub && $expectedCreditCount > 0) {
+                $this->syncCreditBasedModules($id, $parentCourseStub, $creditStep);
+            } else {
+                DB::table('mc_modules')->where('mc_version_id', $id)->update(['slt_hours' => $creditStep, 'is_assessment' => false]);
             }
         }
         if ($isUmc && $chosenModel === 'separate_assessment' && $request->has('credit_model')) {
@@ -938,8 +1104,18 @@ final class ProposalController
             }
         }
         if ($request->input('action') === 'add') {
+            $currentCount = DB::table('mc_modules')->where('mc_version_id', $id)->count();
             $currentSum = (int) DB::table('mc_modules')->where('mc_version_id', $id)->sum('slt_hours');
             $remaining = $parentSlt - $currentSum;
+            if ($isUmc && $chosenModel === 'credit_based' && $expectedCreditCount > 0 && $currentCount >= $expectedCreditCount) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'modules' => __('A :credits-credit credit-based UMC requires exactly :count modules of :step SLT each.', [
+                        'credits' => $expectedCreditCount,
+                        'count' => $expectedCreditCount,
+                        'step' => $creditStep,
+                    ]),
+                ]);
+            }
             if ($isUmc && $parentSlt > 0 && ($remaining <= 0 || ($chosenModel === 'credit_based' && $remaining < $creditStep))) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'modules' => $chosenModel === 'credit_based' && $remaining > 0
@@ -959,6 +1135,16 @@ final class ProposalController
             ]);
         }
         if ($rm = $request->input('remove')) {
+            $currentCount = DB::table('mc_modules')->where('mc_version_id', $id)->count();
+            if ($isUmc && $chosenModel === 'credit_based' && $expectedCreditCount > 0 && $currentCount <= $expectedCreditCount) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'modules' => __('A :credits-credit credit-based UMC requires exactly :count modules of :step SLT each.', [
+                        'credits' => $expectedCreditCount,
+                        'count' => $expectedCreditCount,
+                        'step' => $creditStep,
+                    ]),
+                ]);
+            }
             $modMloIds = DB::table('learning_outcomes')->where('mc_version_id', $id)->where('mc_module_id', $rm)->pluck('id')->all();
             if (! empty($modMloIds)) {
                 DB::table('assessment_component_outcomes')->whereIn('learning_outcome_id', $modMloIds)->delete();
@@ -1152,10 +1338,7 @@ final class ProposalController
         $computedCredit = $isMce ? null : SltCalculator::computeCredit($totalSlt, (bool) ($verInfo->is_practical_exempt ?? false));
 
         $selectedTypes = array_values(array_intersect((array) $request->input('credential_types'), array_keys(config('proposals.credential_types'))));
-        $hasBadge = in_array('badge', $selectedTypes, true);
-        $requestedLevel = in_array($request->input('achievement_level'), ['module', 'whole'], true) ? $request->input('achievement_level') : null;
-        $moduleLevelDisallowed = ! $hasBadge || $isMce || ($category === 'umc' && ($verInfo->credit_model ?? null) === 'separate_assessment');
-        $achievementLevel = ($moduleLevelDisallowed && $requestedLevel === 'module') ? 'whole' : $requestedLevel;
+        $achievementLevel = self::derivedAchievementLevel((string) $category, $verInfo->credit_model ?? null);
 
         $data = [
             'credential_types' => json_encode($selectedTypes),

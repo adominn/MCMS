@@ -2,15 +2,11 @@
   $activeModel = $v->category === 'umc' ? ($v->credit_model ?: 'credit_based') : ($v->credit_model ?: '');
   $parentSltVal = (int) ($course->slt_hours ?? 120);
   $creditStep = max(1, (int) ($creditStep ?? 40));
-  $creditChoices = [];
-  if ($v->category === 'umc') {
-      for ($h = $creditStep; $h <= max($creditStep, $parentSltVal); $h += $creditStep) {
-          $creditChoices[] = $h;
-      }
-      if (empty($creditChoices)) {
-          $creditChoices = [$creditStep];
-      }
-  }
+  $expectedCreditModules = ($v->category === 'umc' && $course)
+      ? max(1, (int) round((float) ($course->credit ?: intdiv($parentSltVal, $creditStep))))
+      : 0;
+  $isFixedCreditModel = $v->category === 'umc' && $activeModel === 'credit_based' && $expectedCreditModules > 0;
+  $creditChoices = [$creditStep];
   $availableClos = [];
   if (!empty($course?->clos)) {
       foreach (array_values(array_filter(array_map('trim', explode(';', (string) $course->clos)))) as $cIdx => $cTxt) {
@@ -148,6 +144,11 @@
       </h2>
       <div id="model-status-indicator" class="small muted" style="font-size:12px"></div>
     </div>
+    @if($isFixedCreditModel)
+      <div class="note info" role="status" style="margin-bottom:12px">
+        {{ __('Credit-based UMC structure is automatically derived from the parent course: :credits credits = :count modules × :step SLT (1 credit per module).', ['credits' => $expectedCreditModules, 'count' => $expectedCreditModules, 'step' => $creditStep]) }}
+      </div>
+    @endif
 
     <div id="modules-tbody" style="display:flex;flex-direction:column;gap:16px">
       @forelse($modules as $m)
@@ -189,7 +190,7 @@
                 </label>
               </span>
 
-              @unless($locked)
+              @unless($locked || ($isFixedCreditModel && $modules->count() <= $expectedCreditModules))
                 <button type="submit" name="remove" value="{{ $m->id }}" class="btn ter sm" style="color:#da1e28">
                   {{ __('Remove') }}
                 </button>
@@ -394,7 +395,8 @@
     @php
       $curSumInit = (int) $modules->sum('slt_hours');
       $umcAtLimit = $v->category === 'umc' && $course && (
-        $curSumInit >= $parentSltVal
+        ($isFixedCreditModel && $modules->count() >= $expectedCreditModules)
+        || $curSumInit >= $parentSltVal
         || ($activeModel === 'credit_based' && ($parentSltVal - $curSumInit) < $creditStep)
       );
     @endphp

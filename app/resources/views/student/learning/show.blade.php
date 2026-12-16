@@ -243,8 +243,14 @@
                   @endif
                 </td>
                 <td>
-                  @if($comp->result_status)
-                    <span class="tag {{ $comp->result_status === 'verified' ? 'ok' : 'warn' }}">{{ ucfirst($comp->result_status) }}</span>
+                  @if($comp->result_status === 'verified' && $comp->score !== null)
+                    @if((float) $comp->score >= (float) $comp->pass_mark)
+                      <span class="tag ok">{{ __('Passed') }}</span>
+                    @else
+                      <span class="tag err">{{ __('Not passed') }}</span>
+                    @endif
+                  @elseif($comp->result_status)
+                    <span class="tag warn">{{ ucfirst($comp->result_status) }}</span>
                   @else
                     <span class="tag muted">{{ __('Awaiting UCred CSV') }}</span>
                   @endif
@@ -517,9 +523,9 @@
                 {{ __('Choose whether to authorize UTeM to include this Academic Credit Record in the next manual batch upload to the external National ABC:') }}
               </p>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button type="submit" name="decision" value="consent_given" class="btn pri sm">{{ __('Give Consent to Deposit to External ABC') }}</button>
-                <button type="submit" name="decision" value="consent_postponed" class="btn sec sm">{{ __('Postpone') }}</button>
-                <button type="submit" name="decision" value="consent_declined" class="btn ghost sm">{{ __('Decline') }}</button>
+                <button type="submit" name="decision" value="given" class="btn pri sm">{{ __('Give Consent to Deposit to External ABC') }}</button>
+                <button type="submit" name="decision" value="postponed" class="btn sec sm">{{ __('Postpone') }}</button>
+                <button type="submit" name="decision" value="declined" class="btn ghost sm">{{ __('Decline') }}</button>
               </div>
             </form>
           @endif

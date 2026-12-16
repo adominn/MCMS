@@ -145,6 +145,7 @@ return [
         'protect_rights_appeals' => 'Offering/credential updates on QV changes, learner completion protection, and grade appeal channels are in place',
     ],
     'outcomes' => ['ready' => 'Ready', 'ready_conditions' => 'Ready with conditions', 'not_ready' => 'Not ready'],
+    'readiness_states' => ['pending' => 'Pending', 'endorsed' => 'Endorsed (Awaiting CODL)', 'ready' => 'Ready', 'ready_conditions' => 'Ready with conditions', 'not_ready' => 'Not ready'],
     'status' => ['not_ready' => 'Not ready', 'ready' => 'Ready', 'open' => 'Open', 'running' => 'Running', 'ended' => 'Ended', 'held' => 'On hold', 'cancelled' => 'Cancelled'],
 
     // Free text must not promise what only a separate decision can give (FR-93, BR-16).

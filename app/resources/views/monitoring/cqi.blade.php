@@ -655,14 +655,23 @@
           @endforeach
         </div>
 
+        <div style="margin-bottom:14px;max-width:360px">
+          <label for="c9_content_change_percent" style="font-weight:600;display:block;margin-bottom:6px">{{ __('Estimated Content Change (%):') }}</label>
+          <input type="number" id="c9_content_change_percent" name="c9_content_change_percent" min="0" max="100" value="{{ old('c9_content_change_percent', $r->c9_content_change_percent ?? '') }}" placeholder="0–100" style="max-width:140px">
+          <div class="small muted" style="margin-top:4px">{{ __('Minor tweaks (<= 30%) can be edited in place. Changes exceeding 30% automatically require a material change / new version re-application.') }}</div>
+          <div id="c9-material-threshold-warn" class="note warn" role="status" style="margin-top:8px;display:{{ ((int) old('c9_content_change_percent', $r->c9_content_change_percent ?? 0)) > 30 ? 'block' : 'none' }}">
+            {{ __('Over 30% content change detected: Material Change is automatically enforced and a new version / re-approval decision must be selected.') }}
+          </div>
+        </div>
+
         <div style="margin-bottom:14px">
           <label style="font-weight:600;display:block;margin-bottom:6px">{{ __('Is there a Material Change?:') }}</label>
           <label style="display:inline-flex;align-items:center;gap:6px;margin-right:20px;cursor:pointer">
-            <input type="radio" name="c9_is_material_change" value="1" @checked($r->c9_is_material_change)>
+            <input type="radio" id="c9_mat_yes" name="c9_is_material_change" value="1" @checked($r->c9_is_material_change)>
             <span>{{ __('Yes') }}</span>
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
-            <input type="radio" name="c9_is_material_change" value="0" @checked(! $r->c9_is_material_change)>
+            <input type="radio" id="c9_mat_no" name="c9_is_material_change" value="0" @checked(! $r->c9_is_material_change)>
             <span>{{ __('No') }}</span>
           </label>
         </div>
@@ -693,15 +702,36 @@
           <button type="submit" class="btn sm">{{ __('Save Review Decision') }}</button>
         </div>
       </form>
+      <script>
+      (function () {
+        var pct = document.getElementById('c9_content_change_percent');
+        var matYes = document.getElementById('c9_mat_yes');
+        var warn = document.getElementById('c9-material-threshold-warn');
+        if (!pct) return;
+        function syncThreshold() {
+          var v = parseInt(pct.value || '0', 10) || 0;
+          var over = v > 30;
+          if (warn) warn.style.display = over ? 'block' : 'none';
+          if (over && matYes) matYes.checked = true;
+        }
+        pct.addEventListener('input', syncThreshold);
+        syncThreshold();
+      })();
+      </script>
     @else
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
         <div>
           <div class="muted s" style="font-size:12px;font-weight:600;text-transform:uppercase">{{ __('Review Decision') }}</div>
           <div style="font-weight:600;font-size:14px;margin-top:2px">{{ __(config('monitoring.c9_decisions')[$c9Decision] ?? $c9Decision) }}</div>
-          <div style="margin-top:8px">
+          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
             <span class="tag {{ $r->c9_is_material_change ? 'overdue' : 'ok' }}">
               {{ $r->c9_is_material_change ? __('Material Change: Yes') : __('Material Change: No') }}
             </span>
+            @if($r->c9_content_change_percent !== null)
+              <span class="tag {{ $r->c9_content_change_percent > 30 ? 'err' : 'info' }}" style="font-family:var(--mono)">
+                {{ __('Content change: :pct%', ['pct' => $r->c9_content_change_percent]) }}
+              </span>
+            @endif
           </div>
         </div>
         <div>

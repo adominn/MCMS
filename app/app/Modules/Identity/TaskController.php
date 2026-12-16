@@ -61,6 +61,7 @@ final class TaskController
             'tasks' => $base()->when($area, fn ($b) => $b->where('area', $area))->orderBy('created_at')->paginate(10)->withQueryString(),
             'overdueBefore' => now()->subDays($days), 'days' => $days,
             'kpis' => $user->hasAnyRole('lecturer') && ! $user->hasAnyRole('deputy_dean', 'ptj_authority', 'academic_authority', 'qa_officer', 'records_custodian', 'abc_depositor', 'records_depositor', 'codl_admin') ? $this->lecturerKpis($user) : null,
+            'codlAnalytics' => $user->hasAnyRole('codl_admin') ? \App\Modules\Records\CodlAnalytics::summary() : null,
             'recent' => $this->visible($user)->whereNotNull('completed_at')->where('completed_at', '>=', now()->subDays(7))->orderByDesc('completed_at')->limit(5)->get(),
         ]);
     }
