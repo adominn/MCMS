@@ -68,11 +68,12 @@ it('redirects DD on direct GET /micro-credentials/{mc} to Proposals and approval
         ->assertSee('Course Coordinator / Lecturer')
         ->assertDontSee('contact CODL');
 
-    // Owning lecturer opens /offerings/{o}/marks directly under D-78 (legacy /results/{o} removed)
+    // Owning lecturer opens /offerings/{o}/marks directly under D-78; legacy /results/{o} redirects both lecturer & DD to /offerings/{o}/marks
     $this->actingAs(userAina())->get(route('offerings.marks', $o))
         ->assertOk()
         ->assertSee('Cohort Marks &amp; Results', false);
-    $this->actingAs(userAina())->get("/results/$o")->assertNotFound();
+    $this->actingAs(userAina())->get("/results/$o")->assertRedirect(route('offerings.marks', $o));
+    $this->actingAs(userHakim())->get("/results/$o")->assertRedirect(route('offerings.marks', $o));
 });
 
 it('hides forbidden in-page actions for DD, P6 Records Custodian, and P7 ABC Depositor and enforces unified 403 handoffs', function () {

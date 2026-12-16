@@ -319,7 +319,8 @@ it('renders Appendix G specifications: G4 PLO, G5 BoK table, G8 7-component rema
         ->assertSee('Remaining Programme Requirements (7 Components)')
         ->assertSee('Summary of Credit and Gap Analysis')
         ->assertSee('Mapping Sign-Off (3 Roles)')
-        ->assertSee('Penyelaras Program Stackable')
+        ->assertSee('Stackable Programme Coordinator')
+        ->assertDontSee('(P1 Coordinator)')
         ->assertSee('Important Notice:')
         ->assertDontSee('Lampiran G');
 

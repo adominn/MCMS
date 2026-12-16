@@ -1,17 +1,17 @@
 # Graph Report - MC-ABC System - Antigravity 6  (2026-12-16)
 
 ## Corpus Check
-- 477 files · ~3,376,423 words
+- 480 files · ~3,381,428 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 46 file(s) not represented in the graph (top: (none) 20, .woff2 9, .css 6)
 
 ## Summary
-- 8235 nodes · 14874 edges · 647 communities (198 shown, 449 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1060 edges (avg confidence: 0.86)
+- 8256 nodes · 14943 edges · 641 communities (202 shown, 439 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1099 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c0d2c9cf`
+- Built from commit: `935fa8ce`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -34,7 +34,7 @@
 - Credential Signing Code
 - UCreds CSV Template Code
 - LocaleSetNamespace
-- Illuminate\Database\Seeder
+- Illuminate\Support\Facades\DB
 - Composer Dependencies
 - AnnotationEditor
 - Pathway Tests
@@ -49,7 +49,7 @@
 - RACI Matrix (MC Lifecycle)
 - .i
 - RecordsTest.php
-- UserAdminController
+- Independent Compliance Audit Report — UTeM MCMS (MC-ABC System)
 - newCohort
 - InkEditor
 - Enrolment Tests
@@ -68,12 +68,12 @@
 - AESBaseCipher
 - CanvasGraphics
 - Text
-- .route
-- Illuminate\Http\Request
+- TransferController
+- PathwayController
 - Monitoring Tests
 - FreeTextEditor
 - create
-- Illuminate\Database\Seeder
+- DegreeCurriculumAndEquivalenceTest.php
 - Compliance Remediation Task Checklist — UTeM MCMS
 - approvedV1()
 - AnnotationEditorUIManager
@@ -83,14 +83,14 @@
 - XhtmlObject
 - PDFNetworkStreamFullRequestReader
 - Catalog
-- PDFFetchStreamReader
+- NetworkManager
 - Role
 - PDFDocumentProxy
 - OperatorList
 - IBM-design-analysis DESIGN.md (Carbon)
 - Reports.php
 - Accessibility and language (keyboard, labels, BM/EN, web first to 360px)
-- console.php
+- EvaluationController.php
 - Illuminate\Http\Request
 - Garis Panduan Micro-Credential UTeM v1.0
 - Annotation
@@ -110,16 +110,16 @@
 - Parser
 - db_like
 - HP-design-analysis DESIGN.md
-- userZulkifli
+- UcredsController.php
 - Table4SimExportService.php
-- Illuminate\Support\Str
+- Closure
 - MCMS handover (written 29 October 2026)
 - MCMS UI design basis (v2)
 - 2. Page-by-Page Structure & Real Data Field Mapping
 - Illuminate\Support\Facades\DB
 - CredentialController
 - QvController
-- AmirulLifecycleSeeder.php
+- Nov26BusinessRulesTest.php
 - StampEditor
 - EmailAdapter
 - .route
@@ -150,19 +150,21 @@
 - 2026_12_28_000001_pathways.php
 - 2027_01_04_000001_quality_improvement.ph...
 - LearnerMcHubService.php
-- vite.config.js
+- CreditBankController
 - Consistency review 27 Oct 2026
 - Components
 - Elevation levels (flat, hairline, surface lift, focus ring) — no drop shadows
 - ResultsController
 - BasePdfManager
-- TextLayerRenderTask
+- getToken
 - DemoClockTest.php
 - EvaluationController
 - .compose
 - ThemeTest.php
 - Transcript — Voice 261126_150852.m4a
-- results.php
+- Plans.php
+- CreditBankController.php
+- OfferingController
 - Illuminate\Database\Migrations\Migration
 - 2026_11_04_000001_offerings.php
 - 2026_11_30_000001_credentials.php
@@ -307,14 +309,14 @@
 - Word64
 - StructTreeRoot
 - LinkAnnotationElement
-- AstNode
+- ExpressionBuilderVisitor
 - DecodeStream
 - TranslatedFont
 - PDFFunction
 - PageSet
 - .addCommands
 - .restore
-- .compile
+- CompletionController.php
 - FakeUnicodeFont
 - MeshShading
 - ImageResizer
@@ -323,7 +325,7 @@
 - 2027_01_11_000001_records_reports.php
 - ImageManager
 - LabCS
-- PostScriptStack
+- Indicators.php
 - Stream
 - XFAAttribute
 - Illuminate\Support\Str
@@ -336,18 +338,20 @@
 - BinaryCMapStream
 - BitModel
 - .p
-- FontInfo
-- ExpressionBuilderVisitor
+- User.php
+- Caption
 - PDFWorkerStreamReader
 - GlobalImageCache
 - HuffmanTable
 - RefSetCache
+- routes/pathways.php
 - StudentDegreePlanTest.php
 - Components
 - 2. Interaction rules
 - Feedback rules (toast, inline error, sys...
 - Formats (DD/MM/YYYY, RM 0.00, full names...
 - Table rules (pagination 5/10/25/50, sear...
+- AuthorityLevel
 - 2027_02_18_000004_assessment_type_and_clo_mlo_fields.php
 - RbacUiLinksAuditTest.php
 - 2027_02_01_000002_enhance_acrs_and_checks_for_appendix_f.php
@@ -376,10 +380,10 @@
 - faq.blade.php
 - policy.blade.php
 - ulearn-carbon Design System (root DESIGN.md)
-- StampAnnotation
+- xfaFactory
 - OpenTypeFileBuilder
 - TextState
-- credentials.php
+- VerifyController
 - credits.blade.php
 - signoff.blade.php
 - sheet.blade.php
@@ -398,6 +402,7 @@
 - cqi-print.blade.php
 - Meeting Summary & Action Items — Voice 261126_150852.m4a
 - StubPaymentAdapter
+- .make
 - 2027_02_18_000002_table4_slt_and_odl_fields.php
 - 2027_03_01_000001_add_nov26_business_rule_columns.php
 - .beginAnnotation
@@ -408,14 +413,13 @@
 - Datasets
 - HTMLResult
 - RefSet
-- creditbank.php
+- ImportValidator
 - v1.8/src/img/gallery/manifest.json
 - 4. Screen inventory
 - 2026_11_23_000001_achievement.php
 - 2027_02_16_000001_align_role_governance_d66.php
 - BaseCanvasFactory
 - BaseFilterFactory
-- FreeTextAnnotation
 - Br
 - CalGrayCS
 - DeviceCmykCS
@@ -425,9 +429,9 @@
 - FlateStream
 - InclusionTree
 - IndexedCS
-- fetch
 - Reader
 - transform
+- QualityReviewController
 - 2026_11_25_000004_allow_multiple_review_rounds.php
 - 2026_12_07_000001_quality_verification.php
 - 2027_02_01_000001_add_position_to_users_table.php
@@ -469,23 +473,20 @@
 - .getId
 - XfaText
 - Encrypt
-- Encryption
-- AstVariable
-- AutoSave
-- Exclude
-- Conformance
+- Phase 6: Complete Official Appendices A, B, C, D, E, G Forms & Printables
+- ChoiceWidgetAnnotation
 - EncryptionLevel
 - MapElement
 - Message
 - Packets
-- Range
-- Relevant
+- ValidateApprovalSignatures
+- Window
 - Script
-- TemplateCache
-- VersionControl
+- AdobeExtensionLevel
+- AppearanceFilter
 - ContextCache
-- Data
-- SignatureWidgetAnnotation
+- Attributes
+- Base
 - UnknownNamespace
 - mms.blade.php
 - hub.blade.php
@@ -518,39 +519,39 @@
 - SubjectDN
 - Variables
 - ResultsSortSearchTest.php
-- AddViewerPreferences
+- Calculate
 - Amd
-- Barcode
-- Bookend
-- Certificate
+- Comb
+- Common
+- DuplexOption
 - Certificates
 - Cmd
-- Compress
+- DynamicRender
 - CompressLogicalStructure
-- CompressObjectStream
+- GroupParent
 - CurrentPage
-- DocumentAssembly
+- MediumInfo
 - Equate
-- ExcludeNS
-- FlipLabel
-- IncludeXDPContent
-- IncrementalLoad
-- Linearized
-- Mode
-- ModifyAnnots
-- MsgId
-- NeverEmbed
+- OpenAction
+- Output
+- OutputXSL
+- Pagination
+- PaginationOverride
+- Part
+- Producer
+- ScriptModel
+- Staple
 - NumberOfCopies
-- PageOffset
-- Pdf
-- PlaintextMetadata
-- PrintHighQuality
+- Trace
+- Whitespace
+- Xdc
+- Desc
 - PrintScaling
-- Tagged
-- Threshold
-- To
+- Event
+- Extras
+- Format
 - ValidationMessaging
-- ViewerPreferences
+- SetProperty
 - Connect
 - DefaultUi
 - DigestMethod
@@ -560,39 +561,32 @@
 - EncryptionMethod
 - EncryptionMethods
 - Execute
-- ExObject
+- Signing
 - Filter
-- Handler
+- Traversal
 - Hyphenation
 - Issuers
-- Keep
 - KeyUsage
 - Manifest
 - Mdp
-- Medium
-- Oids
 - PasswordEdit
-- Proto
 - Reasons
-- RefElement
-- SignData
 - Speak
-- SubjectDNs
 - TimeStamp
 - ToolTip
 - nodeToSerializable
 
 ## God Nodes (most connected - your core abstractions)
-1. `User` - 179 edges
+1. `User` - 180 edges
 2. `ConfigNamespace` - 141 edges
 3. `AuditRecorder` - 116 edges
 4. `TemplateNamespace` - 115 edges
 5. `CanvasGraphics` - 95 edges
 6. `Settings` - 88 edges
-7. `Notifier` - 82 edges
+7. `Notifier` - 83 edges
 8. `AnnotationEditorUIManager` - 80 edges
 9. `AnnotationEditor` - 78 edges
-10. `XFAObject` - 56 edges
+10. `openCohort()` - 57 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Task 17: Fix `separate_assessment` UMC deadlock, cross-cohort modular UMC aggregation & completion window expiry` --references--> `CompletionWindow`  [INFERRED]
@@ -618,39 +612,39 @@
 - **HP signature language (electric blue, chevrons, two-tier radius, soft lift, dark slabs)** — design_samples_hp_design_electric_blue, design_samples_hp_design_chevron, design_samples_hp_design_two_tier_radius, design_samples_hp_design_soft_lift, design_samples_hp_design_dark_slab [INFERRED 0.85]
 - **Review and handover documents** — consistency_review_2026_10_27_file, release1_review_2026_10_28_file, ui_alignment_plan_2026_10_28_file, handover_file [INFERRED 0.85]
 
-## Communities (647 total, 449 thin omitted)
+## Communities (641 total, 439 thin omitted)
 
 ### Community 0 - "PathwayController.php"
 Cohesion: 0.05
-Nodes (6): {closure#14}(), {closure#28}(), {closure#31}(), {closure#32}(), {closure#8}(), {closure#9}()
+Nodes (7): {closure#1}(), {closure#14}(), {closure#28}(), {closure#31}(), {closure#32}(), {closure#8}(), {closure#9}()
 
 ### Community 1 - ".record"
-Cohesion: 0.03
-Nodes (47): {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}(), {closure#1}(), {closure#2}() (+39 more)
+Cohesion: 0.06
+Nodes (47): Completion, {closure#6}(), {closure#7}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}() (+39 more)
 
 ### Community 2 - "AuditRecorder"
 Cohesion: 0.04
-Nodes (19): CompletionWindow, Verifier, ReferenceDataController, Settings, Acr, {closure#2}(), CreditLedger, ProposalChecker (+11 more)
+Nodes (25): CompletionWindow, Verifier, Settings, SettingsController, Acr, CreditLedger, ProposalChecker, UserAdminController (+17 more)
 
 ### Community 3 - "ConfigNamespace"
 Cohesion: 0.01
-Nodes (77): Acrobat, Acrobat7, AddSilentPrint, AdjustData, AdobeExtensionLevel, Agent, AlwaysEmbed, Attributes (+69 more)
+Nodes (83): Acrobat, Acrobat7, AddSilentPrint, AddViewerPreferences, AdjustData, Agent, AlwaysEmbed, AutoSave (+75 more)
 
 ### Community 4 - "User"
-Cohesion: 0.08
-Nodes (8): User, AccessHandoff, {closure#1}(), {closure#1}(), {closure#22}(), TaskController, DemoProposalsSeeder, DemoResultsSeeder
+Cohesion: 0.06
+Nodes (13): User, AccessHandoff, {closure#1}(), StubSignInController, {closure#1}(), {closure#22}(), TaskController, POST /role/switch() (+5 more)
 
 ### Community 5 - "TemplateNamespace"
 Cohesion: 0.04
-Nodes (14): AppearanceFilter, Break, Calculate, Comb, Desc, Encoding, Event, Extras (+6 more)
+Nodes (17): Barcode, Bookend, Break, Certificate, Encoding, Encryption, ExObject, Handler (+9 more)
 
 ### Community 6 - "checkAndRepair"
-Cohesion: 0.11
-Nodes (22): adjustMapping(), adjustWidths(), checkAndRepair(), readNameTable(), readTableEntry(), readTables(), sanitizeGlyph(), convert() (+14 more)
+Cohesion: 0.09
+Nodes (23): adjustMapping(), adjustWidths(), checkAndRepair(), readNameTable(), readTableEntry(), readTables(), sanitizeGlyph(), convert() (+15 more)
 
 ### Community 7 - "pdf.worker.min.js"
 Cohesion: 0.01
-Nodes (85): #a(), ADBE_JSConsole, ADBE_JSDebugger, addChildren(), addHex(), _addNamespacePrefix(), applyTransform(), BaseException() (+77 more)
+Nodes (88): #a(), ADBE_JSConsole, ADBE_JSDebugger, addChildren(), addHex(), _addNamespacePrefix(), applyTransform(), BaseException() (+80 more)
 
 ### Community 8 - "QualityTest.php"
 Cohesion: 0.15
@@ -658,7 +652,7 @@ Nodes (27): {closure#1}(), {closure#7}(), assertPlainLanguageClean(), {closure#2
 
 ### Community 9 - "pdf.min.js"
 Cohesion: 0.02
-Nodes (54): addNativeFontFace(), applyTransform(), BaseException(), bind(), bytesToString(), CMYK_HTML(), CMYK_RGB(), composeSMask() (+46 more)
+Nodes (58): addNativeFontFace(), applyTransform(), BaseException(), bind(), bytesToString(), CMYK_HTML(), CMYK_RGB(), composeSMask() (+50 more)
 
 ### Community 10 - "Unbundled Micro-Credential (UMC)"
 Cohesion: 0.18
@@ -669,40 +663,40 @@ Cohesion: 0.12
 Nodes (22): Academic Bank of Credit (ABC), Appendix F: ACR, ABC, Credit Accumulation and Transfer Record Template, Appendix G: Stackable Degree Pathway Mapping Matrix, MC Offering Approval, Body of Knowledge, Credit Accumulation, Credit Status: Available, Credit Status: Provisionally Redeemed (+14 more)
 
 ### Community 12 - "ExclGroup"
-Cohesion: 0.05
-Nodes (17): applyAssist(), BreakAfter, BreakBefore, Caption, CheckButton, Draw, Field, getBorderDims() (+9 more)
+Cohesion: 0.10
+Nodes (11): applyAssist(), BreakAfter, BreakBefore, getBorderDims(), handleBreak(), handleOverflow(), Overflow, setFirstUnsplittable() (+3 more)
 
 ### Community 13 - "AnnotationElement"
 Cohesion: 0.04
-Nodes (19): AnnotationElement, AnnotationElementFactory, CaretAnnotationElement, CircleAnnotationElement, FileAttachmentAnnotationElement, FreeTextAnnotationElement, getRectDims(), HighlightAnnotationElement (+11 more)
+Nodes (20): AnnotationElement, AnnotationElementFactory, CaretAnnotationElement, CircleAnnotationElement, FileAttachmentAnnotationElement, FreeTextAnnotationElement, getRectDims(), HighlightAnnotationElement (+12 more)
 
 ### Community 14 - "web.php"
 Cohesion: 0.10
-Nodes (5): StubSignInController, AuditController, {closure#2}(), POST /role/switch(), B.5. Post-Login Redirects
+Nodes (4): {closure#2}(), ReferenceDataController, AuditController, {closure#2}()
 
 ### Community 15 - "Credential Signing Code"
-Cohesion: 0.08
-Nodes (27): Jwt, {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#17}() (+19 more)
+Cohesion: 0.07
+Nodes (29): Jwt, {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#17}() (+21 more)
 
 ### Community 16 - "UCreds CSV Template Code"
-Cohesion: 0.14
-Nodes (46): {closure#10}(), {closure#7}(), {closure#2}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}() (+38 more)
+Cohesion: 0.13
+Nodes (49): Template, {closure#3}(), {closure#10}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#2}(), {closure#10}() (+41 more)
 
 ### Community 17 - "LocaleSetNamespace"
 Cohesion: 0.03
 Nodes (24): CalendarSymbols, CurrencySymbol, CurrencySymbols, DatePattern, DatePatterns, DateTimeSymbols, Day, DayNames (+16 more)
 
-### Community 18 - "Illuminate\Database\Seeder"
-Cohesion: 0.11
-Nodes (13): ComprehensiveTestingSeeder, DemoOfferingsSeeder, DemoPathwaySeeder, DemoQualitySeeder, DemoScenarioSeeder, DemoTransferSeeder, Priority 4 — Bilingual Parity, Demo Seeders & Documentation Hygiene, Phase 7: Bilingual EN/BM Parity, Demo Seeders, Docs & Independent Re-Audit (+5 more)
+### Community 18 - "Illuminate\Support\Facades\DB"
+Cohesion: 0.05
+Nodes (20): {closure#1}(), ComprehensiveTestingSeeder, DemoCreditBankSeeder, DemoOfferingsSeeder, DemoPathwaySeeder, DemoProposalsSeeder, DemoQualitySeeder, DemoResultsSeeder (+12 more)
 
 ### Community 19 - "Composer Dependencies"
 Cohesion: 0.04
 Nodes (48): pestphp/pest-plugin, php-http/discovery, autoload, autoload-dev, psr-4, psr-4, config, allow-plugins (+40 more)
 
 ### Community 21 - "Pathway Tests"
-Cohesion: 0.20
-Nodes (28): applied(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+20 more)
+Cohesion: 0.21
+Nodes (28): applied(), bits(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}() (+20 more)
 
 ### Community 22 - "UCreds and Architecture Assumptions"
 Cohesion: 0.05
@@ -714,11 +708,15 @@ Nodes (49): accept(), buildComponentData(), buildHuffmanTable(), CFF, CFFCharset
 
 ### Community 24 - "constructor"
 Cohesion: 0.06
-Nodes (40): add(), addPdfFont(), _addPixels(), _addPixelsNeg(), amendFallbackToUnicode(), applyStandardFontGlyphMap(), buildToFontChar(), constructor() (+32 more)
+Nodes (34): add(), addPdfFont(), _addPixels(), _addPixelsNeg(), amendFallbackToUnicode(), applyStandardFontGlyphMap(), buildToFontChar(), byteIn() (+26 more)
+
+### Community 25 - "Illuminate\Support\Facades\Route"
+Cohesion: 0.05
+Nodes (4): GET /my-credit(), GET /my-credit/{id}(), GET /proposals(), GET /my-results/{id}()
 
 ### Community 26 - "Credit Bank Tests"
-Cohesion: 0.11
-Nodes (23): {closure#4}(), {closure#5}(), {closure#6}(), {closure#9}(), amirAcr(), {closure#10}(), {closure#12}(), {closure#13}() (+15 more)
+Cohesion: 0.10
+Nodes (24): {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#9}(), amirAcr(), {closure#10}(), {closure#12}() (+16 more)
 
 ### Community 27 - "ExclGroup"
 Cohesion: 0.10
@@ -730,35 +728,35 @@ Nodes (62): addFontStyle(), beginText(), clip(), closeEOFillStroke(), closeFillS
 
 ### Community 29 - "Templates"
 Cohesion: 0.05
-Nodes (12): {closure#1}(), TemplateController, Templates, {closure#5}(), {closure#6}(), {closure#7}(), {closure#1}(), IssueCredential (+4 more)
+Nodes (13): {closure#1}(), TemplateController, {closure#3}(), Templates, {closure#6}(), {closure#7}(), {closure#8}(), {closure#1}() (+5 more)
 
 ### Community 30 - "RACI Matrix (MC Lifecycle)"
 Cohesion: 0.18
 Nodes (12): Faculty / PTj Level Governance, General Function Matrix (Table 2), MC Governance Structure, Operations and Support Level, Pusat Tanggungjawab (PTj), RACI Matrix (MC Lifecycle), P2 PTj / Faculty, P5 Platform / Technical Support (+4 more)
 
 ### Community 31 - ".i"
-Cohesion: 0.04
-Nodes (24): ConnectionSet, ConnectionSetNamespace, #E(), EffectiveInputPolicy, EffectiveOutputPolicy, getMeasurement(), #N(), Operation (+16 more)
+Cohesion: 0.05
+Nodes (19): ConnectionSet, ConnectionSetNamespace, EffectiveInputPolicy, EffectiveOutputPolicy, getMeasurement(), Operation, parseExpression(), RootElement (+11 more)
 
 ### Community 32 - "RecordsTest.php"
-Cohesion: 0.13
-Nodes (18): {closure#19}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+10 more)
+Cohesion: 0.15
+Nodes (14): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#17}(), {closure#2}(), {closure#3}() (+6 more)
 
-### Community 33 - "UserAdminController"
-Cohesion: 0.03
-Nodes (64): {closure#1}(), SettingsController, UserAdminController, ForbiddenClaims, 1. Guide Roles (Appendix H2, p. 115) vs Actual System Roles (`app/app/Modules/Identity/Role.php`), 1. Seeded / Demo Data Violations (`mcms_demo` & Seeders), 2. Appendix H3 Lifecycle RACI Comparison (18 Activities, p. 116), 2. Documentation & Prior Audit Reports That Overclaim Compliance (+56 more)
+### Community 33 - "Independent Compliance Audit Report — UTeM MCMS (MC-ABC System)"
+Cohesion: 0.05
+Nodes (33): ForbiddenClaims, 1. Guide Roles (Appendix H2, p. 115) vs Actual System Roles (`app/app/Modules/Identity/Role.php`), 1. Seeded / Demo Data Violations (`mcms_demo` & Seeders), 2. Appendix H3 Lifecycle RACI Comparison (18 Activities, p. 116), 2. Documentation & Prior Audit Reports That Overclaim Compliance, Audit Limits, Audit Methodology, b. Method and Limits (+25 more)
 
 ### Community 34 - "newCohort"
-Cohesion: 0.11
-Nodes (40): {closure#29}(), {closure#9}(), {closure#4}(), answerAll(), approvedOwn(), {closure#10}(), {closure#11}(), {closure#12}() (+32 more)
+Cohesion: 0.09
+Nodes (44): {closure#29}(), {closure#9}(), {closure#4}(), answerAll(), approvedOwn(), {closure#10}(), {closure#11}(), {closure#12}() (+36 more)
 
 ### Community 36 - "Enrolment Tests"
-Cohesion: 0.19
-Nodes (32): {closure#2}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+24 more)
+Cohesion: 0.16
+Nodes (34): {closure#2}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+26 more)
 
 ### Community 37 - "Increment 1.1 Tests"
-Cohesion: 0.11
-Nodes (30): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#17}() (+22 more)
+Cohesion: 0.10
+Nodes (34): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#17}() (+26 more)
 
 ### Community 38 - "Curriculum Migration"
 Cohesion: 0.05
@@ -766,31 +764,31 @@ Nodes (49): {closure#1}(), {closure#10}(), {closure#11}(), {closure#2}(), {closu
 
 ### Community 39 - "Category Rules"
 Cohesion: 0.08
-Nodes (42): CategoryRules, {closure#5}(), endorsedSecond(), blocking(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}() (+34 more)
+Nodes (42): CategoryRules, {closure#5}(), blocking(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}() (+34 more)
 
 ### Community 40 - "QualityReviewController.php"
-Cohesion: 0.08
-Nodes (5): {closure#14}(), {closure#15}(), {closure#4}(), QualityReviewController, C-07. Live COI Bypass, Lecturer Self-Approval, Cross-PTj Disclosure & Audit-Log Trigger Backdoor
+Cohesion: 0.10
+Nodes (3): {closure#1}(), {closure#15}(), {closure#4}()
 
 ### Community 41 - "Approval Tests"
-Cohesion: 0.16
-Nodes (28): assign(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+20 more)
+Cohesion: 0.15
+Nodes (29): assign(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+21 more)
 
 ### Community 42 - "SRS Method Decisions"
 Cohesion: 0.06
 Nodes (39): 3.3 AI-Driven Matching System, Appendix A: Analysis Models (context, component, process flow, ERD, use case diagrams), Appendix B: Issues List, 3.7 Content Management, Example SRS: AI-Driven Job Matching Platform for Palestine v1.0 (format reference), Document Control Table and Disclaimer, Document Conventions: SHALL=Phase 1, SHOULD=Phase 2, MAY=Phase 3+, TBD, Note, Employers (+31 more)
 
 ### Community 44 - "Completion Tests"
-Cohesion: 0.12
-Nodes (30): {closure#8}(), {closure#2}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}() (+22 more)
+Cohesion: 0.13
+Nodes (27): {closure#2}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#19}() (+19 more)
 
 ### Community 45 - "UTeM Achievement Records Guide"
 Cohesion: 0.21
 Nodes (14): UTeM MC Learning Achievement Record, Academic Credit Record (ACR), Appendix E: Digital Badge, Certificate and Digital Credential Specification, Appendix H: Governance, RACI and Records Management Matrix, Audit Trail, Certificate (Sijil), Certification and Recognition, Credential Verification Mechanism (+6 more)
 
 ### Community 46 - "User"
-Cohesion: 0.06
-Nodes (59): allDomains(), amirAcr(), answerAll(), approvedV1(), approveV2(), assign(), cohort(), completeUmc() (+51 more)
+Cohesion: 0.05
+Nodes (85): {closure#10}(), {closure#11}(), {closure#12}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}() (+77 more)
 
 ### Community 49 - "AESBaseCipher"
 Cohesion: 0.06
@@ -800,29 +798,25 @@ Nodes (10): AES128Cipher, AES256Cipher, AESBaseCipher, ARCFourCipher, calculateS
 Cohesion: 0.05
 Nodes (9): BooleanElement, DateElement, DateTime, Decimal, Float, Integer, Text, Time (+1 more)
 
-### Community 54 - ".route"
-Cohesion: 0.08
-Nodes (5): {closure#12}(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}()
+### Community 54 - "TransferController"
+Cohesion: 0.07
+Nodes (18): {closure#3}(), TransferController, C-01. Fabricated Official Printouts, Signatory Titles, Dates, Arithmetic & Cryptographic Proofs, C-02. Revoked Credential PII & JWT Download Bypass + False Cryptographic Integrity Badges + Credit/Category Misrepresentation, C-03. Stackable Degree Awarded Without Completing Mandatory Remaining Courses or Redeeming Credits, C-04. Quality Verification (QV) Forgery, Material-Change Carryover & Suspended-QV ACR Generation, C-05. Credit Transfer Enforcement Failures (Warning-Only Caps & Non-Transferable Courses, Broken F7, Partial Approval Bug, Dead Re-Evaluation), C-06. Assessment Integrity Bypass, Failed-Learner Certification Loophole & Modular UMC Breakdown (+10 more)
 
-### Community 55 - "Illuminate\Http\Request"
-Cohesion: 0.04
-Nodes (20): CompletionController, UiLanguage, UiTheme, EnsureRole, IdleTimeout, SearchController, NotificationController, OfferingController (+12 more)
+### Community 55 - "PathwayController"
+Cohesion: 0.12
+Nodes (3): PathwayController, {closure#5}(), {closure#6}()
 
 ### Community 56 - "Monitoring Tests"
 Cohesion: 0.16
 Nodes (23): allDomains(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#17}() (+15 more)
 
 ### Community 58 - "create"
-Cohesion: 0.09
-Nodes (20): CaretAnnotation, CircleAnnotation, create(), FileAttachmentAnnotation, _getPageIndex(), getPdfColorArray(), getQuadPoints(), HighlightAnnotation (+12 more)
-
-### Community 59 - "Illuminate\Database\Seeder"
-Cohesion: 0.10
-Nodes (6): DegreeCurriculumSampleSeeder, DemoCreditBankSeeder, SamcLifecycleDemoSeeder, ThreeCategoryDraftProposalsSeeder, UcredsReferenceSeeder, {closure#4}()
+Cohesion: 0.06
+Nodes (25): CaretAnnotation, CircleAnnotation, create(), FileAttachmentAnnotation, FreeTextAnnotation, generateImages(), _getPageIndex(), getPdfColorArray() (+17 more)
 
 ### Community 60 - "Compliance Remediation Task Checklist — UTeM MCMS"
-Cohesion: 0.10
-Nodes (19): Checkpoint 1: After Tasks 1–5, Checkpoint 4: After Tasks 15–17, Checkpoint 6: After Tasks 23–27, Compliance Remediation Task Checklist — UTeM MCMS, Phase 1: Emergency Security, Verification & Official Printout Fabrications, Phase 4: Enrolment, Assessment, Completion & Modular UMC, Phase 6: Complete Official Appendices A, B, C, D, E, G Forms & Printables, Task 15: Replace fake pre-registration checks & enforce `eligible_groups` on enrolment (+11 more)
+Cohesion: 0.11
+Nodes (17): Checkpoint 1: After Tasks 1–5, Checkpoint 2: After Tasks 6–9, Checkpoint 4: After Tasks 15–17, Compliance Remediation Task Checklist — UTeM MCMS, Phase 1: Emergency Security, Verification & Official Printout Fabrications, Phase 2: Role / RACI Separation & Governance Hardening (Appendix H), Phase 4: Enrolment, Assessment, Completion & Modular UMC, Task 15: Replace fake pre-registration checks & enforce `eligible_groups` on enrolment (+9 more)
 
 ### Community 61 - "approvedV1()"
 Cohesion: 0.20
@@ -833,8 +827,8 @@ Cohesion: 0.16
 Nodes (12): button-primary (+ pressed blue-80), button-secondary / tertiary / ghost / danger, cta-banner (full-width navy panel), Navy state ramp (blue-60 #2e3d94, blue-80 #121a45, blue-hover #18225a), product-tab / product-tab-selected (2px primary underline), Radius scale (none 0, xs 2, sm 4, md 6, lg 8, pill 9999), IBM Blue #0f62fe (blue-60 #0043ce, blue-80 #002d9c), Bottom-rule form input demo (focused/error underline) (+4 more)
 
 ### Community 64 - "ariaLabel"
-Cohesion: 0.16
-Nodes (5): ariaLabel(), ChoiceList, DateTimeEdit, isRequired(), NumericEdit
+Cohesion: 0.10
+Nodes (7): ariaLabel(), CheckButton, ChoiceList, DateTimeEdit, isRequired(), NumericEdit, TextEdit
 
 ### Community 65 - "Illuminate\Support\Facades\Schema"
 Cohesion: 0.06
@@ -846,15 +840,15 @@ Nodes (11): B, I, Li, mapStyle(), Ol, Span, Sub, Sup (+3 more)
 
 ### Community 67 - "PDFNetworkStreamFullRequestReader"
 Cohesion: 0.06
-Nodes (5): BaseFullReader, getFullReader(), PDFDataTransportStreamReader, PDFNetworkStreamFullRequestReader, PDFNodeStreamFsFullReader
+Nodes (5): BaseFullReader, getFullReader(), PDFDataTransportStreamReader, PDFNetworkStreamFullRequestReader, PDFNodeStreamFullReader
 
-### Community 69 - "PDFFetchStreamReader"
-Cohesion: 0.09
-Nodes (10): BaseStandardFontDataFactory, createFetchOptions(), createHeaders(), DOMCMapReaderFactory, DOMStandardFontDataFactory, fetchData(), isValidFetchUrl(), NodeCMapReaderFactory (+2 more)
+### Community 69 - "NetworkManager"
+Cohesion: 0.07
+Nodes (7): BaseStandardFontDataFactory, createFetchOptions(), createHeaders(), getArrayBuffer(), NetworkManager, PDFFetchStreamRangeReader, PDFFetchStreamReader
 
 ### Community 70 - "Role"
-Cohesion: 0.04
-Nodes (33): {closure#14}(), {closure#15}(), {closure#16}(), {closure#3}(), {closure#4}(), {closure#6}(), AuthorityLevel, AbcDeposit (+25 more)
+Cohesion: 0.09
+Nodes (16): {closure#3}(), Role, AbcDepositor, AcademicAuthority, CodlAdmin, DeputyDean, IndustryExpert, Lecturer (+8 more)
 
 ### Community 72 - "OperatorList"
 Cohesion: 0.07
@@ -864,17 +858,17 @@ Nodes (4): NullOptimizer, OperatorList, QueueOptimizer, Template
 Cohesion: 0.07
 Nodes (27): Known gaps (no data tables/breadcrumbs, no dark theme, IBM-sourced), Border Radius Scale, Brand & Accent, Breakpoints, Collapsing Strategy, Colors, Decorative Depth, Do (+19 more)
 
+### Community 76 - "EvaluationController.php"
+Cohesion: 0.09
+Nodes (8): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#7}(), {closure#12}(), {closure#10}()
+
 ### Community 77 - "Illuminate\Http\Request"
-Cohesion: 0.14
-Nodes (5): {closure#2}(), {closure#3}(), CqiController, Indicators, {closure#1}()
+Cohesion: 0.07
+Nodes (6): CompletionController, ReviewController, SearchController, CqiController, Indicators, NotificationController
 
 ### Community 78 - "Garis Panduan Micro-Credential UTeM v1.0"
 Cohesion: 0.13
 Nodes (21): Appendix A: MC Development and Approval Template, Appendix C: QA, Monitoring and CQI Template, Appendix D: QV Evidence List for SAMC, CODL (UTeM), Continuous Quality Improvement (CQI), Garis Panduan Micro-Credential UTeM v1.0, Material Change (Perubahan Signifikan), Malaysian Qualifications Agency (MQA) (+13 more)
-
-### Community 79 - "Annotation"
-Cohesion: 0.13
-Nodes (3): Annotation, getRgbColor(), PopupAnnotation
 
 ### Community 80 - "JpxError"
 Cohesion: 0.09
@@ -885,24 +879,20 @@ Cohesion: 0.12
 Nodes (3): CFFCompiler, CFFIndex, CFFOffsetTracker
 
 ### Community 84 - "WidgetAnnotationElement"
-Cohesion: 0.13
-Nodes (6): CheckboxWidgetAnnotationElement, ChoiceWidgetAnnotationElement, RadioButtonWidgetAnnotationElement, SignatureWidgetAnnotationElement, TextWidgetAnnotationElement, WidgetAnnotationElement
+Cohesion: 0.14
+Nodes (5): CheckboxWidgetAnnotationElement, ChoiceWidgetAnnotationElement, RadioButtonWidgetAnnotationElement, TextWidgetAnnotationElement, WidgetAnnotationElement
 
 ### Community 85 - ".a"
-Cohesion: 0.09
-Nodes (7): DOMFilterFactory, DOMSVGFactory, getRGB(), setVisibility(), getKeyword(), handleSetFont(), xfaFactory()
+Cohesion: 0.11
+Nodes (10): appendText(), DOMFilterFactory, DOMSVGFactory, getCtx(), getRGB(), layout(), setVisibility(), TextLayerRenderTask (+2 more)
 
 ### Community 86 - "constructor"
-Cohesion: 0.09
-Nodes (11): constructor(), #de(), NetworkManager, _onProgressiveDone(), _onReceiveData(), OptionalContentGroup, #pe(), sendWithStream() (+3 more)
+Cohesion: 0.08
+Nodes (13): constructor(), #de(), getHash(), hasInitialVisibility(), _onProgressiveDone(), _onReceiveData(), OptionalContentGroup, PDFNetworkStreamRangeRequestReader (+5 more)
 
 ### Community 87 - "ResultsController.php"
-Cohesion: 0.03
-Nodes (26): Completion, {closure#1}(), {closure#4}(), {closure#6}(), {closure#7}(), CompletionConfirmed, {closure#1}(), {closure#13}() (+18 more)
-
-### Community 88 - "DatabaseSeeder"
-Cohesion: 0.06
-Nodes (8): DatabaseSeeder, {closure#2}(), {closure#3}(), {closure#2}(), {closure#3}(), {closure#5}(), {closure#6}(), {closure#5}()
+Cohesion: 0.08
+Nodes (5): {closure#1}(), {closure#14}(), {closure#27}(), {closure#6}(), {closure#33}()
 
 ### Community 89 - "FoundationTest.php"
 Cohesion: 0.16
@@ -911,10 +901,6 @@ Nodes (7): {closure#3}(), {closure#4}(), {closure#6}(), {closure#7}(), {closure#
 ### Community 92 - "Subform"
 Cohesion: 0.07
 Nodes (4): Area, getContainedChildren(), Subform, SubformSet
-
-### Community 93 - "WidgetAnnotation"
-Cohesion: 0.14
-Nodes (3): ChoiceWidgetAnnotation, TextWidgetAnnotation, WidgetAnnotation
 
 ### Community 94 - "Parser"
 Cohesion: 0.17
@@ -928,13 +914,17 @@ Nodes (12): {closure#1}(), {closure#3}(), {closure#5}(), {closure#8}(), {closure
 Cohesion: 0.06
 Nodes (29): npx @google/design.md lint, HP badges and pill category-tab / faq-row, Bloom (coral/rose/deep/wine) and Storm (mist/sea/deep) accent families, Border Radius Scale, Dark ink slabs (promo-strip-dark, help-band-dark, footer-dark), Decorative Depth, Do, Do's and Don'ts (+21 more)
 
-### Community 97 - "userZulkifli"
-Cohesion: 0.17
-Nodes (17): {closure#7}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#1}() (+9 more)
+### Community 97 - "UcredsController.php"
+Cohesion: 0.12
+Nodes (4): {closure#6}(), {closure#7}(), {closure#8}(), UcredsController
 
 ### Community 98 - "Table4SimExportService.php"
 Cohesion: 0.09
 Nodes (9): {closure#2}(), {closure#10}(), {closure#16}(), {closure#19}(), {closure#20}(), {closure#7}(), {closure#8}(), {closure#9}() (+1 more)
+
+### Community 99 - "Closure"
+Cohesion: 0.12
+Nodes (7): UiLanguage, UiTheme, EnsureRole, IdleTimeout, {closure#1}(), {closure#2}(), {closure#3}()
 
 ### Community 100 - "MCMS handover (written 29 October 2026)"
 Cohesion: 0.06
@@ -949,15 +939,15 @@ Cohesion: 0.07
 Nodes (29): 1. Sitemap of Public Area and Sign-In Flow, 2.1. Public Landing (`public/home.html`), 2.2. Micro-Credential Catalogue (`public/catalogue.html` & `catalogue-empty.html`), 2.3. Offering Detail (`public/offering.html`), 2.4. Degree Pathways Explorer (`public/pathways.html` & `pathway-print.html`), 2.5. Recognition Stages & How It Works (`public/how-it-works.html`), 2.6. Frequently Asked Questions (`public/faq.html`), 2.7. Credential Verification Hub (`public/verify.html`) (+21 more)
 
 ### Community 103 - "Illuminate\Support\Facades\DB"
-Cohesion: 0.02
-Nodes (11): Controller, {closure#1}(), Tasks, {closure#3}(), {closure#20}(), {closure#4}(), {closure#3}(), {closure#6}() (+3 more)
+Cohesion: 0.03
+Nodes (8): {closure#1}(), Tasks, {closure#2}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#3}(), {closure#4}()
 
 ### Community 104 - "CredentialController"
-Cohesion: 0.06
-Nodes (4): CredentialController, CredentialUrl, Qr, VerifyController
+Cohesion: 0.11
+Nodes (3): CredentialController, CredentialUrl, Qr
 
-### Community 106 - "AmirulLifecycleSeeder.php"
-Cohesion: 0.05
+### Community 106 - "Nov26BusinessRulesTest.php"
+Cohesion: 0.20
 Nodes (3): CodlAnalytics, {closure#5}(), {closure#6}()
 
 ### Community 108 - "EmailAdapter"
@@ -966,14 +956,14 @@ Nodes (7): EmailAdapter, SmtpEmailAdapter, StubEmailAdapter, AppServiceProvider,
 
 ### Community 109 - ".route"
 Cohesion: 0.05
-Nodes (14): ApprovalController, ReviewController, {closure#1}(), {closure#2}(), {closure#3}(), {closure#2}(), {closure#4}(), {closure#5}() (+6 more)
+Nodes (16): ApprovalController, SltCalculator, {closure#12}(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#8}() (+8 more)
 
 ### Community 110 - "@playwright/test"
-Cohesion: 0.25
+Cohesion: 0.18
 Nodes (5): @playwright/test@^1.64.1, env, env, [who, out, ...paths], @playwright/test
 
 ### Community 111 - "IntegrationHub"
-Cohesion: 0.16
+Cohesion: 0.12
 Nodes (4): AdapterController, {closure#1}(), {closure#2}(), IntegrationHub
 
 ### Community 112 - "PDFWorker"
@@ -997,19 +987,19 @@ Cohesion: 0.12
 Nodes (17): Academic Review, Appendix B: Implementation Readiness and Participant Records Checklist, Assessment (Pentaksiran), Assessment Integrity and Identity Verification, Content Development, Delivery Modes (Face-to-face/Online/Blended), MC Design, MC Development Process (+9 more)
 
 ### Community 118 - "KeyStore"
-Cohesion: 0.18
-Nodes (4): KeyStore, {closure#1}(), WalkthroughDemoSeeder, {closure#2}()
+Cohesion: 0.22
+Nodes (4): KeyStore, WalkthroughDemoSeeder, {closure#19}(), {closure#2}()
 
 ### Community 122 - "parseCMap"
-Cohesion: 0.22
-Nodes (15): createBuiltInCMap(), expectInt(), expectString(), extendCMap(), getUint16(), getUint32(), parseBfChar(), parseBfRange() (+7 more)
+Cohesion: 0.24
+Nodes (14): createBuiltInCMap(), expectInt(), expectString(), extendCMap(), getUint32(), parseBfChar(), parseBfRange(), parseCidChar() (+6 more)
 
 ### Community 123 - "package.json"
-Cohesion: 0.21
-Nodes (12): devDependencies, concurrently@^9.0.1, @fontsource/ibm-plex-mono@^5.3.0, @fontsource/ibm-plex-sans@^5.3.0, tailwindcss@^4.0.0, private, $schema, type (+4 more)
+Cohesion: 0.15
+Nodes (18): devDependencies, concurrently@^9.0.1, @fontsource/ibm-plex-mono@^5.3.0, @fontsource/ibm-plex-sans@^5.3.0, laravel-vite-plugin@^2.0.0, tailwindcss@^4.0.0, @tailwindcss/vite@^4.0.0, vite@^7.0.7 (+10 more)
 
 ### Community 124 - "mcms.js"
-Cohesion: 0.06
+Cohesion: 0.05
 Nodes (66): attachAutoDismiss(), autoFilterForms(), cleanQueryString(), doFilter(), cellRaw(), detectColType(), dirLabels(), enhance() (+58 more)
 
 ### Community 127 - "2026_10_28_000002_foundation_more.php"
@@ -1017,16 +1007,16 @@ Cohesion: 0.18
 Nodes (8): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}()
 
 ### Community 128 - "PathwayTest.php"
-Cohesion: 0.18
-Nodes (23): Plans, {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+15 more)
+Cohesion: 0.23
+Nodes (21): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#2}() (+13 more)
 
 ### Community 132 - "CompositeGlyph"
 Cohesion: 0.06
 Nodes (10): charsToGlyphs(), _charToGlyph(), CompositeGlyph, Contour, convertCidString(), Glyph, GlyphHeader, SimpleGlyph (+2 more)
 
 ### Community 133 - ".get"
-Cohesion: 0.07
-Nodes (11): {closure#12}(), {closure#13}(), {closure#15}(), {closure#2}(), {closure#3}(), {closure#7}(), ProposalController, SltCalculator (+3 more)
+Cohesion: 0.06
+Nodes (7): {closure#1}(), {closure#12}(), {closure#15}(), {closure#2}(), {closure#3}(), {closure#7}(), ProposalController
 
 ### Community 134 - "2026_10_28_000001_foundation_tables.php"
 Cohesion: 0.20
@@ -1045,12 +1035,12 @@ Cohesion: 0.20
 Nodes (7): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}()
 
 ### Community 138 - "LearnerMcHubService.php"
-Cohesion: 0.10
+Cohesion: 0.05
 Nodes (4): LearnerMcController, {closure#1}(), LearnerMcHubService, GET /enrolments/{id}()
 
-### Community 139 - "vite.config.js"
-Cohesion: 0.29
-Nodes (6): laravel-vite-plugin@^2.0.0, @tailwindcss/vite@^4.0.0, vite@^7.0.7, laravel-vite-plugin, @tailwindcss/vite, vite
+### Community 139 - "CreditBankController"
+Cohesion: 0.16
+Nodes (7): CreditBankController, a. Executive Summary, Overall Compliance Score, Score Summary per Chapter and per Appendix (Mandatory `SYS-*`), Top 10 Critical Findings, Phase 1: Emergency Security, Verification & Official Printout Fabrications, Task 5: Restore F5 Credit Ledger disclaimer, fix `ledger()` accounting & remove student-screen MCE/MQF leaks
 
 ### Community 140 - "Consistency review 27 Oct 2026"
 Cohesion: 1.00
@@ -1064,21 +1054,17 @@ Nodes (10): IBM Plex Sans (single family, SIL OFL), product-card and hero-card, 
 Cohesion: 0.12
 Nodes (15): Elevation levels (flat, hairline, surface lift, focus ring) — no drop shadows, feature-card / feature-card-elevated, HP cards (card-product, pricing-tier, customer-story, article-tile, category-icon, hero-promo), chevron-decoration (blue slashes echoing HP wordmark), HP Electric Blue #024ad8 (+ bright #296ef9, deep #0e3191, soft #c9e0fc), Elevation with Soft Lift and Floating Modal shadows, Hero with skewed ::before/::after chevrons, HP design preview page (+7 more)
 
-### Community 143 - "ResultsController"
-Cohesion: 0.16
-Nodes (4): {closure#17}(), ResultsController, C-06. Assessment Integrity Bypass, Failed-Learner Certification Loophole & Modular UMC Breakdown, Phase 4: Enrolment, Assessment, Completion & Modular UMC
-
-### Community 145 - "TextLayerRenderTask"
-Cohesion: 0.24
-Nodes (4): appendText(), getCtx(), layout(), TextLayerRenderTask
+### Community 145 - "getToken"
+Cohesion: 0.14
+Nodes (14): decrypt(), extractFontHeader(), extractFontProgram(), getNumber(), getToken(), isSpecial(), nextChar(), PostScriptToken (+6 more)
 
 ### Community 146 - "DemoClockTest.php"
 Cohesion: 0.13
 Nodes (3): DemoClock, DemoClockController, {closure#3}()
 
 ### Community 147 - "EvaluationController"
-Cohesion: 0.05
-Nodes (8): {closure#11}(), EvaluationController, {closure#10}(), {closure#3}(), {closure#9}(), TransferController, Transfers, {closure#8}()
+Cohesion: 0.14
+Nodes (4): {closure#11}(), EvaluationController, Transfers, {closure#8}()
 
 ### Community 148 - ".compose"
 Cohesion: 0.19
@@ -1087,6 +1073,10 @@ Nodes (4): drawImageAtIntegerCoords(), getImageSmoothingEnabled(), putBinaryImag
 ### Community 150 - "Transcript — Voice 261126_150852.m4a"
 Cohesion: 0.11
 Nodes (18): 10. Synchronous vs Asynchronous SLT Formula & Course Breakdown, 11. MMS Excel Template, Online vs Physical MC Delivery & Slide SLT Estimation, 12. MC Categories (UMC vs SAMC vs MCE), Credit-Based vs Topic-Based Modules, 13. CLO/LO Mapping, MQF Cluster (C3A Practical vs Knowledge) & Assessment Weighting, 14. Blended Learning Formula (40/40/20 = 32h Learning + 8h Assessment per Credit), 15. Module vs Whole Achievement, Readiness Checklist & Cross-Faculty Facilitators, 16. Dean Review Comments Flow, Micro-Credential Approval & Cohort / New Offering, 17. CODL Dashboard Analytics & UCreds Gradebook / MMS Auto-Import (+10 more)
+
+### Community 153 - "OfferingController"
+Cohesion: 0.16
+Nodes (7): OfferingController, Architecture Decisions, Dependency Graph, Implementation Plan: UTeM MCMS Full Guide Compliance Remediation, Open Questions Requiring Decision Before Execution, Overview, Risks and Mitigations
 
 ### Community 154 - "Illuminate\Database\Migrations\Migration"
 Cohesion: 0.06
@@ -1105,16 +1095,20 @@ Cohesion: 0.12
 Nodes (6): Ascii85Stream, AsciiHexStream, CCITTFaxStream, PredictorStream, readBlock(), RunLengthStream
 
 ### Community 159 - "RbacSecurityTest.php"
+Cohesion: 0.21
+Nodes (13): {closure#10}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}() (+5 more)
+
+### Community 160 - "EnrolmentController"
 Cohesion: 0.15
-Nodes (17): {closure#10}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#17}(), {closure#18}(), {closure#2}() (+9 more)
+Nodes (3): EnrolmentController, Enrolments, PaymentAdapter
 
 ### Community 162 - "XMLParserBase"
 Cohesion: 0.21
 Nodes (5): isWhitespace(), onText(), parseFromString(), XMLParserBase, skipWs()
 
 ### Community 163 - "Section A: Public Pages Inventory"
-Cohesion: 0.09
-Nodes (22): A.10. Credential Verification Result, A.1. Public Landing / Home, A.2. Public Course Catalogue & Search, A.3. Micro-Credential Offering Detail, A.4. Degree Pathways / Articulation Explorer, A.5. Printable Degree Pathway Advisory, A.6. How Credit Recognition Works, A.7. Frequently Asked Questions (FAQ) (+14 more)
+Cohesion: 0.08
+Nodes (23): A.10. Credential Verification Result, A.1. Public Landing / Home, A.2. Public Course Catalogue & Search, A.3. Micro-Credential Offering Detail, A.4. Degree Pathways / Articulation Explorer, A.5. Printable Degree Pathway Advisory, A.6. How Credit Recognition Works, A.7. Frequently Asked Questions (FAQ) (+15 more)
 
 ### Community 164 - "UTeM MCMS UI/UX v3 — Student Portal Design Plan"
 Cohesion: 0.12
@@ -1141,8 +1135,8 @@ Cohesion: 0.15
 Nodes (7): applyBoundingBox(), BaseShadingPattern, drawFigure(), drawTriangle(), DummyShadingPattern, MeshShadingPattern, RadialAxialShadingPattern
 
 ### Community 176 - "BaseRangeReader"
-Cohesion: 0.06
-Nodes (10): BaseRangeReader, createRequestOptions(), getArrayBuffer(), getRangeReader(), PDFDataTransportStreamRangeReader, PDFFetchStreamRangeReader, PDFNetworkStreamRangeRequestReader, PDFNodeStreamFsRangeReader (+2 more)
+Cohesion: 0.12
+Nodes (7): BaseRangeReader, createRequestOptions(), getRangeReader(), PDFDataTransportStreamRangeReader, PDFNodeStreamFsFullReader, PDFNodeStreamFsRangeReader, PDFNodeStreamRangeReader
 
 ### Community 180 - "scripts"
 Cohesion: 0.40
@@ -1197,8 +1191,8 @@ Cohesion: 0.19
 Nodes (13): bind(), _bindElement(), _bindItems(), _bindOccurrences(), _bindValue(), _createOccurrences(), createText(), _findDataByNameToConsume() (+5 more)
 
 ### Community 207 - "compileCharString"
-Cohesion: 0.11
-Nodes (12): compileCharString(), lineTo(), moveTo(), CompiledFont, compileGlyf(), getFloat214(), getInt16(), getInt8() (+4 more)
+Cohesion: 0.10
+Nodes (13): compileCharString(), lineTo(), moveTo(), CompiledFont, compileGlyf(), getFloat214(), getInt16(), getInt8() (+5 more)
 
 ### Community 208 - "Jbig2Error"
 Cohesion: 0.24
@@ -1232,17 +1226,17 @@ Nodes (5): MeshStreamReader, parseTilePackets(), readCodingpasses(), skipBytes()
 Cohesion: 0.27
 Nodes (4): decodeBitmap(), decodeMMRBitmap(), DecodingContext, SimpleSegmentVisitor
 
-### Community 345 - "AstNode"
-Cohesion: 0.17
-Nodes (4): AstArgument, AstMin, AstNode, AstVariableDefinition
+### Community 345 - "ExpressionBuilderVisitor"
+Cohesion: 0.08
+Nodes (12): AstArgument, AstBinaryOperation, AstLiteral, AstMin, AstNode, AstVariable, AstVariableDefinition, buildAddOperation() (+4 more)
 
 ### Community 348 - "PDFFunction"
-Cohesion: 0.30
-Nodes (3): PDFFunction, PostScriptCompiler, toNumberArray()
+Cohesion: 0.11
+Nodes (8): _cache(), createFromArray(), getCached(), PDFFunction, PostScriptCompiler, PostScriptEvaluator, PostScriptStack, toNumberArray()
 
-### Community 353 - ".compile"
-Cohesion: 0.29
-Nodes (6): AstBinaryOperation, AstLiteral, buildAddOperation(), buildMinOperation(), buildMulOperation(), buildSubOperation()
+### Community 353 - "CompletionController.php"
+Cohesion: 0.11
+Nodes (11): {closure#1}(), {closure#4}(), CompletionConfirmed, Architecture decisions (fixed for all writers; cite by ID), Check your work, Format (the document template; same as the SRS and PRD), ID scheme for this document, Modules (use these IDs and names everywhere) (+3 more)
 
 ### Community 357 - "SimpleDOMNode"
 Cohesion: 0.20
@@ -1251,10 +1245,6 @@ Nodes (3): onBeginElement(), onCdata(), SimpleDOMNode
 ### Community 359 - "2027_01_11_000001_records_reports.php"
 Cohesion: 0.20
 Nodes (7): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}()
-
-### Community 365 - "Illuminate\Support\Str"
-Cohesion: 0.12
-Nodes (3): {closure#2}(), ImportValidator, Template
 
 ### Community 366 - "2027_02_10_000012_complete_appendix_e_and_g.php"
 Cohesion: 0.22
@@ -1268,9 +1258,21 @@ Nodes (4): addNode(), addTopLevelNode(), StructElement, StructElementNode
 Cohesion: 0.25
 Nodes (4): BaseShading, DummyShading, parseShading(), RadialAxialShading
 
+### Community 376 - "User.php"
+Cohesion: 0.12
+Nodes (3): {closure#14}(), {closure#15}(), {closure#16}()
+
+### Community 377 - "Caption"
+Cohesion: 0.12
+Nodes (4): Caption, Draw, Field, _setValue()
+
+### Community 382 - "routes/pathways.php"
+Cohesion: 0.08
+Nodes (3): Controller, {closure#6}(), EquivalenceController
+
 ### Community 383 - "StudentDegreePlanTest.php"
-Cohesion: 0.39
-Nodes (8): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), createPublishedDegreePathway()
+Cohesion: 0.46
+Nodes (7): {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), createPublishedDegreePathway()
 
 ### Community 384 - "Components"
 Cohesion: 0.22
@@ -1279,6 +1281,10 @@ Nodes (9): Buttons, Cards & Containers, Components, Footer, Inputs & Forms, Navi
 ### Community 385 - "2. Interaction rules"
 Cohesion: 0.22
 Nodes (9): 2.1 Every control has a defined result, 2.2 Confirmation dialogs (ir-confirm), 2.3 Feedback, 2.4 Tables, 2.5 Shell, 2.6 Formats, 2.7 Status vocabulary (PRD 8.3, SRS state diagrams), 2.8 Accessibility and language (+1 more)
+
+### Community 391 - "AuthorityLevel"
+Cohesion: 0.14
+Nodes (11): {closure#4}(), {closure#6}(), AuthorityLevel, AbcDeposit, AcademicApproval, CredentialIssuance, LearnerOwnership, PlatformGovernance (+3 more)
 
 ### Community 392 - "2027_02_18_000004_assessment_type_and_clo_mlo_fields.php"
 Cohesion: 0.25
@@ -1380,6 +1386,10 @@ Nodes (7): Action Items, Developer / Prototype Updates (MCMS), Executive Summary
 Cohesion: 0.29
 Nodes (3): PaymentDeclined, StubPaymentAdapter, {closure#1}()
 
+### Community 452 - ".make"
+Cohesion: 0.25
+Nodes (4): {closure#2}(), {closure#4}(), {closure#5}(), {closure#7}()
+
 ### Community 453 - "2027_02_18_000002_table4_slt_and_odl_fields.php"
 Cohesion: 0.29
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
@@ -1404,13 +1414,13 @@ Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
 Cohesion: 0.33
 Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
 
-### Community 481 - "fetch"
-Cohesion: 0.22
-Nodes (7): fetch(), fetchAsync(), fetchCompressed(), fetchIfRef(), fetchIfRefAsync(), fetchUncompressed(), getEntry()
-
 ### Community 507 - "Typography"
 Cohesion: 0.40
 Nodes (5): Font Family, Hierarchy, Note on Font Substitutes, Principles, Typography
+
+### Community 529 - "Phase 6: Complete Official Appendices A, B, C, D, E, G Forms & Printables"
+Cohesion: 0.33
+Nodes (6): Checkpoint 6: After Tasks 23–27, Phase 6: Complete Official Appendices A, B, C, D, E, G Forms & Printables, Task 23: Rebuild Appendix A Proposal Printout (Sections A1–A10 + Nota Penting A), Task 24: Expand Appendix B Offering Readiness (B1–B8, 38 items + 10-row B5 + 3-role B8 + Nota B + Print), Task 25: Fix Appendix C Monitoring & CQI (`Indicators.php`, C1–C10 + Nota Penting C + Print), Task 26: Expand Appendix D SAMC QV Evidence Package (D1–D10, 42 items + 9 D8 + D9/D10 + Nota D)
 
 ## Ambiguous Edges - Review These
 - `Assessment Integrity and Identity Verification` → `QV Prerequisite: 1 Completed Cohort`  [AMBIGUOUS]
@@ -1422,22 +1432,22 @@ Nodes (5): Font Family, Hierarchy, Note on Font Substitutes, Principles, Typogra
 
 ## Knowledge Gaps
 - **276 isolated node(s):** `ProposalOwnership`, `PtjEndorsement`, `AcademicApproval`, `QualityVerification`, `PlatformGovernance` (+271 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3343 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **449 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3350 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **439 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `1. Handover & Core Directives` connect `1. Handover & Core Directives` to `AuditRecorder`, `Role`, `Illuminate\Http\Request`?**
-  _High betweenness centrality (0.274) - this node is a cross-community bridge._
+- **Why does `1. Handover & Core Directives` connect `1. Handover & Core Directives` to `AuditRecorder`, `Closure`, `Role`?**
+  _High betweenness centrality (0.271) - this node is a cross-community bridge._
 - **What connects `ProposalOwnership`, `PtjEndorsement`, `AcademicApproval` to the rest of the system?**
   _276 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `PathwayController.php` be split into smaller, more focused modules?**
-  _Cohesion score 0.053426248548199766 - nodes in this community are weakly interconnected._
-- **Why does `ReadinessChecker` connect `AuditRecorder` to `1. Handover & Core Directives`, `newCohort`, `Illuminate\Http\Request`?**
-  _High betweenness centrality (0.148) - this node is a cross-community bridge._
+  _Cohesion score 0.05204872646733112 - nodes in this community are weakly interconnected._
+- **Why does `ReadinessChecker` connect `AuditRecorder` to `1. Handover & Core Directives`, `OfferingController`, `newCohort`, `ReadinessChecker.php`?**
+  _High betweenness centrality (0.143) - this node is a cross-community bridge._
 - **Should `.record` be split into smaller, more focused modules?**
-  _Cohesion score 0.02856236115518883 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05692883895131086 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._

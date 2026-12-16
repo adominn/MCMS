@@ -26,7 +26,7 @@ it('requires P1 Course Coordinator sign-off before Deputy Dean can confirm compl
     $amirId = eid($o, $this->amir);
 
     // Deputy Dean cannot confirm without P1 coordinator sign-off
-    confirmCompletion($o, [$amirId], false)->assertSessionHas('status', fn ($s) => str_contains($s, 'Course Coordinator (P1) sign-off first'));
+    confirmCompletion($o, [$amirId], false)->assertSessionHas('status', fn ($s) => str_contains($s, 'Course Coordinator sign-off first'));
     expect(Completion::status($amirId))->toBe('in_progress');
 
     // Another lecturer cannot sign off Dr. Aina's cohort

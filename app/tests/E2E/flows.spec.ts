@@ -973,6 +973,7 @@ test.describe('Quality review', () => {
     await page.goto('/monitoring');
     await expect(page.locator('.cohort').filter({ hasText: 'Data Structures' }).filter({ hasText: '2026/2' })).toContainText('Completion rate');
     await page.getByRole('button', { name: /Start a quality review of Data Structures 2026\/2/ }).click();
+    await page.locator('button[data-tab="cqi-domains"]').click();
     const domainSelects = await page.locator('#domains select[name^="status["]').all();
     const domainInputs = await page.locator('#domains input[name^="finding["]').all();
     for (let i = 0; i < domainSelects.length; i++) {
@@ -985,6 +986,7 @@ test.describe('Quality review', () => {
     await expect(page.getByRole('status')).toContainText('Quality domains saved');
 
     // Step 2: an issue and an action, worked through to Done
+    await page.locator('button[data-tab="cqi-actions"]').click();
     await page.getByLabel('Evidence', { exact: true }).fill('Two participants missed the project mark');
     await page.getByLabel('Root cause').fill('The project brief was unclear');
     await page.getByLabel('Impact').fill('Two results were held');
@@ -995,6 +997,7 @@ test.describe('Quality review', () => {
     await page.getByRole('button', { name: /^Start: Rewrite/ }).click();
     await page.getByRole('button', { name: /^Mark done: Rewrite/ }).click();
     await expect(page.locator('.action')).toContainText(/Done.*effectiveness pending/);
+    await page.locator('button[data-tab="cqi-decision"]').click();
     await page.getByRole('button', { name: 'Submit to the deputy dean' }).click();
     await expect(page.locator('#cqi-status')).toHaveText('Submitted to the deputy dean');
     await page.locator('.who-btn').click();
@@ -1004,6 +1007,7 @@ test.describe('Quality review', () => {
     await signIn(page, 'Hakim Rahman', true);
     await page.getByRole('link', { name: /^Quality review( \(CQI\))?$/ }).click();
     await page.getByRole('link', { name: /CQI-/ }).first().click();
+    await page.locator('button[data-tab="cqi-actions"]').click();
     await page.getByRole('button', { name: /^Close: Rewrite/ }).click();
     await expect(page.locator('main [role="alert"]')).toContainText('only after its effectiveness is evaluated');
     await page.locator('.who-btn').click();
@@ -1013,6 +1017,7 @@ test.describe('Quality review', () => {
     await signIn(page, 'Dr. Aina Zulkifli');
     await page.goto('/monitoring');
     await page.getByRole('link', { name: /CQI-/ }).first().click();
+    await page.locator('button[data-tab="cqi-actions"]').click();
     await page.getByLabel(/^Before evidence/).fill('Two marks held');
     await page.getByLabel(/^After evidence/).fill('No marks held in the trial');
     await page.getByRole('button', { name: /^Evaluate: Rewrite/ }).click();
@@ -1021,8 +1026,10 @@ test.describe('Quality review', () => {
     await signIn(page, 'Hakim Rahman', true);
     await page.getByRole('link', { name: /^Quality review( \(CQI\))?$/ }).click();
     await page.getByRole('link', { name: /CQI-/ }).first().click();
+    await page.locator('button[data-tab="cqi-actions"]').click();
     await page.getByRole('button', { name: /^Close: Rewrite/ }).click();
     await expect(page.locator('.action')).toContainText('Closed');
+    await page.locator('button[data-tab="cqi-decision"]').click();
     for (const box of await page.locator('#confirm').getByRole('checkbox').all()) await box.check();
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect(page.locator('#cqi-status')).toHaveText('Confirmed');
