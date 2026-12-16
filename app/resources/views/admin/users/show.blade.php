@@ -47,7 +47,7 @@
     </div>
   </div>
 
-  <div class="panel" style="width:380px;margin-bottom:0">
+  <div class="panel" style="flex:1 1 340px;max-width:100%;margin-bottom:0">
     <div class="hd">
       <h2>{{ __('Separation of duties') }}</h2>
     </div>
@@ -279,7 +279,7 @@
     </div>
   </div>
 
-  <div class="panel" style="width:380px;margin-bottom:0">
+  <div class="panel" style="flex:1 1 340px;max-width:100%;margin-bottom:0">
     <div class="hd">
       <h2>{{ __('Account governance') }}</h2>
     </div>

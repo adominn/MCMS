@@ -109,7 +109,7 @@
             <div class="note warn" style="margin-bottom:16px">
               <div>{{ __('The evaluator asked for more evidence before deciding:') }} {{ $a->evidence_request }}</div>
             </div>
-            <form method="post" action="{{ route('transfer.evidence', $a->id) }}" enctype="multipart/form-data">
+            <form method="post" action="{{ route('transfer.evidence', $a->id) }}" enctype="multipart/form-data" data-gate-submit="any-file-or-text">
               @csrf
               <div style="margin-bottom:14px">
                 <label for="evidence_files">{{ __('Upload supporting files') }} <span class="muted small">({{ __('PDF, PNG, JPG, DOC, DOCX — max 10 MB each') }})</span></label>

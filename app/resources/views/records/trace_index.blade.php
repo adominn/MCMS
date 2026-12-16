@@ -14,12 +14,16 @@
 
 <nav class="tabs" aria-label="Records navigation" style="margin-bottom:20px">
   <a href="{{ route('trace') }}" aria-current="page">{{ __('Traceability') }}</a>
-  <a href="{{ route('records.audit') }}">{{ __('Audit trail') }}</a>
+  @if(auth()->user()->hasAnyRole('lecturer', 'deputy_dean', 'ptj_authority', 'academic_authority', 'qa_officer', 'records_custodian', 'abc_depositor', 'records_depositor'))
+    <a href="{{ route('records.audit') }}">{{ __('Audit trail') }}</a>
+  @elseif(auth()->user()->hasRole('codl_admin'))
+    <a href="{{ route('audit') }}">{{ __('Audit trail') }}</a>
+  @endif
   <a href="{{ route('reports') }}">{{ __('Reports') }}</a>
-  @if(auth()->user()->hasAnyRole('deputy_dean'))
+  @if(auth()->user()->hasAnyRole('deputy_dean', 'ptj_authority', 'academic_authority', 'records_custodian', 'abc_depositor', 'records_depositor'))
     <a href="{{ route('discrepancies') }}">{{ __('Discrepancy log') }}</a>
   @endif
-  @if(auth()->user()->hasAnyRole('deputy_dean', 'codl_admin'))
+  @if(auth()->user()->hasAnyRole('codl_admin', 'deputy_dean', 'ptj_authority', 'academic_authority', 'records_custodian', 'records_depositor'))
     <a href="{{ route('retention') }}">{{ __('Retention') }}</a>
   @endif
 </nav>

@@ -21,7 +21,7 @@
 
 <x-credit-lifecycle :stage="2" :note="__('Course Coordinator sign-off before Deputy Dean completion')" />
 
-<form method="post" action="{{ route('completion.signoff.store', $o->id) }}">
+<form method="post" action="{{ route('completion.signoff.store', $o->id) }}" data-gate-submit="any-checkbox">
   @csrf
   <div class="panel">
     <div class="hd">

@@ -209,7 +209,7 @@ it('renders bounded Cohort Marks & Results page and gates redundant UCred CSV up
         ->assertSee('Attendance & Progress')
         ->assertSee('Details')
         ->assertSee('Request Mark Correction')
-        ->assertSee('Export CSV');
+        ->assertSee('Export Excel (.xlsx)');
 
     // CSV export streams valid UTF-8 CSV with learner marks
     $this->actingAs($this->aina)

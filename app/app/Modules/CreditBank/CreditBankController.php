@@ -10,6 +10,7 @@ use App\Modules\Core\Tasks;
 use App\Modules\Core\Templates;
 use App\Modules\Notifications\Notifier;
 use App\Modules\Records\AuditRecorder;
+use App\Support\CsvExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -370,15 +371,48 @@ final class CreditBankController
         $ref = 'ABC-'.$ptj->code.'-'.now()->year.'-'.str_pad((string) (DB::table('abc_batches')->count() + 1), 4, '0', STR_PAD_LEFT);
         DB::table('abc_batches')->insert(['reference' => $ref, 'ptj_id' => $ptj->id, 'format_version' => 'csv-draft-1', 'row_count' => $rows->count(), 'acr_ids' => json_encode($rows->pluck('id')->all()), 'prepared_by' => $request->user()->id, 'created_at' => now()]);
         $this->audit->record('abc.export', ['type' => 'AbcBatch', 'id' => $ref], after: ['rows' => $rows->count(), 'acrs' => $rows->pluck('reference')->all()]);
-        $csv = fopen('php://temp', 'r+');
-        fputcsv($csv, ['batch', 'acr_reference', 'matric', 'participant', 'credential', 'provider', 'credits', 'mqf_level', 'completion_date', 'consent_date'], escape: '');
+        $exporter = CsvExporter::make()
+            ->addTitle('Academic Bank of Credits (ABC) Deposit Batch Export')
+            ->addMeta([
+                'Batch Reference' => $ref,
+                'Faculty / PTj' => $ptj->code.' - '.$ptj->name,
+                'Format Version' => 'csv-draft-1',
+                'Exported On' => now()->format('d/m/Y H:i'),
+                'Total Records' => $rows->count(),
+            ])
+            ->addBlankRow()
+            ->addHeaders([
+                'Batch Reference', 'ACR Reference', 'Matric / Learner ID', 'Participant Name',
+                'Micro-Credential', 'Provider', 'Credits', 'MQF Level', 'Completion Date', 'Consent Date',
+            ]);
+
+        $totalCredits = 0.0;
         foreach ($rows as $r) {
             $p = json_decode($r->payload, true);
-            fputcsv($csv, [$ref, $r->reference, $p['participant']['matric'], $p['participant']['name'], $p['name']['en'], $p['provider'], $r->credits, $r->mqf_level, $r->completion_date, substr((string) DB::table('consents')->where('acr_id', $r->id)->where('decision', 'given')->max('decided_at'), 0, 10)], escape: '');
+            $totalCredits += (float) $r->credits;
+            $exporter->addRow([
+                $ref,
+                $r->reference,
+                $p['participant']['matric'],
+                $p['participant']['name'],
+                $p['name']['en'],
+                $p['provider'],
+                $r->credits,
+                $r->mqf_level,
+                $r->completion_date,
+                substr((string) DB::table('consents')->where('acr_id', $r->id)->where('decision', 'given')->max('decided_at'), 0, 10),
+            ]);
         }
-        rewind($csv);
 
-        return response(stream_get_contents($csv), 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => "attachment; filename=\"$ref.csv\""]);
+        $exporter
+            ->addBlankRow()
+            ->addSummaryRow(['TOTAL', $rows->count().' record(s)', '', '', '', '', mcms_num($totalCredits), '', '', '']);
+
+        if (strtolower((string) $request->query('format', 'csv')) === 'xlsx') {
+            return $exporter->toXlsxResponse("$ref.xlsx", $ref);
+        }
+
+        return $exporter->toResponse("$ref.csv");
     }
 
     /** DOC-10: the printable ABC deposit export of a batch. */
@@ -398,12 +432,28 @@ final class CreditBankController
         $b = DB::table('abc_batches')->find($id) ?? abort(404);
         $ids = $request->user()->scopedPtjIds('records_depositor');
         abort_unless($ids === null || in_array($b->ptj_id, $ids, true), 403);
+        $ptj = DB::table('ptjs')->find($b->ptj_id);
         $rows = $this->acrs()->whereIn('a.id', json_decode((string) $b->acr_ids, true) ?: [])->orderBy('a.id')->get();
-        $csv = fopen('php://temp', 'r+');
-        fputcsv($csv, ['acr_reference', 'learner_id', 'micro_credential', 'learning_type', 'credits', 'mqf_level', 'completion_date', 'consent_date'], escape: '');
+
+        $exporter = CsvExporter::make()
+            ->addTitle('Academic Bank of Credits (ABC) Deposit Batch Export')
+            ->addMeta([
+                'Batch Reference' => $b->reference,
+                'Faculty / PTj' => $ptj ? $ptj->code.' - '.$ptj->name : '-',
+                'Exported On' => now()->format('d/m/Y H:i'),
+                'Total Records' => $rows->count(),
+            ])
+            ->addBlankRow()
+            ->addHeaders([
+                'ACR Reference', 'Learner ID', 'Micro-Credential', 'Learning Type',
+                'Credits', 'MQF Level', 'Completion Date', 'Consent Date',
+            ]);
+
+        $totalCredits = 0.0;
         foreach ($rows as $r) {
             $p = json_decode((string) $r->payload, true) ?: [];
-            fputcsv($csv, [
+            $totalCredits += (float) $r->credits;
+            $exporter->addRow([
                 $r->reference,
                 $r->institution_id ?? ($p['participant']['matric'] ?? '-'),
                 $r->name_en ?? ($p['name']['en'] ?? '-'),
@@ -412,11 +462,18 @@ final class CreditBankController
                 $r->mqf_level ?? '-',
                 $r->completion_date,
                 substr((string) DB::table('consents')->where('acr_id', $r->id)->where('decision', 'given')->max('decided_at'), 0, 10) ?: 'Consent recorded',
-            ], escape: '');
+            ]);
         }
-        rewind($csv);
 
-        return response(stream_get_contents($csv), 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => "attachment; filename=\"{$b->reference}.csv\""]);
+        $exporter
+            ->addBlankRow()
+            ->addSummaryRow(['TOTAL', $rows->count().' record(s)', '', '', mcms_num($totalCredits), '', '', '']);
+
+        if (strtolower((string) $request->query('format', 'csv')) === 'xlsx') {
+            return $exporter->toXlsxResponse("{$b->reference}.xlsx", $b->reference);
+        }
+
+        return $exporter->toResponse("{$b->reference}.csv");
     }
 
     /** P7: record ABC deposit outcome (Guide Appendix F4 & F11 Row 3). */

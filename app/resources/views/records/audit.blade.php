@@ -5,7 +5,7 @@
 @section('doc_ref', 'AUD-'.now()->format('Ymd'))
 @section('doc_file', 'audit-'.now()->format('Y-m').'.pdf')
 @section('doc_actions')
-  <a class="btn ter sm" href="{{ route('records.audit.csv', ['q' => $q]) }}">{{ __('Download .csv') }}</a>
+  <a class="btn ter sm" href="{{ route('records.audit.csv', ['q' => $q, 'format' => 'xlsx']) }}">{{ __('Download .xlsx') }}</a>
 @endsection
 @section('content')
 

@@ -341,7 +341,7 @@ class DegreeCurriculumService
             ->where('v.parent_course_id', $course->id)
             ->whereIn('v.status', ['approved', 'published'])
             ->whereRaw('v.version_no = (select max(version_no) from mc_versions where micro_credential_id = m.id)')
-            ->get(['m.id as mc_id', 'm.code as mc_code', 'm.category', 'v.name_en', 'v.name_ms', 'v.proposed_credit', 'v.proposed_mqf_level']);
+            ->get(['m.id as mc_id', 'm.code as mc_code', 'm.category', 'm.owner_id', 'v.name_en', 'v.name_ms', 'v.proposed_credit', 'v.proposed_mqf_level']);
 
         $programmes = DB::table('programme_course_placements as p')
             ->join('programme_versions as pv', 'pv.id', '=', 'p.programme_version_id')

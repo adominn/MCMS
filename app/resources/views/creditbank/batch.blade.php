@@ -6,7 +6,7 @@
 @section('doc_file', 'abc-export-'.$b->reference.'.pdf')
 @section('doc_actions')
   <a class="btn ter sm" href="{{ route('deposits') }}">&larr; {{ __('Back to deposits') }}</a>
-  <a class="btn ter sm" href="{{ route('deposits.batch.csv', $b->id) }}">{{ __('Download .csv') }}</a>
+  <a class="btn ter sm" href="{{ route('deposits.batch.csv', ['id' => $b->id, 'format' => 'xlsx']) }}">{{ __('Download .xlsx') }}</a>
 @endsection
 @section('content')
 

@@ -38,7 +38,7 @@
             <td class="num">
               <div style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end">
                 <a href="{{ route('reports.print', $k) }}" class="btn sm ter">{{ __('Print') }}</a>
-                <a href="{{ route('reports.csv', $k) }}" class="btn sm ghost">{{ __('CSV') }}</a>
+                <a href="{{ route('reports.csv', ['kind' => $k, 'format' => 'xlsx']) }}" class="btn sm ghost">{{ __('Excel') }}</a>
               </div>
             </td>
           </tr>

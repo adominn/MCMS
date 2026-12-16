@@ -70,7 +70,7 @@
           </div>
 
           <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
-            <div style="display:grid;grid-template-columns:110px 110px 140px minmax(0,1fr){{ !empty($parentClos) ? ' 150px' : '' }};gap:12px">
+            <div style="display:grid;grid-template-columns:110px 110px 230px minmax(0,1fr){{ !empty($parentClos) ? ' 150px' : '' }};gap:12px">
               <div class="field" style="margin:0">
                 <label style="font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px;display:block">{{ __('CLO Code') }}</label>
                 <input type="text" name="rows[{{ $lo->id }}][code]" value="{{ $lo->code }}" placeholder="CLO1" aria-label="{{ __('CLO Code') }}" style="width:100%;font-family:var(--mono);font-weight:600">
@@ -83,8 +83,8 @@
                 <label style="font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:4px;display:block">{{ __('MQF Cluster') }}</label>
                 <select name="rows[{{ $lo->id }}][mqf_cluster]" aria-label="{{ $lo->code }} MQF Cluster" style="width:100%">
                   <option value="">-</option>
-                  @foreach(['C1','C2','C3A','C3B','C3C','C3D','C3E','C3F','C4A','C4B','C5'] as $cl)
-                    <option value="{{ $cl }}" @selected(($lo->mqf_cluster ?? '') === $cl)>{{ $cl }}</option>
+                  @foreach(config('proposals.mqf_clusters', []) as $cl => $clLabel)
+                    <option value="{{ $cl }}" @selected(($lo->mqf_cluster ?? '') === $cl)>{{ $cl }} &mdash; {{ __($clLabel) }}</option>
                   @endforeach
                 </select>
               </div>

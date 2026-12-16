@@ -142,7 +142,7 @@
       </div>
       <div style="display:inline-flex;gap:8px;flex-wrap:wrap">
         <button type="submit" formaction="{{ route('deposits.record.bulk') }}" class="btn primary sm" id="bulk-record-btn" disabled>{{ __('Record deposit (0)') }}</button>
-        <button type="submit" formaction="{{ route('deposits.export') }}" class="btn ter sm" id="bulk-export-btn" disabled>{{ __('Export CSV (0)') }}</button>
+        <button type="submit" formaction="{{ route('deposits.export', ['format' => 'xlsx']) }}" class="btn ter sm" id="bulk-export-btn" disabled>{{ __('Export Excel (0)') }}</button>
       </div>
     </div>
   @endif
@@ -183,7 +183,7 @@
   </table>
   @if($canWrite && $queue->count())
     <div class="ft" style="padding:12px 16px;background:var(--bg);border-top:1px solid var(--border);display:flex;justify-content:flex-end">
-      <button type="submit" formaction="{{ route('deposits.export') }}" class="btn ter sm">{{ __('Export selected (CSV)') }}</button>
+      <button type="submit" formaction="{{ route('deposits.export', ['format' => 'xlsx']) }}" class="btn ter sm">{{ __('Export selected (.xlsx)') }}</button>
     </div>
   @endif
 </div>
@@ -200,7 +200,7 @@
   function sync() {
     var n = chks.filter(function (c) { return c.checked; }).length;
     if (recBtn) { recBtn.disabled = n === 0; recBtn.textContent = '{{ __("Record deposit") }} (' + n + ')'; }
-    if (expBtn) { expBtn.disabled = n === 0; expBtn.textContent = '{{ __("Export CSV") }} (' + n + ')'; }
+    if (expBtn) { expBtn.disabled = n === 0; expBtn.textContent = '{{ __("Export Excel") }} (' + n + ')'; }
     if (all) all.checked = chks.length > 0 && n === chks.length;
   }
   if (all) all.addEventListener('change', function () { chks.forEach(function (c) { c.checked = all.checked; }); sync(); });

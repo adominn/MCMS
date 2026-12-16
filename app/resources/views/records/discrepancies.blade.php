@@ -20,8 +20,12 @@
 </div>
 
 <nav class="tabs" aria-label="Records navigation" style="margin-bottom:20px">
-  <a href="{{ route('trace') }}">{{ __('Traceability') }}</a>
-  <a href="{{ route('records.audit') }}">{{ __('Audit trail') }}</a>
+  @if(auth()->user()->hasAnyRole('lecturer', 'deputy_dean', 'ptj_authority', 'academic_authority', 'qa_officer', 'records_custodian', 'abc_depositor', 'records_depositor'))
+    <a href="{{ route('trace') }}">{{ __('Traceability') }}</a>
+    <a href="{{ route('records.audit') }}">{{ __('Audit trail') }}</a>
+  @elseif(auth()->user()->hasRole('codl_admin'))
+    <a href="{{ route('audit') }}">{{ __('Audit trail') }}</a>
+  @endif
   <a href="{{ route('reports') }}">{{ __('Reports') }}</a>
   <a href="{{ route('discrepancies') }}" aria-current="page">{{ __('Discrepancy log') }}</a>
   @if(auth()->user()->hasAnyRole('codl_admin', 'deputy_dean', 'ptj_authority', 'academic_authority', 'records_custodian', 'records_depositor'))
@@ -54,7 +58,7 @@
           </td>
           <td>
             @if($d->status === 'open')
-              <form method="post" action="{{ route('discrepancies.resolve', $d->id) }}" style="display:flex;flex-direction:column;gap:8px">
+              <form method="post" action="{{ route('discrepancies.resolve', $d->id) }}" style="display:flex;flex-direction:column;gap:8px" data-gate-submit="all-checkboxes">
                 @csrf
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <div style="flex:1;min-width:180px">

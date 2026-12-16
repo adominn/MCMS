@@ -10,6 +10,10 @@ Route::get('/programmes', [DegreeCurriculumController::class, 'index'])->name('p
 Route::get('/programmes/compare', [DegreeCurriculumController::class, 'compare'])->name('programmes.compare');
 Route::get('/programmes/{code}', [DegreeCurriculumController::class, 'show'])->name('programmes.show');
 Route::get('/courses/{code}', [DegreeCurriculumController::class, 'course'])->where('code', '[^/]+')->name('courses.show');
+Route::get('/courses/{courseId}/sim-mapping.csv', [DegreeCurriculumController::class, 'simMappingCsv'])
+    ->whereNumber('courseId')
+    ->middleware(['auth', 'role:lecturer,deputy_dean,ptj_authority,codl_admin,academic_authority,qa_officer'])
+    ->name('courses.sim-mapping');
 Route::get('/equivalences', [EquivalenceController::class, 'index'])->name('equivalences');
 
 Route::middleware(['auth', 'role:deputy_dean,ptj_authority,codl_admin,academic_authority'])->group(function () {

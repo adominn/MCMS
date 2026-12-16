@@ -67,6 +67,11 @@
     var cell = row.cells[i];
     if (!cell) return '';
     if (cell.hasAttribute('data-sort-value')) return cell.getAttribute('data-sort-value') || '';
+    if (cell.querySelector('svg, style, script')) {
+      var clone = cell.cloneNode(true);
+      clone.querySelectorAll('svg, style, script').forEach(function (el) { el.remove(); });
+      return clone.textContent.replace(/\s+/g, ' ').trim();
+    }
     return cell.textContent.trim();
   }
   function extractKey(row, i, type) {
@@ -1376,16 +1381,32 @@
 
     var pullTabBtn = $('#btnSidebarPullTab');
     if (pullTabBtn) {
-      pullTabBtn.addEventListener('click', toggleDesktop);
+      pullTabBtn.addEventListener('click', function () {
+        if (window.innerWidth <= 900) {
+          closeMobile();
+        } else {
+          toggleDesktop();
+        }
+      });
     }
 
     window.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && app.classList.contains('drawer-open')) {
+        closeMobile();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         var tag = (document.activeElement && document.activeElement.tagName) || '';
         if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
           e.preventDefault();
           toggleDesktop();
         }
+      }
+    });
+
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 900 && app.classList.contains('drawer-open')) {
+        closeMobile();
       }
     });
 
@@ -1843,14 +1864,150 @@
     } catch (e) {}
   }
 
+  var tableOverflowRO = null;
+  function syncTableScrollWraps() {
+    // Ensure every bare table directly inside a .panel or .card is wrapped in .table-wrap
+    $$('main .panel > table, main .card > table').forEach(function (tbl) {
+      if (tbl.hasAttribute('data-no-wrap')) return;
+      var w = el('div', 'table-wrap');
+      tbl.parentNode.insertBefore(w, tbl);
+      w.appendChild(tbl);
+    });
+
+    function checkWrap(wrap) {
+      if (!wrap || !wrap.isConnected) return;
+      var overflow = wrap.scrollWidth - wrap.clientWidth > 4;
+      var canScrollRight = overflow && (wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft > 4);
+      if (canScrollRight) wrap.setAttribute('data-scroll-right', '1');
+      else wrap.removeAttribute('data-scroll-right');
+
+      var cue = wrap.previousElementSibling && wrap.previousElementSibling.classList && wrap.previousElementSibling.classList.contains('table-scroll-cue')
+        ? wrap.previousElementSibling
+        : null;
+      if (overflow && !cue && wrap.parentNode) {
+        cue = el('div', 'table-scroll-cue', tStr('Scroll table horizontally to view all columns', 'Tatal jadual secara mendatar untuk melihat semua lajur'));
+        cue.setAttribute('aria-hidden', 'true');
+        wrap.parentNode.insertBefore(cue, wrap);
+      }
+      if (cue) {
+        cue.classList.toggle('visible', overflow);
+      }
+    }
+
+    if (!tableOverflowRO && typeof ResizeObserver === 'function') {
+      tableOverflowRO = new ResizeObserver(function (entries) {
+        entries.forEach(function (entry) { checkWrap(entry.target); });
+      });
+    }
+
+    $$('main .table-wrap').forEach(function (wrap) {
+      if (!wrap.dataset.overflowObserved) {
+        wrap.dataset.overflowObserved = '1';
+        wrap.addEventListener('scroll', function () { checkWrap(wrap); }, { passive: true });
+        if (tableOverflowRO) tableOverflowRO.observe(wrap);
+      }
+      checkWrap(wrap);
+    });
+  }
+
+  function initDependentButtons() {
+    var forms = $$('form');
+    forms.forEach(function (form) {
+      if (form.hasAttribute('data-no-gate')) return;
+      var explicitMode = form.getAttribute('data-gate-submit');
+      var hasAutoDep = !!$('input[type="file"][required], input[type="checkbox"][required]', form);
+      if (!explicitMode && !hasAutoDep) return;
+
+      var mode = explicitMode || 'required';
+      var submitBtns = $$('button[type="submit"], button:not([type])', form).filter(function (b) {
+        return !b.closest('.modal-close') && !b.hasAttribute('data-no-gate');
+      });
+      if (!submitBtns.length) return;
+
+      submitBtns.forEach(function (btn) {
+        if (!btn.dataset.gateInit) {
+          btn.dataset.gateInit = '1';
+          if (btn.disabled) btn.dataset.serverDisabled = '1';
+          if (btn.getAttribute('title')) btn.dataset.origTitle = btn.getAttribute('title');
+        }
+      });
+
+      function missingRequiredFile() {
+        return $$('input[type="file"][required]', form).some(function (el) {
+          return !el.disabled && !el.closest('fieldset[disabled]') && (!el.files || el.files.length === 0);
+        });
+      }
+
+      function requiredFieldsReady() {
+        return $$('[required]', form).every(function (el) {
+          if (el.disabled || el.closest('fieldset[disabled]')) return true;
+          var type = (el.type || '').toLowerCase();
+          if (type === 'file') return !!(el.files && el.files.length > 0);
+          if (type === 'checkbox') return !!el.checked;
+          if (type === 'radio') {
+            return $$('input[type="radio"]', form).some(function (r) { return r.name === el.name && r.checked; });
+          }
+          return (el.value || '').trim().length > 0;
+        });
+      }
+
+      function isReady() {
+        if (!requiredFieldsReady()) return false;
+        if (mode === 'any-file-or-text') {
+          var hasFile = $$('input[type="file"]', form).some(function (f) { return !f.disabled && f.files && f.files.length > 0; });
+          var hasText = $$('textarea, input[type="text"], input[type="url"]', form).some(function (t) { return !t.disabled && (t.value || '').trim().length > 0; });
+          return hasFile || hasText;
+        }
+        if (mode === 'any-checkbox') {
+          var arrayBoxes = $$('input[type="checkbox"][name$="[]"]', form).filter(function (c) { return !c.disabled && !c.closest('fieldset[disabled]'); });
+          if (arrayBoxes.length) return arrayBoxes.some(function (c) { return c.checked; });
+          return $$('input[type="checkbox"]', form).some(function (c) { return !c.disabled && c.checked; });
+        }
+        if (mode === 'all-checkboxes') {
+          var boxes = $$('input[type="checkbox"]', form).filter(function (c) { return !c.disabled && !c.closest('fieldset[disabled]'); });
+          return boxes.every(function (c) { return c.checked; });
+        }
+        return true;
+      }
+
+      function sync() {
+        var ready = isReady();
+        var needFile = !ready && missingRequiredFile();
+        var hint = needFile
+          ? tStr('Select a file to continue', 'Pilih fail untuk meneruskan')
+          : tStr('Complete the required fields first', 'Lengkapkan medan yang diperlukan dahulu');
+
+        submitBtns.forEach(function (btn) {
+          if (btn.dataset.serverDisabled === '1') return;
+          btn.disabled = !ready;
+          btn.setAttribute('aria-disabled', ready ? 'false' : 'true');
+          if (!btn.dataset.origTitle) {
+            if (!ready) btn.setAttribute('title', hint);
+            else btn.removeAttribute('title');
+          }
+        });
+      }
+
+      if (!form.dataset.gateBound) {
+        form.dataset.gateBound = '1';
+        form.addEventListener('input', sync);
+        form.addEventListener('change', sync);
+        form.addEventListener('reset', function () { setTimeout(sync, 0); });
+      }
+      sync();
+    });
+  }
+
   function reinitMain() {
     $$('[data-tabs]').forEach(tabs);
     $$('[data-checklist-tabs]').forEach(initChecklistTabs);
     $$('main table').forEach(enhance);
+    syncTableScrollWraps();
     rowLinks();
     switches();
     toasts();
     autoFilterForms();
+    initDependentButtons();
   }
 
   function executeInlineScripts(container) {

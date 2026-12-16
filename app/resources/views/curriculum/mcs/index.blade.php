@@ -132,13 +132,16 @@
       </thead>
       <tbody>
         @forelse($rows as $r)
+          @php
+            $mcTitle = app()->getLocale() === 'ms' && !empty($r->name_ms) ? $r->name_ms : $r->name_en;
+          @endphp
           <tr>
-            <td>
+            <td data-sort-value="{{ $mcTitle }}">
               <div style="display:flex;align-items:center;gap:10px">
                 <x-badge :category="$r->category" :size="40" :code="$r->mc_code" :image="$r->badge_image_path ?? null" />
                 <div>
                   <a href="{{ route('mcs.show', $r->id) }}" style="font-weight:600">
-                    {{ app()->getLocale() === 'ms' && !empty($r->name_ms) ? $r->name_ms : $r->name_en }}
+                    {{ $mcTitle }}
                   </a>
                   <div class="s muted">
                     @if($r->mc_code)<code>{{ $r->mc_code }}</code> &middot; @endif

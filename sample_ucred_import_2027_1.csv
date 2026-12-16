@@ -1,0 +1,5 @@
+learner_id,enrolment_id,offering,progress_percent,modules_completed,docker_lab,k8s_project,attendance_percent
+B032410001,ENR-2027-0001,O-0003,100,2,88,92,95
+B032410002,ENR-2027-0002,O-0003,100,2,78,84,90
+B032410003,ENR-2027-0003,O-0003,100,2,82,86,92
+B032410004,ENR-2027-0004,O-0003,100,2,74,80,88

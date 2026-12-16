@@ -5,7 +5,7 @@
 @section('doc_ref', 'RPT-'.strtoupper($r['kind']).'-'.now()->format('Ymd'))
 @section('doc_file', 'report-'.$r['kind'].'-'.now()->format('Ymd').'.pdf')
 @section('doc_actions')
-  <a class="btn ter sm" href="{{ route('reports.csv', $r['kind']) }}">{{ __('Download .csv') }}</a>
+  <a class="btn ter sm" href="{{ route('reports.csv', ['kind' => $r['kind'], 'format' => 'xlsx']) }}">{{ __('Download .xlsx') }}</a>
 @endsection
 @section('content')
 
@@ -21,7 +21,7 @@
     </div>
     <div class="act" style="display:flex;gap:8px">
       <a href="{{ route('reports.print', $r['kind']) }}" class="btn ter sm" target="_blank">{{ __('Print') }}</a>
-      <a href="{{ route('reports.csv', $r['kind']) }}" class="btn ghost sm">{{ __('CSV') }}</a>
+      <a href="{{ route('reports.csv', ['kind' => $r['kind'], 'format' => 'xlsx']) }}" class="btn ghost sm">{{ __('Excel') }}</a>
       <a href="{{ route('reports') }}" class="btn ghost sm">&larr; {{ __('Reports') }}</a>
     </div>
   </div>

@@ -6,9 +6,16 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:codl_admin'])->prefix('admin/ucreds')->group(function () {
     Route::get('/courses', [UcredsController::class, 'courses'])->name('ucreds.courses');
+    Route::get('/', [UcredsController::class, 'index']);
+    Route::get('/export/{offering}', [UcredsController::class, 'export'])->whereNumber('offering');
+    Route::get('/export/{offering}/manifest', [UcredsController::class, 'exportManifest'])->whereNumber('offering');
+    Route::post('/check', [UcredsController::class, 'check']);
+    Route::get('/imports/{id}', [UcredsController::class, 'report'])->whereNumber('id');
+    Route::post('/imports/{id}/stage', [UcredsController::class, 'stage'])->whereNumber('id');
+    Route::get('/imports/{id}/errors.csv', [UcredsController::class, 'errors'])->whereNumber('id');
 });
 
-Route::middleware(['auth', 'role:lecturer,codl_admin'])->prefix('admin/ucreds')->group(function () {
+Route::middleware(['auth', 'role:lecturer,codl_admin'])->prefix('ucreds')->group(function () {
     Route::get('/', [UcredsController::class, 'index'])->name('ucreds');
     Route::get('/export/{offering}', [UcredsController::class, 'export'])->whereNumber('offering')->name('ucreds.export');
     Route::get('/export/{offering}/manifest', [UcredsController::class, 'exportManifest'])->whereNumber('offering')->name('ucreds.export.manifest');

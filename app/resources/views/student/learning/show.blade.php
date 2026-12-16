@@ -410,14 +410,17 @@
           <div class="hd"><h2>{{ __('Verified Learning Outcomes') }}</h2></div>
           <div class="table-wrap">
             <table data-plain>
-              <thead><tr><th style="width:70px">{{ __('Code') }}</th><th>{{ __('Outcome') }}</th><th style="width:90px">{{ __('PLO') }}</th><th style="width:100px">{{ __('MQF Cluster') }}</th></tr></thead>
+              <thead><tr><th style="width:70px">{{ __('Code') }}</th><th>{{ __('Outcome') }}</th><th style="width:90px">{{ __('PLO') }}</th><th style="width:210px">{{ __('MQF Cluster') }}</th></tr></thead>
               <tbody>
                 @foreach($outcomes as $lo)
                   <tr>
                     <td><strong>{{ $lo->code }}</strong></td>
                     <td>{{ app()->getLocale() === 'ms' && !empty($lo->text_ms) ? $lo->text_ms : $lo->text_en }}</td>
                     <td>{{ $lo->plo_code ?: '-' }}</td>
-                    <td>{{ $lo->mqf_cluster ?: '-' }}</td>
+                    @php
+                      $mqfLabel = $lo->mqf_cluster ? (config('proposals.mqf_clusters')[$lo->mqf_cluster] ?? null) : null;
+                    @endphp
+                    <td>{{ $lo->mqf_cluster ? ($mqfLabel ? $lo->mqf_cluster.' — '.__($mqfLabel) : $lo->mqf_cluster) : '-' }}</td>
                   </tr>
                 @endforeach
               </tbody>
@@ -492,10 +495,12 @@
                 <tr><th style="width:36%;background:var(--surface)">{{ __('ACR Reference') }}</th><td><code>{{ $acr->reference }}</code></td></tr>
                 <tr><th style="background:var(--surface)">{{ __('Completion Date') }}</th><td class="tabular">{{ !empty($acr->completion_date) ? \Carbon\Carbon::parse($acr->completion_date)->format('d M Y') : '-' }}</td></tr>
                 <tr><th style="background:var(--surface)">{{ __('Deposit Status') }}</th><td><span class="tag {{ $acr->status === 'deposited' ? 'ok' : 'info' }}">{{ __($item->deposit_label) }}</span></td></tr>
-                @php($depDate = $abcDeposit->deposit_date ?? $acr->deposit_date ?? null)
-                @php($depRef = $abcDeposit->abc_reference ?? $acr->abc_reference ?? null)
-                @php($depExpiry = $abcDeposit->credit_expiry ?? null)
-                @php($depStatus = $abcDeposit->credit_status ?? null)
+                @php
+                  $depDate = $abcDeposit->deposit_date ?? $acr->deposit_date ?? null;
+                  $depRef = $abcDeposit->abc_reference ?? $acr->abc_reference ?? null;
+                  $depExpiry = $abcDeposit->credit_expiry ?? null;
+                  $depStatus = $abcDeposit->credit_status ?? null;
+                @endphp
                 <tr><th style="background:var(--surface)">{{ __('External ABC Deposit Date') }}</th><td class="tabular">{{ $depDate ? \Carbon\Carbon::parse($depDate)->format('d M Y') : __('Not yet recorded from external ABC') }}</td></tr>
                 <tr><th style="background:var(--surface)">{{ __('External ABC Reference') }}</th><td><code>{{ $depRef ?: __('Not yet recorded') }}</code></td></tr>
                 <tr><th style="background:var(--surface)">{{ __('Credit Expiry Date (10-Year Validity)') }}</th><td class="tabular">{{ $depExpiry ? \Carbon\Carbon::parse($depExpiry)->format('d M Y') : __('Starts upon external ABC deposit') }}</td></tr>
@@ -529,10 +534,22 @@
               <thead><tr><th>{{ __('Criterion') }}</th><th style="width:110px">{{ __('Result') }}</th><th>{{ __('Evidence / Note') }}</th></tr></thead>
               <tbody>
                 @foreach($acrChecks as $ac)
+                  @php
+                    $criterionLabel = __(\App\Modules\CreditBank\Acr::CHECKS[$ac->check_key ?? ''] ?? ($ac->criterion ?? $ac->check_name ?? $ac->check_key ?? '-'));
+                    $res = $ac->result ?? (!($ac->passed ?? true) ? 'no' : (str_starts_with((string) ($ac->detail ?? ''), 'Not applicable') ? 'na' : 'yes'));
+                    $resTag = $res === 'yes' ? 'ok' : ($res === 'na' ? 'muted' : 'err');
+                    $resLbl = match ($res) {
+                      'yes' => __('Yes (Passed)'),
+                      'na' => __('Not Applicable'),
+                      default => __('No (Failed)'),
+                    };
+                    $noteRaw = $ac->evidence_ref ?: ($ac->detail ?: ($ac->notes ?? '-'));
+                    $noteText = app()->getLocale() === 'ms' ? __($noteRaw) : $noteRaw;
+                  @endphp
                   <tr>
-                    <td>{{ $ac->criterion ?? $ac->check_name ?? '-' }}</td>
-                    <td><span class="tag {{ ($ac->result ?? '') === 'yes' ? 'ok' : (($ac->result ?? '') === 'na' ? 'muted' : 'warn') }}">{{ strtoupper((string) ($ac->result ?? '-')) }}</span></td>
-                    <td class="small muted">{{ $ac->evidence_ref ?? $ac->notes ?? '-' }}</td>
+                    <td>{{ $criterionLabel }}</td>
+                    <td><span class="tag {{ $resTag }}">{{ $resLbl }}</span></td>
+                    <td class="small muted">{{ $noteText }}</td>
                   </tr>
                 @endforeach
               </tbody>

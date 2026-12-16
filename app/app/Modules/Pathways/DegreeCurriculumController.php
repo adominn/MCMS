@@ -6,6 +6,7 @@ namespace App\Modules\Pathways;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Core\Settings;
+use App\Modules\Curriculum\Table4SimExportService;
 use App\Modules\Records\AuditRecorder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,7 @@ class DegreeCurriculumController extends Controller
         private DegreeCurriculumService $curriculum,
         private Settings $settings,
         private AuditRecorder $audit,
+        private Table4SimExportService $simExporter,
     ) {}
 
     /** Programme catalogue (/programmes) */
@@ -109,7 +111,14 @@ class DegreeCurriculumController extends Controller
             'eqStatuses' => DegreeCurriculumService::EQUIVALENCE_STATUSES,
             'canPropose' => $request->user()?->hasAnyRole('lecturer', 'deputy_dean', 'ptj_authority', 'codl_admin') ?? false,
             'canManageCourse' => $request->user()?->hasAnyRole('deputy_dean', 'ptj_authority', 'codl_admin', 'academic_authority') ?? false,
+            'canExportSim' => $request->user()?->hasAnyRole('lecturer', 'deputy_dean', 'ptj_authority', 'codl_admin', 'academic_authority', 'qa_officer') ?? false,
         ]);
+    }
+
+    /** Export Table 4 SIM Mapping CSV / Excel for a parent course and its unbundled MCs */
+    public function simMappingCsv(Request $request, int $courseId)
+    {
+        return $this->simExporter->exportForParentCourse($courseId, (string) $request->query('format', 'csv'));
     }
 
     /** Side-by-side programme comparison (/programmes/compare) + ?print=1 PDF */

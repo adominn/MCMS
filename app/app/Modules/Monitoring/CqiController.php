@@ -497,11 +497,17 @@ final class CqiController
     private function offering(int $id, Request $request): object
     {
         $o = DB::table('offerings as o')->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')->where('o.id', $id)->first(['o.*', 'm.owner_id', 'm.ptj_id']) ?? abort(404);
-        if ($request->user()->hasAnyRole('codl_admin', 'qa_officer', 'admin')) {
+        $user = $request->user();
+        if ($user->hasAnyRole('codl_admin', 'qa_officer', 'academic_authority', 'admin')) {
             return $o;
         }
-        $ids = $request->user()->hasAnyRole('deputy_dean', 'ptj_authority') ? $request->user()->scopedPtjIds('deputy_dean') : $request->user()->scopedPtjIds('lecturer');
-        abort_unless($o->owner_id === $request->user()->id || $ids === null || in_array($o->ptj_id, $ids, true), 403);
+        if ($user->hasAnyRole('deputy_dean', 'ptj_authority')) {
+            $ids = $user->scopedPtjIds('deputy_dean');
+            abort_unless((int) $o->owner_id === (int) $user->id || $ids === null || in_array($o->ptj_id, $ids, true), 403);
+
+            return $o;
+        }
+        abort_unless((int) $o->owner_id === (int) $user->id, 403, 'You can only view quality review records for your own offerings.');
 
         return $o;
     }

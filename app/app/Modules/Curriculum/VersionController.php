@@ -20,7 +20,8 @@ final class VersionController
         private AuditRecorder $audit,
         private Notifier $notifier,
         private \App\Modules\Offering\OfferingStatus $offerings,
-        private LecturerMcHubService $hub
+        private LecturerMcHubService $hub,
+        private Table4SimExportService $simExporter,
     ) {}
 
     public function index(Request $request)
@@ -71,6 +72,16 @@ final class VersionController
         return view('curriculum.mcs.show', $detail + [
             'activeTab' => $activeTab,
         ]);
+    }
+
+    public function simMappingCsv(Request $request, int $mc)
+    {
+        $u = $request->user();
+        if ($u->hasRole('lecturer') && ! $u->hasAnyRole('deputy_dean', 'ptj_authority', 'codl_admin', 'academic_authority', 'qa_officer')) {
+            $this->mine($request, $mc);
+        }
+
+        return $this->simExporter->exportForMicroCredential($mc, (string) $request->query('format', 'csv'));
     }
 
     public function changeForm(Request $request, int $mc)

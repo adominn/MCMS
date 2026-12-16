@@ -19,7 +19,7 @@
   </div>
   <div class="act" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <a class="btn ter sm" href="{{ route('offerings.show', $o->id) }}">&larr; {{ __('Back to Cohort') }}</a>
-    <a class="btn ter sm" href="{{ route('offerings.marks', ['id' => $o->id, 'export' => 'csv']) }}">{{ __('Export CSV') }}</a>
+    <a class="btn ter sm" href="{{ route('offerings.marks', ['id' => $o->id, 'export' => 'xlsx']) }}">{{ __('Export Excel (.xlsx)') }}</a>
     @if($isOwnerLecturer && $kpis['pending'] > 0 && in_array($o->status, ['running', 'ended'], true))
       <a class="btn pri sm" href="{{ route('mcs.show', ['mc' => $mcId, 'tab' => 'ucreds']) }}">+ {{ __('Import UCred CSV') }}</a>
     @elseif($kpis['total'] > 0 && $kpis['pending'] === 0)
@@ -59,7 +59,7 @@
 
 {{-- Fixed 6-Column Scalable Cohort Marks Table (zero horizontal overflow regardless of component count) --}}
 <div class="panel" style="margin-bottom:18px">
-  <div class="hd" style="flex-wrap:wrap;gap:10px">
+  <div class="hd" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
       @foreach([
         'all' => __('All') . ' (' . $kpis['total'] . ')',
@@ -71,17 +71,17 @@
       @endforeach
     </div>
 
-    <form method="get" action="{{ route('offerings.marks', $o->id) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0">
+    <form method="get" action="{{ route('offerings.marks', $o->id) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:nowrap;margin:0">
       <input type="hidden" name="status" value="{{ $statusFilter }}">
-      <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('Search learner or matric...') }}" style="height:30px;font-size:12.5px;width:190px">
-      <select name="sort" onchange="this.form.submit()" aria-label="{{ __('Sort learners') }}" style="height:30px;font-size:12.5px;padding:0 8px">
+      <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('Search learner or matric...') }}" style="height:32px;font-size:12.5px;width:210px;min-width:160px;flex:0 1 210px;margin:0">
+      <select name="sort" onchange="this.form.submit()" aria-label="{{ __('Sort learners') }}" style="height:32px;font-size:12.5px;padding:0 28px 0 10px;width:auto;min-width:170px;flex:0 0 auto;margin:0">
         <option value="name" @selected($sort === 'name')>{{ __('Sort: Name A–Z') }}</option>
         <option value="score_desc" @selected($sort === 'score_desc')>{{ __('Sort: Highest Mark') }}</option>
         <option value="score_asc" @selected($sort === 'score_asc')>{{ __('Sort: Lowest Mark') }}</option>
       </select>
-      <button type="submit" class="btn ter sm">{{ __('Go') }}</button>
+      <button type="submit" class="btn ter sm" style="flex:0 0 auto;height:32px">{{ __('Go') }}</button>
       @if($search !== '' || $statusFilter !== 'all')
-        <a class="btn ghost sm" href="{{ route('offerings.marks', $o->id) }}">{{ __('Reset') }}</a>
+        <a class="btn ghost sm" href="{{ route('offerings.marks', $o->id) }}" style="flex:0 0 auto;height:32px">{{ __('Reset') }}</a>
       @endif
     </form>
   </div>

@@ -189,7 +189,11 @@
           <li>
             <b>{{ $lo->code ?: ('CLO'.($idx + 1)) }}:</b> {{ ($isMs && $lo->text_ms) ? $lo->text_ms : ($lo->text_en ?: $lo->text_ms) }}
             @if($lo->plo_code || $lo->mqf_cluster)
-              <span class="small muted">({{ implode(' · ', array_filter([$lo->plo_code, $lo->mqf_cluster])) }})</span>
+              @php
+                $mqfText = $lo->mqf_cluster ? (config('proposals.mqf_clusters')[$lo->mqf_cluster] ?? null) : null;
+                $mqfDisplay = $lo->mqf_cluster ? ($mqfText ? $lo->mqf_cluster.' — '.($isMs ? __($mqfText) : $mqfText) : $lo->mqf_cluster) : null;
+              @endphp
+              <span class="small muted">({{ implode(' · ', array_filter([$lo->plo_code, $mqfDisplay])) }})</span>
             @endif
             @if($mappedClo && $mappedClo !== $lo->code)<div class="small muted">{{ $isMs ? 'Penjajaran CLO Kursus Induk:' : 'Parent Course CLO:' }} {{ $mappedClo }}</div>@endif
           </li>

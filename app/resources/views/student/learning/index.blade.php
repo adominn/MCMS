@@ -132,10 +132,13 @@
       </thead>
       <tbody>
         @forelse($rows as $r)
+          @php
+            $mcTitle = app()->getLocale() === 'ms' && !empty($r->name_ms) ? $r->name_ms : $r->name_en;
+          @endphp
           <tr>
-            <td>
+            <td data-sort-value="{{ $mcTitle }}">
               <a href="{{ route('my-learning.show', $r->id) }}" style="font-weight:600">
-                {{ app()->getLocale() === 'ms' && !empty($r->name_ms) ? $r->name_ms : $r->name_en }}
+                {{ $mcTitle }}
               </a>
               <div class="s muted">
                 @if($r->mc_code)<code>{{ $r->mc_code }}</code> &middot; @endif

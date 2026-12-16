@@ -172,7 +172,7 @@
             @if($o->prerequisites)
               <div class="field" style="margin-bottom:20px;max-width:540px">
                 <label style="display:inline-flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:600;font-size:13px">
-                  <input type="checkbox" id="prerequisites_ok" name="prerequisites_ok" value="1" {{ old('prerequisites_ok') ? 'checked' : '' }}>
+                  <input type="checkbox" id="prerequisites_ok" name="prerequisites_ok" value="1" {{ old('prerequisites_ok') ? 'checked' : '' }} required>
                   <span>{{ __('I confirm I meet the recommended prerequisites.') }} <span style="color:var(--err)">*</span></span>
                 </label>
                 @error('prerequisites_ok')<div class="help err" role="alert" style="color:var(--err);font-size:12px;margin-top:4px">{{ $message }}</div>@enderror
@@ -192,7 +192,7 @@
         </div>
       </div>
     @elseif($step === 2)
-      <form method="post" action="{{ route('register.acknowledge', $o->id) }}" novalidate>
+      <form method="post" action="{{ route('register.acknowledge', $o->id) }}" novalidate data-gate-submit="all-checkboxes">
         @csrf
         <div class="panel">
           <div class="hd"><h2>{{ __('Step 2: what this does and does not give you') }}</h2></div>

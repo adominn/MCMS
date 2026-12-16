@@ -16,6 +16,9 @@
     <h1 style="margin:0">{{ app()->getLocale() === 'ms' && !empty($course->name_ms) ? $course->name_ms : $course->name }}</h1>
   </div>
   <div class="act" style="display:flex;gap:8px;flex-wrap:wrap">
+    @if(!empty($canExportSim) && $detail['microCredentials']->isNotEmpty())
+      <a class="btn ter sm" href="{{ route('courses.sim-mapping', ['courseId' => $course->id, 'format' => 'xlsx']) }}">{{ __('Export Table 4 SIM Mapping (.xlsx)') }}</a>
+    @endif
     @if($canPropose)
       <a class="btn primary sm" href="{{ route('equivalences', ['propose' => $course->id]) }}">{{ __('Propose Equivalence') }}</a>
     @endif
@@ -169,11 +172,23 @@
         </thead>
         <tbody>
           @forelse($detail['microCredentials'] as $mc)
+            @php
+              $u = auth()->user();
+              $mcHref = route('public.catalogue', ['q' => $mc->name_en]);
+              $mcLabel = __('View in catalogue');
+              if ($u && $u->hasRole('student')) {
+                  $mcHref = route('catalogue', ['q' => $mc->name_en]);
+                  $mcLabel = __('Find & enroll');
+              } elseif ($u && $u->hasRole('lecturer') && (int) ($mc->owner_id ?? 0) === (int) $u->id) {
+                  $mcHref = route('mcs.show', $mc->mc_id);
+                  $mcLabel = __('Open MC');
+              }
+            @endphp
             <tr>
               <td><strong>{{ app()->getLocale() === 'ms' && !empty($mc->name_ms) ? $mc->name_ms : $mc->name_en }}</strong></td>
               <td><span class="tag info">{{ strtoupper($mc->category) }}</span></td>
               <td class="num">{{ mcms_num($mc->proposed_credit ?? 0) }} cr</td>
-              <td class="num"><a class="btn sm ter" href="{{ route('catalogue', ['q' => $mc->name_en]) }}">{{ __('Find & enroll') }}</a></td>
+              <td class="num"><a class="btn sm ter" href="{{ $mcHref }}">{{ $mcLabel }}</a></td>
             </tr>
           @empty
             <tr><td colspan="4" class="muted" style="padding:24px;text-align:center">{{ __('No micro-credentials are currently linked to this course.') }}</td></tr>

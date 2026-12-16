@@ -42,7 +42,7 @@
 <x-credit-lifecycle :stage="3" :note="__('Deputy Dean academic completion confirmation')" />
 
 @if($canConfirmCompletion)
-<form method="post" action="{{ route('completion.confirm', $o->id) }}">
+<form method="post" action="{{ route('completion.confirm', $o->id) }}" data-gate-submit="any-checkbox">
   @csrf
 @endif
   <div class="panel">

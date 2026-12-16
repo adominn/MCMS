@@ -9,6 +9,7 @@ use App\Modules\Core\Tasks;
 use App\Modules\Curriculum\ProposalChecker;
 use App\Modules\Notifications\Notifier;
 use App\Modules\Records\AuditRecorder;
+use App\Support\CsvExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -282,7 +283,6 @@ final class OfferingController
         $allLearners = DB::table('enrolments as e')
             ->join('users as u', 'u.id', '=', 'e.user_id')
             ->leftJoin('achievement_records as ar', 'ar.enrolment_id', '=', 'e.id')
-            ->leftJoin('credentials as c', 'c.enrolment_id', '=', 'e.id')
             ->where('e.offering_id', $id)
             ->whereIn('e.status', ['enrolled', 'completed', 'not_completed'])
             ->orderBy('u.name')
@@ -297,9 +297,6 @@ final class OfferingController
                 'u.institution_id',
                 'ar.completion_status',
                 'ar.final_result',
-                'c.id as credential_id',
-                'c.number as credential_number',
-                'c.public_code as credential_public_code',
             ]);
 
         $allEnrolIds = $allLearners->pluck('enrolment_id')->all();
@@ -317,8 +314,17 @@ final class OfferingController
                 ->get()
                 ->keyBy('assessment_result_id')
             : collect();
+        $credsByEnrol = $allEnrolIds
+            ? DB::table('credentials')
+                ->whereIn('enrolment_id', $allEnrolIds)
+                ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+                ->orderByDesc('id')
+                ->get(['id', 'enrolment_id', 'number', 'public_code'])
+                ->unique('enrolment_id')
+                ->keyBy('enrolment_id')
+            : collect();
 
-        $enriched = $allLearners->map(function ($r) use ($resultsByEnrol, $heldEnrolIds, $components, $assessTypes, $pendingChangesByResult) {
+        $enriched = $allLearners->map(function ($r) use ($resultsByEnrol, $heldEnrolIds, $components, $assessTypes, $pendingChangesByResult, $credsByEnrol) {
             $rItems = $resultsByEnrol->get($r->enrolment_id, collect())->keyBy('assessment_component_id');
             $final = json_decode((string) ($r->final_result ?? ''), true) ?: [];
 
@@ -369,19 +375,39 @@ final class OfferingController
             $r->is_held = in_array($r->enrolment_id, $heldEnrolIds, true) || $r->result_status === 'held';
             $r->is_completed = $r->enrolment_status === 'completed' || $r->completion_status === 'complete';
             $r->is_pending = ! $r->has_verified && ! $r->is_held;
+            $cred = $credsByEnrol->get($r->enrolment_id);
+            $r->credential_id = $cred?->id;
+            $r->credential_number = $cred?->number;
+            $r->credential_public_code = $cred?->public_code;
 
             return $r;
         });
 
-        // CSV Export (all learners in cohort matching current filter)
-        if ($request->query('export') === 'csv') {
-            $headers = ['learner_name', 'matric_id', 'enrolment_ref'];
+        // CSV / Excel Export (all learners in cohort matching current filter)
+        $exportFmt = strtolower((string) $request->query('export', ''));
+        if (in_array($exportFmt, ['csv', 'xlsx'], true)) {
+            $headers = ['Learner Name', 'Matric / Staff ID', 'Enrolment Reference'];
             foreach ($components as $comp) {
-                $headers[] = ($comp->name_en ?: 'component_'.$comp->id).' ('.$comp->weight_percent.'%)';
+                $headers[] = ($comp->name_en ?: 'Component '.$comp->id).' ('.$comp->weight_percent.'%)';
             }
-            $headers = array_merge($headers, ['attendance_percent', 'progress_percent', 'weighted_total_percent', 'status', 'credential_number']);
-            $esc = fn ($v) => '"'.str_replace('"', '""', (string) ($v ?? '')).'"';
-            $csv = implode(',', array_map($esc, $headers))."\r\n";
+            $headers = array_merge($headers, ['Attendance (%)', 'Progress (%)', 'Weighted Total (%)', 'Status', 'Credential Number']);
+
+            $scored = $enriched->pluck('weighted_percent')->filter(fn ($v) => $v !== null);
+            $avgStr = $scored->isNotEmpty() ? mcms_num((float) $scored->avg(), 1).'%' : '-';
+
+            $exporter = CsvExporter::make()
+                ->addTitle('Cohort Marks & Results Export')
+                ->addMeta([
+                    'Micro-Credential' => $o->name_en ?? ('Offering #'.$o->id),
+                    'Cohort' => $o->cohort_name,
+                    'Total Learners' => $enriched->count(),
+                    'Completed' => $enriched->where('is_completed', true)->count(),
+                    'Average Weighted Mark' => $avgStr,
+                    'Generated On' => now()->format('d/m/Y H:i'),
+                ])
+                ->addBlankRow()
+                ->addHeaders($headers);
+
             foreach ($enriched as $r) {
                 $line = [$r->learner_name, $r->institution_id, $r->enrolment_ref];
                 foreach ($r->component_rows as $cr) {
@@ -392,14 +418,21 @@ final class OfferingController
                 $line[] = $r->weighted_percent !== null ? mcms_num($r->weighted_percent, 1) : '';
                 $line[] = $r->is_completed ? 'Completed' : ($r->is_held ? 'Held' : ($r->has_verified ? 'Verified' : 'Pending'));
                 $line[] = $r->credential_number ?? '';
-                $csv .= implode(',', array_map($esc, $line))."\r\n";
+                $exporter->addRow($line);
             }
-            $fname = 'marks-'.preg_replace('/[^A-Za-z0-9_-]/', '_', $o->cohort_name).'.csv';
 
-            return response($csv, 200, [
-                'Content-Type' => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => "attachment; filename=\"$fname\"",
-            ]);
+            $summary = array_fill(0, count($headers), '');
+            $summary[0] = 'COHORT SUMMARY';
+            $summary[1] = $enriched->count().' learner(s)';
+            $summary[count($headers) - 3] = $avgStr;
+            $exporter->addBlankRow()->addSummaryRow($summary);
+
+            $safeCohort = preg_replace('/[^A-Za-z0-9_-]/', '_', $o->cohort_name);
+            if ($exportFmt === 'xlsx') {
+                return $exporter->toXlsxResponse('marks-'.$safeCohort.'.xlsx', 'Cohort Marks');
+            }
+
+            return $exporter->toResponse('marks-'.$safeCohort.'.csv');
         }
 
         // KPI counts across whole cohort
@@ -475,17 +508,35 @@ final class OfferingController
         $status = array_key_exists((string) $request->query('status'), $labels) ? $request->query('status') : null;
         $base = DB::table('enrolments as e')->join('users as u', 'u.id', '=', 'e.user_id')->where('e.offering_id', $id);
         $rows = (clone $base)->when($status, fn ($b) => $b->where('e.status', $status))->orderBy('e.id')->get(['e.id', 'e.reference', 'u.name', 'u.email', 'e.status', 'e.created_at']);
-        if ($request->query('export') === 'csv') {
+        $exportFmt = strtolower((string) $request->query('export', ''));
+        if (in_array($exportFmt, ['csv', 'xlsx'], true)) {
             $this->audit->record('participants.exported', ['type' => 'Offering', 'id' => $id], context: ['rows' => $rows->count(), 'status' => $status]);
 
-            return response()->streamDownload(function () use ($rows, $labels) {
-                $h = fopen('php://output', 'w');
-                fputcsv($h, ['Registration', 'Name', 'Email', 'Status', 'Registered']);
-                foreach ($rows as $r) {
-                    fputcsv($h, [$r->reference, $r->name, $r->email, $labels[$r->status], substr((string) $r->created_at, 0, 10)]);
-                }
-                fclose($h);
-            }, 'participants-'.$id.'.csv', ['Content-Type' => 'text/csv']);
+            $exporter = CsvExporter::make()
+                ->addTitle('Cohort Participants List')
+                ->addMeta([
+                    'Micro-Credential' => $o->name_en ?? ('Offering #'.$o->id),
+                    'Cohort' => $o->cohort_name,
+                    'Status Filter' => $status ? ($labels[$status] ?? $status) : 'All statuses',
+                    'Total Participants' => $rows->count(),
+                    'Generated On' => now()->format('d/m/Y H:i'),
+                ])
+                ->addBlankRow()
+                ->addHeaders(['Registration', 'Name', 'Email', 'Status', 'Registered']);
+
+            foreach ($rows as $r) {
+                $exporter->addRow([$r->reference, $r->name, $r->email, $labels[$r->status], substr((string) $r->created_at, 0, 10)]);
+            }
+
+            $exporter
+                ->addBlankRow()
+                ->addSummaryRow(['TOTAL', $rows->count().' participant(s)', '', '', '']);
+
+            if ($exportFmt === 'xlsx') {
+                return $exporter->toXlsxResponse('participants-'.$id.'.xlsx', 'Cohort Participants');
+            }
+
+            return $exporter->toStreamedResponse('participants-'.$id.'.csv');
         }
 
         return view('offerings.participants', ['o' => $o, 'rows' => $rows, 'labels' => $labels, 'status' => $status, 'counts' => (clone $base)->selectRaw('e.status, count(*) n')->groupBy('e.status')->pluck('n', 'status'),

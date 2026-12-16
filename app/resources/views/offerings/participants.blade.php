@@ -19,7 +19,7 @@
       <a class="btn ter sm" href="{{ route('offerings.show', $o->id) }}">&larr; {{ __('Back to the cohort') }}</a>
     </div>
     <div class="act-right">
-      <a class="btn ter sm" href="{{ route('offerings.participants', ['id' => $o->id, 'status' => $status, 'export' => 'csv']) }}">{{ __('Export CSV') }}</a>
+      <a class="btn ter sm" href="{{ route('offerings.participants', ['id' => $o->id, 'status' => $status, 'export' => 'xlsx']) }}">{{ __('Export Excel (.xlsx)') }}</a>
     </div>
   </div>
 </div>

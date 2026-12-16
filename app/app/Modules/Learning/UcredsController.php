@@ -11,6 +11,7 @@ use App\Modules\Core\Tasks;
 use App\Modules\Notifications\Notifier;
 use App\Modules\Offering\OfferingStatus;
 use App\Modules\Records\AuditRecorder;
+use App\Support\CsvExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -34,22 +35,68 @@ final class UcredsController
     public function index(Request $request)
     {
         $this->status->refresh();
+        $user = $request->user();
+        $isAdmin = $user && $user->hasAnyRole('codl_admin');
 
         return view('ucreds.index', [
             'offerings' => $this->offerings()->get(),
-            'imports' => DB::table('import_files as f')->join('offerings as o', 'o.id', '=', 'f.offering_id')->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')->join('users as u', 'u.id', '=', 'f.run_by')
+            'imports' => DB::table('import_files as f')
+                ->join('offerings as o', 'o.id', '=', 'f.offering_id')
+                ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')
+                ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+                ->join('users as u', 'u.id', '=', 'f.run_by')
+                ->when(! $isAdmin && $user, fn ($q) => $q->where('m.owner_id', $user->id))
                 ->orderByDesc('f.id')->limit(30)->get(['f.*', 'o.cohort_name', 'v.name_en', 'u.name as by']),
-            'exports' => DB::table('export_files as f')->join('offerings as o', 'o.id', '=', 'f.offering_id')->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')->join('users as u', 'u.id', '=', 'f.run_by')
+            'exports' => DB::table('export_files as f')
+                ->join('offerings as o', 'o.id', '=', 'f.offering_id')
+                ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')
+                ->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')
+                ->join('users as u', 'u.id', '=', 'f.run_by')
+                ->when(! $isAdmin && $user, fn ($q) => $q->where('m.owner_id', $user->id))
                 ->orderByDesc('f.id')->limit(15)->get(['f.*', 'o.cohort_name', 'v.name_en', 'u.name as by']),
         ]);
     }
 
-    // FR-111: the enrolment list in the published template. Same input, same bytes (IR-17).
+    // FR-111: the enrolment list in the published template. Same input, same bytes (IR-17); supports ?format=xlsx for Excel reading.
     public function export(Request $request, int $offering)
     {
         $o = $this->offering($offering);
         $rows = DB::table('enrolments as e')->join('users as u', 'u.id', '=', 'e.user_id')->where('e.offering_id', $offering)->where('e.status', 'enrolled')
             ->whereNotNull('u.institution_id')->orderBy('u.institution_id')->get(['u.institution_id', 'u.name', 'e.reference']);
+
+        if (strtolower((string) $request->query('format', 'csv')) === 'xlsx') {
+            $ref = Template::offeringRef($offering);
+            $mcName = DB::table('mc_versions')->where('id', $o->mc_version_id)->value('name_en') ?? ('Offering #'.$offering);
+            $exporter = CsvExporter::make()
+                ->addTitle('Cohort Enrolment Roster')
+                ->addMeta([
+                    'Micro-Credential' => $mcName,
+                    'Cohort' => $o->cohort_name,
+                    'Offering Code' => $ref,
+                    'Schedule' => substr((string) $o->start_date, 0, 10).' to '.substr((string) $o->end_date, 0, 10),
+                    'Total Enrolled' => $rows->count(),
+                ])
+                ->addBlankRow()
+                ->addHeaders(['Matric / Staff ID', 'Full Name', 'Enrolment Ref', 'Offering Code', 'Cohort', 'Start Date', 'End Date']);
+
+            foreach ($rows as $r) {
+                $exporter->addRow([
+                    $r->institution_id,
+                    $r->name,
+                    $r->reference,
+                    $ref,
+                    $o->cohort_name,
+                    substr((string) $o->start_date, 0, 10),
+                    substr((string) $o->end_date, 0, 10),
+                ]);
+            }
+
+            return $exporter
+                ->addBlankRow()
+                ->addSummaryRow(['TOTAL', $rows->count().' enrolled learner(s)', '', '', '', '', ''])
+                ->toXlsxResponse('enrol-'.$ref.'.xlsx', $ref.' Roster');
+        }
+
         $csv = implode(',', Template::ENROL)."\r\n";
         foreach ($rows as $r) {
             $csv .= implode(',', array_map(fn ($v) => $this->field((string) $v), [$r->institution_id, $r->name, $r->reference, Template::offeringRef($offering), $o->cohort_name, substr((string) $o->start_date, 0, 10), substr((string) $o->end_date, 0, 10)]))."\r\n";
@@ -143,6 +190,7 @@ final class UcredsController
             ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')
             ->where('f.id', $id)
             ->first(['f.*', 'o.cohort_name', 'o.mc_version_id', 'v.name_en', 'v.micro_credential_id']) ?? abort(404);
+        $this->offering((int) $f->offering_id);
 
         $components = $f->kind === 'results' ? Template::components((int) $f->mc_version_id) : collect();
         $stagedMarks = collect();
@@ -254,7 +302,8 @@ final class UcredsController
     // DOC-14 as a CSV the person can download and fix (FR-113).
     public function errors(int $id)
     {
-        DB::table('import_files')->find($id) ?? abort(404);
+        $f = DB::table('import_files')->find($id) ?? abort(404);
+        $this->offering((int) $f->offering_id);
         $csv = "line,learner_id,message\r\n";
         foreach (DB::table('import_row_errors')->where('import_file_id', $id)->orderBy('line')->get() as $e) {
             $csv .= implode(',', [$e->line, $this->field((string) $e->learner_id), $this->field($e->message)])."\r\n";

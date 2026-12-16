@@ -50,6 +50,9 @@
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <a class="btn ter sm" href="{{ route('mcs') }}">&larr; {{ __('All My MCs') }}</a>
+        @if($focusVersion)
+          <a class="btn sec sm" href="{{ route('mcs.sim-mapping', ['mc' => $m->id, 'format' => 'xlsx']) }}">{{ __('Export Table 4 SIM (.xlsx)') }}</a>
+        @endif
         @if($editableVersion)
           <a class="btn pri sm" href="{{ route('proposals.show', $editableVersion->id) }}">{{ __('Edit Proposal (v:v)', ['v' => $editableVersion->version_no]) }}</a>
           @if($editableVersion->status === 'draft')
@@ -237,14 +240,17 @@
       </div>
       <div class="table-wrap">
         <table data-plain>
-          <thead><tr><th style="width:85px">{{ __('CLO') }}</th><th>{{ __('Outcome') }}</th><th style="width:85px">{{ __('PLO') }}</th><th style="width:95px">{{ __('MQF Cluster') }}</th><th style="width:140px">{{ __('Teaching Method') }}</th></tr></thead>
+          <thead><tr><th style="width:85px">{{ __('CLO') }}</th><th>{{ __('Outcome') }}</th><th style="width:85px">{{ __('PLO') }}</th><th style="width:210px">{{ __('MQF Cluster') }}</th><th style="width:140px">{{ __('Teaching Method') }}</th></tr></thead>
           <tbody>
             @forelse($cloOutcomes as $lo)
               <tr>
                 <td><strong style="font-family:var(--mono)">{{ $lo->code }}</strong></td>
                 <td>{{ app()->getLocale() === 'ms' && !empty($lo->text_ms) ? $lo->text_ms : $lo->text_en }}</td>
                 <td>{{ $lo->plo_code ?: '-' }}</td>
-                <td>{{ $lo->mqf_cluster ?: '-' }}</td>
+                @php
+                  $mqfLabel = $lo->mqf_cluster ? (config('proposals.mqf_clusters')[$lo->mqf_cluster] ?? null) : null;
+                @endphp
+                <td>{{ $lo->mqf_cluster ? ($mqfLabel ? $lo->mqf_cluster.' — '.__($mqfLabel) : $lo->mqf_cluster) : '-' }}</td>
                 <td>{{ $lo->teaching_method ?: '-' }}</td>
               </tr>
             @empty
@@ -887,6 +893,12 @@
                 <td><code>{{ $m->code ?: 'MC-'.$m->id }}</code></td>
                 <td><span class="tag">A4 PDF</span></td>
                 <td class="num"><a class="btn ter sm" href="{{ route('proposals.print', $focusVersion->id) }}" target="_blank">{{ __('Open PDF') }} &rarr;</a></td>
+              </tr>
+              <tr>
+                <td><strong>{{ __('Table 4 SIM Mapping & SLT Breakdown') }}</strong></td>
+                <td><code>{{ $m->code ?: 'MC-'.$m->id }}</code></td>
+                <td><span class="tag info">CSV (UTF-8)</span></td>
+                <td class="num"><a class="btn ter sm" href="{{ route('mcs.sim-mapping', $m->id) }}">{{ __('Download CSV') }} &darr;</a></td>
               </tr>
             @endif
             @if($m->category === 'samc' && $qvRecords->isNotEmpty())

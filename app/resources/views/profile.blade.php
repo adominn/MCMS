@@ -27,7 +27,7 @@
   {{-- Details Tab --}}
   <div data-pane="details">
     <div class="row" style="display:flex;gap:20px;align-items:flex-start">
-      <div class="panel grow" style="flex:1">
+      <div class="panel grow">
         <div class="bd col">
           <div class="row" style="display:flex;gap:16px;align-items:center">
             <span class="avatar" style="width:56px;height:56px;border-radius:28px;font-size:18px;display:inline-flex;align-items:center;justify-content:center;background:#0052ff;color:#fff;font-weight:600">{{ $initials }}</span>
@@ -53,7 +53,7 @@
         </div>
       </div>
 
-      <div class="panel" style="width:420px;flex-shrink:0">
+      <div class="panel" style="flex:0.8 1 340px;max-width:100%">
         <div class="hd"><h2>{{ __('Preferences') }}</h2></div>
         <div class="bd col">
           <form method="post" action="{{ route('profile.preferences') }}" class="col" style="gap:16px">
@@ -204,7 +204,7 @@
   {{-- Sign-in & Sessions Tab --}}
   <div data-pane="security">
     <div class="row" style="display:flex;gap:20px;align-items:flex-start">
-      <div class="panel" style="flex:1">
+      <div class="panel grow">
         <div class="hd"><h2>{{ __('Sign-in') }}</h2></div>
         <div class="bd col">
           <dl class="dl">
@@ -219,7 +219,7 @@
         </div>
       </div>
 
-      <div class="panel grow" style="flex:1">
+      <div class="panel grow">
         <div class="hd"><h2>{{ __('Active sessions') }}</h2></div>
         <table data-plain id="sessions">
           <thead>

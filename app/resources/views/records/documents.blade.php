@@ -267,7 +267,7 @@
                     <div class="s muted">{{ __('Standard institutional report under UTeM MCMS governance') }}</div>
                   </td>
                   <td class="s muted">
-                    A4 &middot; CSV
+                    A4 &middot; Excel (.xlsx)
                   </td>
                   <td>
                     <a href="{{ route('reports.print', $k) }}" class="btn sm ter" title="{{ __('Print') }}">
@@ -275,8 +275,8 @@
                     </a>
                   </td>
                   <td class="num">
-                    <a href="{{ route('reports.csv', $k) }}" class="btn sm sec">
-                      <span class="btn-lbl">{{ __('CSV') }}</span> ⤓
+                    <a href="{{ route('reports.csv', ['kind' => $k, 'format' => 'xlsx']) }}" class="btn sm sec">
+                      <span class="btn-lbl">{{ __('Excel') }}</span> ⤓
                     </a>
                   </td>
                 </tr>

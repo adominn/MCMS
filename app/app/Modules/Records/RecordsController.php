@@ -6,6 +6,7 @@ namespace App\Modules\Records;
 
 use App\Models\User;
 use App\Modules\Core\Settings;
+use App\Support\CsvExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -36,14 +37,32 @@ final class RecordsController
     public function reportCsv(Request $request, string $kind)
     {
         $r = $this->run($request, $kind, 'csv');
-        $h = fopen('php://temp', 'r+');
-        fputcsv($h, $r['columns'], escape: '');
-        foreach ($r['rows'] as $row) {
-            fputcsv($h, array_values($row), escape: '');
-        }
-        rewind($h);
 
-        return response(stream_get_contents($h), 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="report-'.$kind.'-'.today()->toDateString().'.csv"']);
+        $exporter = CsvExporter::make()
+            ->addTitle($r['title'] ?? (Reports::KINDS[$kind] ?? 'Report Export'))
+            ->addMeta([
+                'Report Key' => strtoupper($kind),
+                'Scope' => $r['scope_label'] ?? '-',
+                'Generated On' => $r['generated'] ?? now()->format('d/m/Y H:i'),
+                'Total Rows' => count($r['rows']),
+            ])
+            ->addBlankRow()
+            ->addHeaders($r['columns']);
+
+        foreach ($r['rows'] as $row) {
+            $exporter->addRow(array_values($row));
+        }
+
+        $exporter
+            ->addBlankRow()
+            ->addSummaryRow(['TOTAL RECORDS', (string) count($r['rows'])]);
+
+        $baseName = 'report-'.$kind.'-'.today()->toDateString();
+        if (strtolower((string) $request->query('format', 'csv')) === 'xlsx') {
+            return $exporter->toXlsxResponse($baseName.'.xlsx', strtoupper($kind).' Report');
+        }
+
+        return $exporter->toResponse($baseName.'.csv');
     }
 
     private function run(Request $request, string $kind, string $format): array
@@ -131,15 +150,32 @@ final class RecordsController
         $events = $this->auditRows($request);
         $bad = $this->audit->verify();
         $hash = DB::table('audit_events')->orderByDesc('seq')->value('hash') ?? '';
-        $h = fopen('php://temp', 'r+');
-        fputcsv($h, ['seq', 'occurred_at', 'actor', 'actor_role', 'action', 'subject_type', 'subject_id', 'reason'], escape: '');
-        foreach ($events as $e) {
-            fputcsv($h, [$e->seq, $e->occurred_at, $e->actor, $e->actor_role, $e->action, $e->subject_type, $e->subject_id, $e->reason], escape: '');
-        }
-        fputcsv($h, ['integrity_hash', $hash, $bad === null ? 'intact' : 'broken'], escape: '');
-        rewind($h);
 
-        return response(stream_get_contents($h), 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="audit-trail-'.today()->toDateString().'.csv"']);
+        $exporter = CsvExporter::make()
+            ->addTitle('Audit Trail Export')
+            ->addMeta([
+                'Generated On' => now()->format('d/m/Y H:i'),
+                'Total Events' => count($events),
+                'Hash Chain Status' => $bad === null ? 'Intact' : 'Broken',
+                'Latest Integrity Hash' => $hash ?: '-',
+            ])
+            ->addBlankRow()
+            ->addHeaders(['Sequence No.', 'Occurred At', 'Actor', 'Actor Role', 'Action', 'Subject Type', 'Subject ID', 'Reason']);
+
+        foreach ($events as $e) {
+            $exporter->addRow([$e->seq, $e->occurred_at, $e->actor, $e->actor_role, $e->action, $e->subject_type, $e->subject_id, $e->reason]);
+        }
+
+        $exporter
+            ->addBlankRow()
+            ->addSummaryRow(['integrity_hash', $hash, $bad === null ? 'intact' : 'broken', '', '', '', '', '']);
+
+        $baseName = 'audit-trail-'.today()->toDateString();
+        if (strtolower((string) $request->query('format', 'csv')) === 'xlsx') {
+            return $exporter->toXlsxResponse($baseName.'.xlsx', 'Audit Trail');
+        }
+
+        return $exporter->toResponse($baseName.'.csv');
     }
 
     public function auditPrint(Request $request)

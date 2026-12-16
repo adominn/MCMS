@@ -4,8 +4,8 @@ use App\Modules\Curriculum\ProposalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/proposals/{id}/print', [ProposalController::class, 'print'])->whereNumber('id')->middleware(['auth', 'role:lecturer,deputy_dean,ptj_authority,codl_admin,academic_authority,qa_officer'])->name('proposals.print');
-Route::get('/proposals/{id}/evidence/{filename}', [ProposalController::class, 'evidence'])->whereNumber('id')->middleware(['auth', 'role:lecturer,reviewer,deputy_dean,ptj_authority,codl_admin,academic_authority,qa_officer'])->name('proposals.evidence');
-Route::get('/proposals/{id}/industry-evidence/{doc}', [ProposalController::class, 'downloadIndustryEvidence'])->whereNumber(['id', 'doc'])->middleware(['auth', 'role:lecturer,reviewer,deputy_dean,ptj_authority,codl_admin,academic_authority,qa_officer'])->name('proposals.industry-evidence.file');
+Route::get('/proposals/{id}/evidence/{filename}', [ProposalController::class, 'evidence'])->whereNumber('id')->middleware(['auth', 'role:lecturer,reviewer,industry_expert,deputy_dean,ptj_authority,codl_admin,academic_authority,qa_officer'])->name('proposals.evidence');
+Route::get('/proposals/{id}/industry-evidence/{doc}', [ProposalController::class, 'downloadIndustryEvidence'])->whereNumber(['id', 'doc'])->middleware(['auth', 'role:lecturer,reviewer,industry_expert,deputy_dean,ptj_authority,codl_admin,academic_authority,qa_officer'])->name('proposals.industry-evidence.file');
 
 Route::middleware(['auth', 'role:lecturer'])->prefix('proposals')->group(function () {
     Route::get('/', function (\Illuminate\Http\Request $request) {

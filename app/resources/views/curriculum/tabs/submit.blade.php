@@ -1,4 +1,4 @@
-<form method="post" action="{{ route('proposals.submit', $v->id) }}" class="card">@csrf
+<form method="post" action="{{ route('proposals.submit', $v->id) }}" class="card" data-gate-submit="all-checkboxes">@csrf
   <fieldset @disabled($locked) style="border:0;padding:0;margin:0">
   <h2>{{ __('Intellectual property') }}</h2>
   <p><label style="display:inline"><input type="checkbox" name="ip_confirmed" value="1" @checked($v->ip_confirmed)> {{ __('I confirm that third-party materials respect copyright and intellectual property rules.') }}</label></p>

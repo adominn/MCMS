@@ -2432,5 +2432,8 @@ class ComprehensiveTestingSeeder extends Seeder
                 'jwt' => $jwt,
             ]);
         }
+
+        // 10. Seed the real UTeM MSWL5144 Stackable UMC case study (4 UMCs = 160 SLT / 4.0 credits)
+        $this->call(Mswl5144StackableUmcSeeder::class);
     }
 }

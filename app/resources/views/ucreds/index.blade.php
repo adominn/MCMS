@@ -6,9 +6,11 @@
     <h1>{{ __('UCreds exchange') }}</h1>
     <div class="sub">{{ __('The learning platform connection is manual in Release 1: MCMS exports the enrolment list and imports result and badge files. Template version v3.') }}</div>
   </div>
-  <div class="act">
-    <a href="{{ route('ucreds.courses') }}" class="btn ghost sm">{{ __('UCreds content catalogue') }} &rarr;</a>
-  </div>
+  @if(auth()->user()?->hasRole('codl_admin'))
+    <div class="act">
+      <a href="{{ route('ucreds.courses') }}" class="btn ghost sm">{{ __('UCreds content catalogue') }} &rarr;</a>
+    </div>
+  @endif
 </div>
 
 <div class="kpis">
@@ -34,14 +36,22 @@
   </div>
 </div>
 
-<div class="row" style="align-items:stretch;margin-bottom:24px;gap:20px">
+<div data-tabs>
+  <nav class="tabs" aria-label="{{ __('UCreds exchange sections') }}" style="margin-bottom:16px">
+    <button type="button" data-tab="workspace" class="on">{{ __('Export & Import') }}</button>
+    <button type="button" data-tab="imports">{{ __('Import history') }} <span class="muted">{{ $imports->count() }}</span></button>
+    <button type="button" data-tab="exports">{{ __('Export history') }} <span class="muted">{{ $exports->count() }}</span></button>
+  </nav>
+
+  <div data-pane="workspace">
+<div class="row" style="align-items:stretch;margin-bottom:0;gap:20px">
   <div class="panel grow" style="margin-bottom:0">
     <div class="hd">
       <h2>{{ __('Export enrolments') }}</h2>
       <span class="tag muted">CSV download</span>
     </div>
     <div class="table-wrap">
-      <table>
+      <table data-per-page="5">
         <thead>
           <tr>
             <th>{{ __('Cohort') }}</th>
@@ -51,13 +61,20 @@
         </thead>
         <tbody>
         @forelse($offerings as $o)
+          @php
+            $exportFile = 'enrol-O-' . str_pad((string) $o->id, 4, '0', STR_PAD_LEFT) . '.csv';
+          @endphp
           <tr>
-            <td><b>{{ $o->name_en }} {{ $o->cohort_name }}</b></td>
+            <td>
+              <b>{{ $o->name_en }} {{ $o->cohort_name }}</b>
+              <div class="s"><code>{{ $exportFile }}</code></div>
+            </td>
             <td><span class="tag info">{{ config('offerings.status')[$o->status] ?? $o->status }}</span></td>
             <td class="num">
-              <div style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end">
+              <div style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:nowrap">
                 <a href="{{ route('ucreds.export.manifest', $o->id) }}" target="_blank" class="btn sm ghost">{{ __('Manifest') }}</a>
-                <a href="{{ route('ucreds.export', $o->id) }}" class="btn sm ter">Download enrol-O-{{ str_pad((string) $o->id, 4, '0', STR_PAD_LEFT) }}.csv</a>
+                <a href="{{ route('ucreds.export', ['offering' => $o->id, 'format' => 'xlsx']) }}" class="btn sm ghost" title="{{ __('Download formatted Excel roster') }}">{{ __('Excel') }}</a>
+                <a href="{{ route('ucreds.export', $o->id) }}" class="btn sm ter" title="{{ __('Download :file', ['file' => $exportFile]) }}">{{ __('Download CSV') }}</a>
               </div>
             </td>
           </tr>
@@ -107,18 +124,20 @@
       </form>
     </div>
     <div class="foot">
-      <span class="small muted">{{ __('Checking changes nothing. Staged results are Provisional: no achievement, badge or credential exists until the deputy dean verifies.') }}</span>
+      <span class="small muted">{{ __('Checking validates the file without saving changes. Once committed, verified UCred marks automatically run completion, Digital Credential, MMS, and creditable ACR generation.') }}</span>
     </div>
   </div>
 </div>
+  </div>
 
-<div class="panel" style="margin-bottom:20px">
+  <div data-pane="imports" hidden>
+<div class="panel" style="margin-bottom:0">
   <div class="hd">
     <h2>{{ __('Import history') }}</h2>
     <span class="r small muted">{{ $imports->count() }} {{ __('files') }}</span>
   </div>
   <div class="table-wrap">
-    <table>
+    <table data-per-page="10">
       <thead>
         <tr>
           <th>{{ __('No.') }}</th>
@@ -165,14 +184,16 @@
     </table>
   </div>
 </div>
+  </div>
 
-<div class="panel">
+  <div data-pane="exports" hidden>
+<div class="panel" style="margin-bottom:0">
   <div class="hd">
     <h2>{{ __('Export history') }}</h2>
     <span class="r small muted">{{ $exports->count() }} {{ __('files') }}</span>
   </div>
   <div class="table-wrap">
-    <table>
+    <table data-per-page="10">
       <thead>
         <tr>
           <th>{{ __('When') }}</th>
@@ -198,6 +219,8 @@
       @endforelse
       </tbody>
     </table>
+  </div>
+</div>
   </div>
 </div>
 @endsection
