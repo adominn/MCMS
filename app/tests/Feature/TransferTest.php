@@ -371,14 +371,14 @@ it('flags an application for review when its credit expires (EV-48)', function (
     expect((bool) DB::table('transfer_lines')->find($line)->reevaluate)->toBeTrue();
 });
 
-it('renders credit selection & mapping with wrapped table and fully visible course requested dropdown', function () {
+it('renders credit selection & mapping with responsive deposit cards and searchable course selector', function () {
     $dep = deposited();
     $res = $this->actingAs($this->amir)->get('/transfer/new');
     $res->assertOk()
-        ->assertSee('class="table-wrap"', false)
         ->assertSee('id="credits"', false)
-        ->assertSee('Course requested')
-        ->assertSee('Credits requested')
+        ->assertSee('class="dep-card"', false)
+        ->assertSee('Target UTeM course requested')
+        ->assertSee('Credits')
         ->assertSee('class="course-combo"', false);
 });
 

@@ -75,11 +75,13 @@ function deposited(): object
 
 it('prepares the ACR by itself when the credential is issued, from verified records only, and records the checks', function () {
     $a = amirAcr();
-    expect($a->status)->toBe('prepared')->and($a->reference)->toStartWith('MCMS-A-')->and((float) $a->credits)->toBe(3.0)->and($a->mqf_level)->toBe(6)
+    expect($a->status)->toBe('verified')->and($a->confirmed_at)->not->toBeNull()->and($a->reference)->toStartWith('MCMS-A-')->and((float) $a->credits)->toBe(3.0)->and($a->mqf_level)->toBe(6)
         ->and(json_decode($a->payload, true)['participant']['matric'])->toBe($this->amir->institution_id)
         ->and(DB::table('acr_checks')->where('acr_id', $a->id)->count())->toBe(count(Acr::CHECKS))->and(DB::table('acr_checks')->where('acr_id', $a->id)->where('passed', false)->count())->toBe(0)
-        ->and(DB::table('tasks')->where('kind', 'acr_confirm')->whereNull('completed_at')->exists())->toBeTrue()
-        ->and(DB::table('audit_events')->where('action', 'acr.prepared')->exists())->toBeTrue();
+        ->and(DB::table('tasks')->where('kind', 'acr_confirm')->whereNull('completed_at')->exists())->toBeFalse()
+        ->and(DB::table('tasks')->where('kind', 'acr_consent')->where('user_id', $this->amir->id)->whereNull('completed_at')->exists())->toBeTrue()
+        ->and(DB::table('audit_events')->where('action', 'acr.prepared')->exists())->toBeTrue()
+        ->and(DB::table('audit_events')->where('action', 'acr.auto_confirmed')->exists())->toBeTrue();
     expect(app(Acr::class)->prepare((int) DB::table('enrolments')->where('user_id', $this->amir->id)->value('id'))->id)->toBe($a->id)->and(DB::table('acrs')->count())->toBe(2); // Amir and Cee, never twice
 });
 
@@ -111,6 +113,8 @@ it('prepares a SAMC ACR only when Quality Verification was valid on the completi
 
 it('lets the records depositor confirm, asks the participant for consent, and refuses everyone else (Guide App H3)', function () {
     $a = amirAcr();
+    // Simulate a manually flagged/pending ACR requiring fallback manual confirmation
+    DB::table('acrs')->where('id', $a->id)->update(['status' => 'prepared', 'confirmed_by' => null, 'confirmed_at' => null]);
     $this->actingAs($this->farid)->post("/deposits/{$a->id}/confirm")->assertForbidden(); // CODL admin does not confirm ACRs
     $this->actingAs($this->hakim)->post("/deposits/{$a->id}/confirm")->assertForbidden(); // Deputy Dean separated from P6/P7 clerical custody
     $this->actingAs($this->amir)->post("/deposits/{$a->id}/confirm")->assertForbidden();
@@ -126,6 +130,8 @@ it('lets the records depositor confirm, asks the participant for consent, and re
 
 it('keeps the ACR out of the deposit queue until the participant consents, and records the wording version (FR-dpconsent)', function () {
     $a = amirAcr();
+    // An unconfirmed (prepared) ACR cannot receive consent until confirmed
+    DB::table('acrs')->where('id', $a->id)->update(['status' => 'prepared', 'confirmed_by' => null, 'confirmed_at' => null]);
     $this->actingAs($this->amir)->post("/my-credit/{$a->id}/consent", ['decision' => 'given'])->assertStatus(422); // not confirmed yet
     $this->actingAs($this->nurul)->post("/deposits/{$a->id}/confirm");
     depositOf($a)->assertStatus(422); // no consent, no deposit
@@ -134,7 +140,8 @@ it('keeps the ACR out of the deposit queue until the participant consents, and r
     $c = DB::table('consents')->where('acr_id', $a->id)->first();
     expect($c->decision)->toBe('given')->and($c->channel)->toBe('web')->and($c->wording)->toContain('not a credit transfer')->and(json_decode($c->template_versions, true))->toHaveKeys(['en', 'ms'])
         ->and(DB::table('acrs')->where('id', $a->id)->value('status'))->toBe('consent_given')
-        ->and(DB::table('tasks')->where('kind', 'abc_deposit')->whereNull('completed_at')->exists())->toBeTrue()->and(DB::table('tasks')->where('kind', 'acr_consent')->whereNull('completed_at')->exists())->toBeFalse();
+        ->and(DB::table('tasks')->where('kind', 'abc_deposit')->where('ref_id', $a->id)->whereNull('completed_at')->exists())->toBeTrue()
+        ->and(DB::table('tasks')->where('kind', 'acr_consent')->where('ref_id', $a->id)->whereNull('completed_at')->exists())->toBeFalse();
     $this->actingAs($this->nurul)->get('/deposits')->assertSee('Record deposit');
 });
 
@@ -149,7 +156,7 @@ it('keeps the ACR when the participant declines or postpones, and lets them cons
 
 it('lets a participant see only their own ACR', function () {
     $a = confirmedAcr();
-    $this->actingAs($this->amir)->get("/my-credit/{$a->id}")->assertOk()->assertSee('separate record');
+    $this->actingAs($this->amir)->followingRedirects()->get("/my-credit/{$a->id}")->assertOk()->assertSee($a->reference);
     $bee = learner('Bee Other', 'B032419999');
     $this->actingAs($bee)->get("/my-credit/{$a->id}")->assertNotFound();
 });
@@ -185,8 +192,7 @@ it('records the deposit, sets the expiry from the setting, and stores the settin
 
 it('shows the credit ledger with the total and the note that credits are not automatically accepted (FR-cvledger)', function () {
     deposited();
-    $this->actingAs($this->amir)->get('/my-credit')->assertOk()->assertSee('Available')->assertSee('not automatically accepted by any programme')->assertSee('storage only');
-    $this->actingAs($this->amir)->get('/my-credit')->assertSeeInOrder(['id="total"', '3']);
+    $this->actingAs($this->amir)->get('/my-credit')->assertOk()->assertSee('Available')->assertSee('does not automatically grant credit transfer')->assertSee('storage only')->assertSee('3');
     $this->actingAs($this->amir)->get('/my-credit?print=1')->assertOk()->assertSee('Academic Bank of Credit (ABC) Accumulation Statement')->assertSee('Amir Hakimi')->assertDontSee('Lampiran F5');
     $this->actingAs($this->amir)->post('/deposits/1/record', [])->assertForbidden();
 });

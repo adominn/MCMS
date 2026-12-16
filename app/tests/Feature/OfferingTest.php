@@ -73,6 +73,7 @@ function openCohort(array $over = []): array
     answerAll($o);
     sendChecklist($o)->assertSessionHasNoErrors();
     confirmReady($o)->assertSessionHasNoErrors();
+    codlApproveOffering($o)->assertSessionHasNoErrors();
 
     return [$o, $v1, $mc];
 }
@@ -152,7 +153,12 @@ it('needs the evidence of every Yes item accepted before Ready (FR-86)', functio
     sendChecklist($o);
     confirmReady($o, accept: false)->assertSessionHasErrors('outcome');
     expect(DB::table('offerings')->find($o)->readiness_state)->toBe('pending');
+    // Stage 1: Deputy Dean endorses -> readiness_state = 'endorsed' (awaiting CODL)
     confirmReady($o)->assertSessionHasNoErrors();
+    expect(DB::table('offerings')->find($o)->readiness_state)->toBe('endorsed')
+        ->and(DB::table('offerings')->find($o)->status)->toBe('not_ready');
+    // Stage 2: CODL grants final approval -> readiness_state = 'ready'
+    codlApproveOffering($o)->assertSessionHasNoErrors();
     expect(DB::table('offerings')->find($o)->readiness_state)->toBe('ready');
 });
 
@@ -163,8 +169,11 @@ it('records Ready with conditions only with the conditions, and Not ready keeps 
     sendChecklist($o, 'ready_conditions', 'Facilitator evidence to follow')->assertSessionHasNoErrors();
     confirmReady($o, 'ready_conditions', '', accept: false)->assertSessionHasErrors('conditions');
     confirmReady($o, 'ready_conditions', 'Facilitator evidence by 1 December', accept: false)->assertSessionHasNoErrors();
+    expect(DB::table('offerings')->find($o)->readiness_state)->toBe('endorsed')
+        ->and(DB::table('offerings')->find($o)->status)->toBe('not_ready');
+    codlApproveOffering($o, 'ready_conditions', 'Facilitator evidence by 1 December')->assertSessionHasNoErrors();
     expect(DB::table('offerings')->find($o)->status)->toBe('open')
-        ->and(DB::table('readiness_confirmations')->where('offering_id', $o)->orderBy('id')->pluck('role')->all())->toBe(['lecturer', 'ptj']);
+        ->and(DB::table('readiness_confirmations')->where('offering_id', $o)->orderBy('id')->pluck('role')->all())->toBe(['lecturer', 'ptj', 'support']);
     $o2 = newCohort($v1, ['cohort_name' => '2027/2']);
     answerAll($o2);
     sendChecklist($o2);
@@ -346,6 +355,7 @@ it('shows a SAMC with no credit, MQF or Quality Verification claim without a val
     answerAll($o);
     sendChecklist($o);
     confirmReady($o);
+    codlApproveOffering($o);
     $this->get("/public/offering/$o")->assertOk()->assertSee('Standalone Micro-Credential (SAMC)')->assertSee('no credit value')->assertDontSee('MQF level 4')->assertDontSee('Credit:', false)->assertSee('separate decisions');
 });
 
@@ -355,6 +365,7 @@ it('shows SAMC credit only while Quality Verification is valid to the cohort end
     answerAll($o);
     sendChecklist($o);
     confirmReady($o);
+    codlApproveOffering($o);
     $this->get("/public/offering/$o")->assertSee('This SAMC is Quality-Verified')->assertSee('MQF level 4')->assertSee('Credit:', false);
     DB::table('mc_versions')->where('id', $v)->update(['qv_valid_until' => today()->addDays(60)->toDateString()]); // expires before the cohort ends
     $this->get("/public/offering/$o")->assertDontSee('This SAMC is Quality-Verified')->assertDontSee('MQF level 4')->assertSee('Credit after QV renewal');
@@ -366,6 +377,7 @@ it('shows an MCE as non-credit, without the separate-stages credit notice', func
     answerAll($o);
     sendChecklist($o);
     confirmReady($o);
+    codlApproveOffering($o);
     $this->get("/public/offering/$o")->assertSee('Executive Micro-Credential (MCE)')->assertDontSee('separate decisions');
 });
 
@@ -376,6 +388,7 @@ it('searches and filters the catalogue (FR-92)', function () {
     answerAll($o2);
     sendChecklist($o2);
     confirmReady($o2);
+    codlApproveOffering($o2);
     $see = fn (string $url, string $yes, string $no) => $this->get($url)->assertSee($yes)->assertDontSee($no);
     $see('/public/catalogue?q=cloud', 'Cloud Native Development', 'Software Testing');
     $see('/public/catalogue?category=umc', 'Software Testing', 'Cloud Native Development');
@@ -423,14 +436,19 @@ it('displays the lecturer name across catalogue, student portal, and staff views
     $this->actingAs($amir)->post("/register/$o/acknowledge", ['ack_statement' => 1, 'pdpa' => 1])->assertSessionHasNoErrors();
     $eId = (int) DB::table('enrolments')->where('offering_id', $o)->where('user_id', $amir->id)->value('id');
 
-    $this->actingAs($amir)->get('/enrolments')->assertOk()->assertSee('Dr. Aina Zulkifli');
-    $this->actingAs($amir)->get("/enrolments/$eId")->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($amir)->followingRedirects()->get('/enrolments')->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($amir)->followingRedirects()->get("/enrolments/$eId")->assertOk()->assertSee('Dr. Aina Zulkifli');
 
-    DB::table('offerings')->where('id', $o)->update(['status' => 'running']);
+    DB::table('offerings')->where('id', $o)->update([
+        'reg_opens_on' => today()->subDays(10)->toDateString(),
+        'reg_closes_on' => today()->subDays(2)->toDateString(),
+        'start_date' => today()->subDay()->toDateString(),
+        'status' => 'running',
+    ]);
     $this->actingAs($amir)->get('/tasks')->assertOk()->assertSee('Dr. Aina Zulkifli');
-    $this->actingAs($amir)->get('/my-results')->assertOk()->assertSee('Dr. Aina Zulkifli');
-    $this->actingAs($amir)->get("/my-results/$eId")->assertOk()->assertSee('Dr. Aina Zulkifli');
-    $this->actingAs($amir)->get('/my-record')->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($amir)->followingRedirects()->get('/my-results')->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($amir)->followingRedirects()->get("/my-results/$eId")->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($amir)->followingRedirects()->get('/my-record')->assertOk()->assertSee('Dr. Aina Zulkifli');
     $this->actingAs($amir)->get("/records/$eId")->assertOk()->assertSee('Dr. Aina Zulkifli');
 
     $this->actingAs($this->aina)->get('/offerings')->assertOk()->assertSee('Dr. Aina Zulkifli');
@@ -445,9 +463,9 @@ it('displays the lecturer name across catalogue, student portal, and staff views
         'start_date' => today()->subDay()->toDateString(),
         'status' => 'running',
     ]);
-    $this->actingAs($this->aina)->get("/offerings/$o/results")->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($this->aina)->get("/offerings/$o/marks")->assertOk()->assertSee('Dr. Aina Zulkifli');
     $this->actingAs($this->hakim)->get('/results')->assertOk()->assertSee('Dr. Aina Zulkifli');
-    $this->actingAs($this->hakim)->get("/results/$o")->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($this->hakim)->get("/offerings/$o/marks")->assertOk()->assertSee('Dr. Aina Zulkifli');
     $this->actingAs($this->hakim)->get("/completion/$o")->assertOk()->assertSee('Dr. Aina Zulkifli');
 });
 

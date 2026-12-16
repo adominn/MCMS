@@ -98,7 +98,8 @@ it('collects feedback once per enrolment, only after completion or cohort close,
     [$o, $people] = issued();
     $e = eid($o, $this->amir);
     $answers = ['rating' => ['content' => 5, 'activities' => 4, 'assessment' => 3, 'platform' => 4, 'support' => 5, 'relevance' => 4], 'comment' => 'Clear examples'];
-    $this->actingAs($this->amir)->get('/feedback')->assertOk()->assertSee('Not given yet');
+    $this->actingAs($this->amir)->get('/feedback')->assertRedirect(route('my-learning', ['feedback' => 'pending']));
+    $this->actingAs($this->amir)->followingRedirects()->get('/feedback')->assertOk()->assertSee('Software Testing');
     $this->actingAs($this->amir)->get("/feedback/$e")->assertOk()->assertSee('Send feedback')->assertSee('Clarity of the learning outcomes')->assertSee('Workload for the time given');
     $this->post("/feedback/$e", ['rating' => ['clarity' => 7]] + $answers)->assertSessionHasErrors('rating.clarity'); // the optional ratings are 1 to 5 too
     $this->post("/feedback/$e", ['rating' => ['content' => 9]] + $answers)->assertSessionHasErrors('rating.content');
@@ -119,10 +120,11 @@ it('only allows feedback for completed micro-credentials, refusing cohorts that 
     $beeEid = eid($o, $bee);
     $answers = ['rating' => ['content' => 5, 'activities' => 4, 'assessment' => 3, 'platform' => 4, 'support' => 5, 'relevance' => 4]];
 
-    // Bee does not see the cohort on the feedback page
-    $this->actingAs($bee)->get('/feedback')->assertOk()
-        ->assertDontSee('Not given yet')
-        ->assertSee('No completed micro-credential is ready for feedback yet');
+    // Bee does not see the cohort in pending feedback filter
+    $this->actingAs($bee)->get('/feedback')->assertRedirect(route('my-learning', ['feedback' => 'pending']));
+    $this->actingAs($bee)->followingRedirects()->get('/feedback')->assertOk()
+        ->assertDontSee('Software Testing')
+        ->assertSee('No micro-credentials match the current filter.');
 
     // Bee cannot open the feedback form
     $this->actingAs($bee)->get("/feedback/$beeEid")->assertNotFound();
@@ -132,8 +134,8 @@ it('only allows feedback for completed micro-credentials, refusing cohorts that 
 
     // Even if the cohort has ended in the past, an uncompleted enrolment cannot give feedback
     DB::table('offerings')->where('id', $o)->update(['end_date' => today()->subDays(10)]);
-    $this->actingAs($bee)->get('/feedback')->assertOk()
-        ->assertDontSee('Not given yet');
+    $this->actingAs($bee)->followingRedirects()->get('/feedback')->assertOk()
+        ->assertDontSee('Software Testing');
     $this->actingAs($bee)->get("/feedback/$beeEid")->assertNotFound();
     $this->actingAs($bee)->post("/feedback/$beeEid", $answers)->assertStatus(422);
 });

@@ -88,6 +88,13 @@ it('renders optimized Credit Selection & Course Mapping on /transfer/new without
     $ar2Data = array_diff_key($arRow, ['id' => true]);
     $ar2Data['enrolment_id'] = $enr2;
     $ar2 = DB::table('achievement_records')->insertGetId($ar2Data);
+    // UCreds CSV completion now auto-generates an ACR for $ar1; remove it before seeding the custom fixture
+    $autoAcrIds = DB::table('acrs')->where('achievement_record_id', $ar1)->pluck('id');
+    if ($autoAcrIds->isNotEmpty()) {
+        DB::table('acr_verifications')->whereIn('acr_id', $autoAcrIds)->delete();
+        DB::table('acr_checks')->whereIn('acr_id', $autoAcrIds)->delete();
+        DB::table('acrs')->whereIn('id', $autoAcrIds)->delete();
+    }
     $acrAvail = DB::table('acrs')->insertGetId([
         'reference' => 'ACR-OPT-AVAIL',
         'user_id' => $this->amir->id,

@@ -197,14 +197,19 @@ it('rejects a cohort that is not running or ended, an empty file and a file that
     expect(DB::table('import_files')->orderByDesc('id')->value('file_error'))->toContain('not valid UTF-8');
 });
 
-it('refuses a file that was already imported (SDD 6.2.3)', function () {
+it('refuses a file that was already imported and blocks re-import once the cohort is fully verified (SDD 6.2.3, D-78)', function () {
     [$o, , , $people] = runningCohort();
-    $csv = csvOf($o, array_map(fn ($u) => row($o, $u), $people));
-    upload($o, $csv);
+    $partialCsv = csvOf($o, [row($o, $people[0]), row($o, $people[1])]);
+    upload($o, $partialCsv);
     stageFile(importId());
-    upload($o, $csv);
+    upload($o, $partialCsv);
     $f = DB::table('import_files')->orderByDesc('id')->first();
     expect($f->status)->toBe('rejected')->and($f->file_error)->toContain('already imported')->and($f->duplicate_of_id)->not->toBeNull();
+
+    // Once the final learner is imported too, uploading another results CSV for this cohort is blocked upfront
+    upload($o, csvOf($o, [row($o, $people[2])]));
+    stageFile(importId());
+    upload($o, csvOf($o, [row($o, $people[2])]))->assertSessionHasErrors('offering_id');
 });
 
 // ---- bad rows are listed, good rows stay (FR-113)
@@ -237,106 +242,121 @@ it('refuses a row whose enrolment belongs to someone else, and one whose results
     [$o, , , $people] = runningCohort();
     upload($o, csvOf($o, [row($o, $people[0], ['enrolment_id' => eref($o, $people[1])])]));
     expect(DB::table('import_row_errors')->value('message'))->toContain('enrolment_id does not belong to this learner');
-    submittedResults($o, $people);
-    verifyAll($o);
+    // Import & verify only Amir so cohort still accepts a partial upload, then re-upload Amir's row
+    upload($o, csvOf($o, [row($o, $people[0])]));
+    stageFile(importId());
     upload($o, csvOf($o, [row($o, $people[0], ['module1_mark' => '90'])]));
     expect(DB::table('import_row_errors')->orderByDesc('id')->value('message'))->toContain('already verified');
 });
 
-// ---- staging (FR-114)
+// ---- staging & automatic verification/completion (FR-114, D-78)
 
-it('stages the good rows as Provisional and creates no achievement, badge or credential (FR-114, BR-20)', function () {
+it('commits the good rows as Verified from UCred CSV, awards badges, and auto-completes passing learners (D-78)', function () {
     [$o, , , $people] = runningCohort();
     upload($o, csvOf($o, [row($o, $people[0]), row($o, $people[1], ['module2_mark' => '']), row($o, $people[2])]));
     $id = importId();
     stageFile($id);
     $f = DB::table('import_files')->find($id);
     expect($f->status)->toBe('partly_accepted')->and($f->staged_count)->toBe(2)->and($f->rejected_count)->toBe(1)
-        ->and(DB::table('assessment_results')->count())->toBe(6)->and(DB::table('assessment_results')->where('status', 'provisional')->count())->toBe(6)
+        ->and(DB::table('assessment_results')->count())->toBe(6)->and(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(6)
         ->and(DB::table('assessment_results')->pluck('source')->unique()->all())->toBe(['import'])->and(DB::table('assessment_results')->pluck('import_file_id')->unique()->all())->toBe([$id])
-        ->and(DB::table('module_achievements')->count())->toBe(0)->and(DB::table('digital_badges')->count())->toBe(0)
+        ->and(DB::table('module_achievements')->count())->toBe(4)->and(DB::table('digital_badges')->count())->toBe(4)
         ->and(DB::table('enrolments')->where('user_id', $this->amir->id)->value('progress_percent'))->toBe(90)
+        ->and(DB::table('enrolments')->where('user_id', $this->amir->id)->value('status'))->toBe('completed')
         ->and(DB::table('audit_events')->where('action', 'results.staged')->exists())->toBeTrue();
     $this->actingAs($this->farid)->post("/admin/ucreds/imports/$id/stage")->assertForbidden(); // once
 });
 
-it('tells the lecturer which marks are missing and gives her a task (FL-07)', function () {
+it('tells the lecturer which rows were rejected during UCred CSV import (FL-07, D-78)', function () {
     [$o, , , $people] = runningCohort();
     upload($o, csvOf($o, [row($o, $people[0]), row($o, $people[1], ['module2_mark' => ''])]));
     stageFile(importId());
     $body = DB::table('notifications')->where('user_id', $this->aina->id)->where('template_key', 'results.staged')->where('channel', 'in_system')->value('body');
-    expect($body)->toContain('1 rows were rejected')->toContain('module2_mark is empty')
-        ->and(DB::table('tasks')->where('kind', 'results_entry')->where('user_id', $this->aina->id)->whereNull('completed_at')->exists())->toBeTrue();
+    expect($body)->toContain('1 rows were rejected')->toContain('module2_mark is empty');
 });
 
-// ---- the lecturer's results (FR-120, FR-121)
+// ---- cohort marks ledger & lecturer-scoped UCred CSV import (D-78)
 
-it('lets the lecturer enter the missing marks, checks them, and shows the imported ones (FL-07)', function () {
+it('removes manual mark entry routes and shows UCred CSV marks on the cohort marks ledger (D-78)', function () {
     [$o, , , $people] = runningCohort();
     upload($o, csvOf($o, [row($o, $people[0]), row($o, $people[1], ['project_mark' => ''])]));
     stageFile(importId());
-    $this->actingAs($this->aina)->get("/offerings/$o/results")->assertSee('Bee Tan')->assertSee('project_mark')->assertSee('Provisional');
-    $bee = DB::table('enrolments')->where('user_id', $people[1]->id)->where('offering_id', $o)->value('id');
-    $comp = DB::table('assessment_components')->where('csv_key', 'project_mark')->value('id');
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'save', 'score' => [$bee => [$comp => '120']]])->assertSessionHasErrors('score');
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'save', 'score' => [$bee => [$comp => '81.5']]])->assertSessionHasNoErrors();
-    $r = DB::table('assessment_results')->where('enrolment_id', $bee)->where('assessment_component_id', $comp)->first();
-    expect((float) $r->score)->toBe(81.5)->and($r->source)->toBe('manual')->and($r->entered_by)->toBe($this->aina->id);
+    $this->actingAs($this->aina)->get("/offerings/$o/results")->assertNotFound();
+    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'save'])->assertNotFound();
+    $this->actingAs($this->aina)->get("/offerings/$o/marks")
+        ->assertOk()
+        ->assertSee('Amir Hakimi')
+        ->assertSee('Bee Tan')
+        ->assertSee('Awaiting CSV')
+        ->assertSee('Completed');
 });
 
-it('does not submit while marks are missing, then submits and gives the deputy dean a task (FL-07)', function () {
+it('lets the owning lecturer import UCred CSV marks for their own cohort while blocking other lecturers (D-78)', function () {
     [$o, , , $people] = runningCohort();
-    upload($o, csvOf($o, [row($o, $people[0]), row($o, $people[1])]));
-    stageFile(importId());
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'submit'])->assertSessionHasErrors('submit');
-    expect(session('errors')->first('submit'))->toContain('Cee Lim: module1_mark');
-    $cee = DB::table('enrolments')->where('user_id', $people[2]->id)->where('offering_id', $o)->value('id');
-    $score = [];
-    foreach (DB::table('assessment_components')->pluck('id') as $c) {
-        $score[$cee][$c] = '70';
-    }
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'submit', 'score' => $score])->assertSessionHasNoErrors();
-    expect(DB::table('offerings')->find($o)->results_submitted_at)->not->toBeNull()
-        ->and(DB::table('tasks')->where('kind', 'verify_results')->where('assignee_role', 'deputy_dean')->whereNull('completed_at')->exists())->toBeTrue()
-        ->and(DB::table('tasks')->where('kind', 'results_entry')->whereNull('completed_at')->exists())->toBeFalse();
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'save', 'score' => [$cee => [DB::table('assessment_components')->value('id') => '10']]])->assertForbidden(); // locked
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'withdraw'])->assertSessionHasNoErrors();
-    expect(DB::table('offerings')->find($o)->results_submitted_at)->toBeNull()->and(DB::table('tasks')->where('kind', 'verify_results')->whereNull('completed_at')->exists())->toBeFalse();
+    $csv = csvOf($o, array_map(fn ($u) => row($o, $u), $people));
+
+    // Another lecturer cannot upload UCred CSV for Aina's offering
+    $this->actingAs($this->lim)->post('/ucreds/check', [
+        'offering_id' => $o,
+        'kind' => 'results',
+        'file' => UploadedFile::fake()->createWithContent('other.csv', $csv),
+    ])->assertForbidden();
+
+    // Owning lecturer uploads and commits UCred CSV directly; no post-import DD verification task is opened
+    $this->actingAs($this->aina)->post('/ucreds/check', [
+        'offering_id' => $o,
+        'kind' => 'results',
+        'file' => UploadedFile::fake()->createWithContent('aina.csv', $csv),
+    ])->assertRedirect();
+    $imp = importId();
+    $this->actingAs($this->aina)->post("/ucreds/imports/$imp/stage")->assertSessionHasNoErrors();
+
+    expect(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(9)
+        ->and(DB::table('enrolments')->where('offering_id', $o)->where('status', 'completed')->count())->toBe(3)
+        ->and(DB::table('tasks')->where('kind', 'verify_results')->whereNull('completed_at')->exists())->toBeFalse();
 });
 
 it('gives no pass for progress or attendance alone (FR-121)', function () {
     [$o, , , $people] = runningCohort();
-    upload($o, csvOf($o, [row($o, $people[0], ['progress_percent' => '100', 'modules_completed' => '2'])] + [1 => row($o, $people[1], ['module1_mark' => '10', 'module2_mark' => '10', 'project_mark' => '10', 'progress_percent' => '100'])]));
+    upload($o, csvOf($o, [
+        row($o, $people[0], ['progress_percent' => '100', 'modules_completed' => '2']),
+        row($o, $people[1], ['module1_mark' => '10', 'module2_mark' => '10', 'project_mark' => '10', 'progress_percent' => '100']),
+    ]));
     stageFile(importId());
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'submit']);
-    verifyAll($o);
     $bee = DB::table('enrolments')->where('user_id', $people[1]->id)->where('offering_id', $o)->value('id');
-    expect(DB::table('module_achievements')->where('enrolment_id', $bee)->count())->toBe(0); // 100% progress, marks below the pass mark
+    expect(DB::table('module_achievements')->where('enrolment_id', $bee)->count())->toBe(0)
+        ->and(DB::table('enrolments')->where('id', $bee)->value('status'))->toBe('enrolled'); // 100% progress, marks below the pass mark
 });
 
-it('keeps a cohort\'s results to its own lecturer', function () {
+it('keeps a cohort\'s marks ledger to its own lecturer and authorised faculty/CODL', function () {
     [$o] = runningCohort();
-    $this->actingAs($this->lim)->get("/offerings/$o/results")->assertForbidden();
-    $this->actingAs($this->amir)->get("/offerings/$o/results")->assertForbidden();
+    $this->actingAs($this->aina)->get("/offerings/$o/marks")->assertOk();
+    $this->actingAs($this->lim)->get("/offerings/$o/marks")->assertNotFound();
+    $this->actingAs($this->amir)->get("/offerings/$o/marks")->assertForbidden();
 });
 
 // ---- integrity cases (FR-122)
 
 it('holds the results of a flagged participant, which cannot be verified until the case is resolved (FR-122)', function () {
     [$o, , , $people] = runningCohort();
+    $bee = DB::table('enrolments')->where('user_id', $people[1]->id)->where('offering_id', $o)->value('id');
+    $case = DB::table('integrity_cases')->insertGetId([
+        'offering_id' => $o,
+        'enrolment_id' => $bee,
+        'opened_by' => $this->aina->id,
+        'reason' => 'Two identical project files',
+        'status' => 'open',
+        'created_at' => now(),
+    ]);
+
     upload($o, csvOf($o, array_map(fn ($u) => row($o, $u), $people)));
     stageFile(importId());
-    $bee = DB::table('enrolments')->where('user_id', $people[1]->id)->where('offering_id', $o)->value('id');
-    $this->actingAs($this->aina)->post("/offerings/$o/results/flag", ['enrolment_id' => $bee, 'reason' => ''])->assertSessionHasErrors('reason');
-    $this->actingAs($this->aina)->post("/offerings/$o/results/flag", ['enrolment_id' => $bee, 'reason' => 'Two identical project files'])->assertSessionHasNoErrors();
-    expect(DB::table('assessment_results')->where('enrolment_id', $bee)->pluck('status')->unique()->all())->toBe(['held'])->and(DB::table('audit_events')->where('action', 'integrity.opened')->exists())->toBeTrue();
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'submit'])->assertSessionHasNoErrors(); // the flagged participant does not block the submission
-    $r = verifyAll($o);
-    $r->assertSessionHas('status');
-    expect(DB::table('assessment_results')->where('enrolment_id', $bee)->pluck('status')->unique()->all())->toBe(['held'])->and(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(6)
-        ->and(session('status'))->toContain('3 held results left out');
-    $case = DB::table('integrity_cases')->value('id');
-    $this->actingAs($this->hakim)->get("/results/$o")->assertSee('Open integrity cases')->assertSee('Two identical project files');
+
+    // Bee is held due to open integrity case while Amir & Cee are verified and completed
+    expect(DB::table('assessment_results')->where('enrolment_id', $bee)->pluck('status')->unique()->all())->toBe(['held'])
+        ->and(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(6)
+        ->and(DB::table('enrolments')->where('id', $bee)->value('status'))->toBe('enrolled');
+
     $this->actingAs($this->hakim)->post("/results/$o/cases/$case/resolve", ['reason' => ''])->assertSessionHasErrors('reason');
     $this->actingAs($this->hakim)->post("/results/$o/cases/$case/resolve", ['reason' => 'Cleared after an interview'])->assertSessionHasNoErrors();
     expect(DB::table('assessment_results')->where('enrolment_id', $bee)->pluck('status')->unique()->all())->toBe(['provisional']);
@@ -344,42 +364,39 @@ it('holds the results of a flagged participant, which cannot be verified until t
     expect(DB::table('assessment_results')->where('enrolment_id', $bee)->pluck('status')->unique()->all())->toBe(['verified']);
 });
 
-// ---- verification (FR-123, FR-124, FR-126)
+// ---- verification engine & PTj scope (FR-123, FR-124, FR-126)
 
-it('lets only the deputy dean of the PTj verify, after the lecturer submits, with evidence (FR-123)', function () {
+it('scopes the results overview by PTj and records verification metadata and audit logs (FR-123)', function () {
     [$o, , , $people] = runningCohort();
-    upload($o, csvOf($o, array_map(fn ($u) => row($o, $u), $people)));
-    stageFile(importId());
-    verifyAll($o)->assertForbidden(); // not submitted
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'submit']);
-    $this->actingAs($this->farid)->get("/results/$o")->assertForbidden(); // CODL has no verify page
-    $this->actingAs($this->farid)->post("/results/$o/verify", ['evidence' => 'I check them'])->assertForbidden();
-    $this->actingAs($this->aina)->post("/results/$o/verify", ['evidence' => 'I check them'])->assertForbidden();
+    submittedResults($o, $people);
+
+    $this->actingAs($this->amir)->get('/results')->assertForbidden();
+    $this->actingAs($this->aina)->get('/results')->assertForbidden();
     $fke = User::create(['name' => 'Dean FKE', 'email' => 'fke@utem.example.test']);
     $fke->roleAssignments()->create(['role' => 'deputy_dean', 'scope_type' => 'ptj', 'ptj_id' => DB::table('ptjs')->where('code', 'FTKE')->value('id')]);
-    $this->actingAs($fke)->get("/results/$o")->assertForbidden();
-    verifyAll($o, ['evidence' => ''])->assertSessionHasErrors('evidence');
-    expect(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(0);
-    verifyAll($o)->assertSessionHasNoErrors();
+    $this->actingAs($fke)->get('/results')->assertOk()->assertDontSee('Software Testing');
+
+    $counts = verifyAll($o);
     $r = DB::table('assessment_results')->where('status', 'verified')->first();
-    expect(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(9)->and($r->verified_by)->toBe($this->hakim->id)->and($r->verified_at)->not->toBeNull()->and($r->verification_evidence)->toContain('proctoring')
-        ->and(DB::table('audit_events')->where('action', 'results.verified')->exists())->toBeTrue()
-        ->and(DB::table('tasks')->where('kind', 'verify_results')->whereNull('completed_at')->exists())->toBeFalse()
-        ->and(DB::table('notifications')->where('user_id', $this->amir->id)->where('template_key', 'results.verified')->exists())->toBeTrue();
+    expect($counts['verified'])->toBe(9)
+        ->and(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(9)
+        ->and($r->verified_by)->toBe($this->hakim->id)->and($r->verified_at)->not->toBeNull()->and($r->verification_evidence)->toContain('proctoring')
+        ->and(DB::table('audit_events')->where('action', 'results.verified')->exists())->toBeTrue();
 });
 
-it('shows the deputy dean a summary of pass rates and flags before verifying (FR-124)', function () {
+it('shows the deputy dean cohort results overview and detailed marks summary (FR-124)', function () {
     [$o, , , $people] = runningCohort();
     submittedResults($o, $people, [$people[1]->id => ['module2_mark' => '40']]);
-    $this->actingAs($this->hakim)->get("/results/$o")->assertSee('Summary')->assertSee('module2_mark')->assertSee('67%')->assertSee('Verify 9 results');
-    $this->actingAs($this->hakim)->get('/results')->assertSee('Software Testing')->assertSee('Running');
+    verifyAll($o);
+    $this->actingAs($this->hakim)->get("/offerings/$o/marks")->assertOk()->assertSee('Marks Imported')->assertSee('Average Mark')->assertSee('Bee Tan')->assertSee('40');
+    $this->actingAs($this->hakim)->get('/results')->assertOk()->assertSee('Software Testing')->assertSee('Running');
 });
 
 it('creates module badges for the modules met and none for a module not met, but no credential (FR-126, BR-20)', function () {
     [$o, , , $people] = runningCohort();
     submittedResults($o, $people, [$people[1]->id => ['module2_mark' => '40']]); // Bee fails module 2
-    $r = verifyAll($o);
-    expect(session('status'))->toContain('Verified 9 results')->toContain('Module badges created: 5')->toContain('Nothing is issued yet');
+    $counts = verifyAll($o);
+    expect($counts['verified'])->toBe(9)->and($counts['badges'])->toBe(5);
     $bee = DB::table('enrolments')->where('user_id', $people[1]->id)->where('offering_id', $o)->value('id');
     $amir = DB::table('enrolments')->where('user_id', $this->amir->id)->where('offering_id', $o)->value('id');
     expect(DB::table('module_achievements')->where('enrolment_id', $bee)->count())->toBe(1)->and(DB::table('module_achievements')->where('enrolment_id', $amir)->count())->toBe(2)
@@ -393,8 +410,7 @@ it('verifies one module at a time (FR-124)', function () {
     $m1 = DB::table('mc_modules')->where('seq', 1)->where('mc_version_id', DB::table('offerings')->find($o)->mc_version_id)->value('id');
     verifyAll($o, ['scopes' => ['m'.$m1]]);
     expect(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(3)->and(DB::table('assessment_results')->where('status', 'provisional')->count())->toBe(6)
-        ->and(DB::table('module_achievements')->count())->toBe(3)
-        ->and(DB::table('tasks')->where('kind', 'verify_results')->whereNull('completed_at')->exists())->toBeTrue(); // the task stays while results wait
+        ->and(DB::table('module_achievements')->count())->toBe(3);
     verifyAll($o);
     expect(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(9)->and(DB::table('module_achievements')->count())->toBe(6);
 });
@@ -403,7 +419,7 @@ it('does not let someone verify results they entered themselves (FR-14)', functi
     [$o, , , $people] = runningCohort();
     submittedResults($o, $people);
     DB::table('assessment_results')->limit(1)->update(['entered_by' => $this->hakim->id]);
-    verifyAll($o)->assertForbidden();
+    expect(fn () => verifyAll($o))->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
     expect(DB::table('assessment_results')->where('status', 'verified')->count())->toBe(0);
 });
 
@@ -416,7 +432,7 @@ it('never overwrites a verified result: the lecturer asks for a change and the d
     $bee = DB::table('enrolments')->where('user_id', $people[1]->id)->where('offering_id', $o)->value('id');
     $res = DB::table('assessment_results')->where('enrolment_id', $bee)->where('assessment_component_id', DB::table('assessment_components')->where('csv_key', 'module2_mark')->value('id'))->first();
 
-    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'save', 'score' => [$bee => [$res->assessment_component_id => '99']]]);
+    $this->actingAs($this->aina)->post("/offerings/$o/results", ['action' => 'save', 'score' => [$bee => [$res->assessment_component_id => '99']]])->assertNotFound();
     expect((float) DB::table('assessment_results')->find($res->id)->score)->toBe(40.0); // untouched
     $this->actingAs($this->aina)->post("/results/{$res->id}/change", ['new_score' => '55', 'reason' => ''])->assertSessionHasErrors('reason');
     $this->actingAs($this->aina)->post("/results/{$res->id}/change", ['new_score' => '155', 'reason' => 'Marking error'])->assertSessionHasErrors('new_score');
@@ -465,7 +481,8 @@ it('matches an imported UCreds badge to a verified achievement and flags one wit
     $amirAch = DB::table('module_achievements')->where('enrolment_id', DB::table('enrolments')->where('user_id', $this->amir->id)->value('id'))->orderBy('id')->first();
     expect(DB::table('digital_badges')->where('module_achievement_id', $amirAch->id)->value('external_id'))->toBe('UC-1')
         ->and(DB::table('digital_badges')->whereNotNull('external_id')->count())->toBe(2)->and(DB::table('audit_events')->where('action', 'badges.imported')->exists())->toBeTrue();
-    $this->actingAs($this->amir)->get('/my-results')->assertSee('UCreds UC-1');
+    $amirEnr = eid($o, $this->amir);
+    $this->actingAs($this->amir)->get("/my-learning/$amirEnr?tab=results")->assertOk()->assertSee('UC-1');
 });
 
 it('rejects a badge row with a bad link, date or module', function () {
@@ -485,31 +502,39 @@ it('shows the participant verified results only, with badges (FR-128)', function
     submittedResults($o, $people);
     $enrId = DB::table('enrolments')->where('offering_id', $o)->where('user_id', $this->amir->id)->value('id');
 
-    $this->actingAs($this->amir)->get('/my-results')->assertSee('Nothing verified yet');
-    $this->actingAs($this->amir)->get("/my-results/$enrId")->assertSee('Nothing verified yet')->assertDontSee('70 / 100');
+    $this->actingAs($this->amir)->get("/my-results/$enrId")
+        ->assertRedirect(route('my-learning.show', ['enrolment' => $enrId, 'tab' => 'results']));
+    $this->actingAs($this->amir)->get("/my-learning/$enrId?tab=results")
+        ->assertOk()
+        ->assertSee('Awaiting UCred CSV')
+        ->assertDontSee('Not passed')
+        ->assertDontSee('>70<', false);
 
     verifyAll($o);
 
-    // Listing table displays summary
-    $this->actingAs($this->amir)->get('/my-results')
-        ->assertSee('Module badges')
-        ->assertSee('Academic Results Summary')
+    // Legacy listing route redirects to Learner MC Hub
+    $this->actingAs($this->amir)->get('/my-results')->assertRedirect();
+    $this->actingAs($this->amir)->get('/my-learning')
+        ->assertOk()
+        ->assertSee('My Micro-Credentials')
         ->assertDontSee('Bee Tan');
 
-    // Dedicated detail page displays breakdown and verified scores
-    $this->actingAs($this->amir)->get("/my-results/$enrId")
-        ->assertSee('70 / 100')
-        ->assertSee('Met')
-        ->assertSee('Module badges')
-        ->assertSee('Progress on the learning platform: 90%')
+    // Dedicated Learner Hub Results tab displays breakdown and verified scores
+    $this->actingAs($this->amir)->get("/my-learning/$enrId?tab=results")
+        ->assertOk()
+        ->assertSee('70')
+        ->assertSee('Passed')
+        ->assertSee('Module Breakdown &amp; Digital Badges', false)
+        ->assertSee('90%')
         ->assertDontSee('Bee Tan');
 
     // Access control: non-students forbidden, other student cannot view
     $this->actingAs($this->aina)->get('/my-results')->assertForbidden();
     $this->actingAs($this->aina)->get("/my-results/$enrId")->assertForbidden();
+    $this->actingAs($people[1])->get("/my-results/$enrId")->assertForbidden();
 });
 
-it('displays an overview results summary table and navigates to separate detail page', function () {
+it('displays an overview learning table and navigates to the learner results tab', function () {
     [$o, $v1, , $people] = runningCohort();
     submittedResults($o, $people);
     verifyAll($o);
@@ -517,19 +542,17 @@ it('displays an overview results summary table and navigates to separate detail 
     $title = DB::table('mc_versions')->where('id', $v1)->value('name_en');
     $enrId = DB::table('enrolments')->where('offering_id', $o)->where('user_id', $this->amir->id)->value('id');
 
-    $res = $this->actingAs($this->amir)->get('/my-results');
+    $res = $this->actingAs($this->amir)->get('/my-learning');
     $res->assertOk()
-        ->assertSee('Academic Results Summary')
-        ->assertSee('table-results-summary')
+        ->assertSee('My Micro-Credentials')
+        ->assertSee('learner-mcs-table')
         ->assertSee($title)
-        ->assertSee('View details')
-        ->assertSee(route('results.mine.show', $enrId), false);
+        ->assertSee(route('my-learning.show', $enrId), false);
 
-    $resDetail = $this->actingAs($this->amir)->get('/my-results/' . $enrId);
+    $resDetail = $this->actingAs($this->amir)->get("/my-learning/$enrId?tab=results");
     $resDetail->assertOk()
         ->assertSee($title)
-        ->assertSee('Assessment Breakdown')
-        ->assertSee('Back to all results');
+        ->assertSee('Assessment Results &amp; Weighted Calculation', false);
 });
 
 // ---- the assessment plan (FR-119)
@@ -574,37 +597,40 @@ it('revokes module achievement and badge when score lowered below pass mark and 
 it('displays Not passed on student results view when verified score is below pass mark', function () {
     [$o, , , $people] = runningCohort();
     $student = $people[0];
-    submittedResults($o, $people, [$student->id => ['module1_mark' => '25', 'module2_mark' => '30', 'exam_mark' => '20']]);
+    submittedResults($o, $people, [$student->id => ['module1_mark' => '25', 'module2_mark' => '30', 'project_mark' => '20']]);
     verifyAll($o);
+    $enrId = eid($o, $student);
 
-    $this->actingAs($student)->get('/my-results')
+    $this->actingAs($student)->get("/my-learning/$enrId?tab=results")
+        ->assertOk()
         ->assertSee('Not passed')
         ->assertDontSee('>Passed<', false);
 });
 
-it('submits a single finished module for badge verification while later modules have blank marks and unlocks afterwards', function () {
+it('verifies a single finished module for badge awards while later modules have blank marks', function () {
     [$o, , , $people] = runningCohort();
     $versionId = DB::table('offerings')->find($o)->mc_version_id;
     $mod1 = DB::table('mc_modules')->where('mc_version_id', $versionId)->where('seq', 1)->first();
     $comp1 = DB::table('assessment_components')->where('mc_version_id', $versionId)->where('mc_module_id', $mod1->id)->first();
 
-    $scores = [];
     foreach ($people as $u) {
-        $scores[eid($o, $u)][$comp1->id] = '78';
+        DB::table('assessment_results')->insert([
+            'enrolment_id' => eid($o, $u),
+            'assessment_component_id' => $comp1->id,
+            'score' => 78,
+            'source' => 'import',
+            'entered_by' => $this->aina->id,
+            'status' => 'provisional',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
-    // Submit only Module 1 while Module 2 and whole-MC exam remain empty
-    $this->actingAs($this->aina)->post("/offerings/$o/results", [
-        'action' => "submit_module:m{$mod1->id}",
-        'score' => $scores,
-    ])->assertSessionHasNoErrors();
+    // Verify Module 1 only -> module badges are awarded immediately while later modules stay ungraded
+    $counts = verifyAll($o, ['scopes' => ["m{$mod1->id}"]]);
 
-    expect(DB::table('offerings')->find($o)->results_submitted_at)->not->toBeNull();
-
-    // Deputy Dean verifies Module 1 -> module badges are awarded immediately and gradebook unlocks for Module 2
-    verifyAll($o, ['scopes' => ["m{$mod1->id}"]])->assertSessionHasNoErrors();
-
-    expect(DB::table('module_achievements')->where('mc_module_id', $mod1->id)->count())->toBe(3)
+    expect($counts['verified'])->toBe(3)
+        ->and(DB::table('module_achievements')->where('mc_module_id', $mod1->id)->count())->toBe(3)
         ->and(DB::table('digital_badges')->count())->toBe(3)
-        ->and(DB::table('offerings')->find($o)->results_submitted_at)->toBeNull();
+        ->and(DB::table('assessment_results')->where('assessment_component_id', '!=', $comp1->id)->count())->toBe(0);
 });

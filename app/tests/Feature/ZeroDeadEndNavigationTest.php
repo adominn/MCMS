@@ -50,7 +50,7 @@ it('ensures every sidebar link across all active roles opens cleanly without a 4
     }
 });
 
-it('redirects DD on direct GET /micro-credentials/{mc} to Proposals and approval, and owns-lecturer on GET /results/{o} to results entry', function () {
+it('redirects DD on direct GET /micro-credentials/{mc} to Proposals and approval, and serves Cohort Marks & Results to owning lecturer', function () {
     [$v] = approvedV1();
     $mcId = (int) DB::table('mc_versions')->where('id', $v)->value('micro_credential_id');
     $o = newCohort($v);
@@ -68,10 +68,11 @@ it('redirects DD on direct GET /micro-credentials/{mc} to Proposals and approval
         ->assertSee('Course Coordinator / Lecturer')
         ->assertDontSee('contact CODL');
 
-    // Owning lecturer opening /results/{o} redirects seamlessly to /offerings/{o}/results
-    $this->actingAs(userAina())->get("/results/$o")
-        ->assertRedirect(route('results.cohort', $o))
-        ->assertSessionHas('status');
+    // Owning lecturer opens /offerings/{o}/marks directly under D-78 (legacy /results/{o} removed)
+    $this->actingAs(userAina())->get(route('offerings.marks', $o))
+        ->assertOk()
+        ->assertSee('Cohort Marks &amp; Results', false);
+    $this->actingAs(userAina())->get("/results/$o")->assertNotFound();
 });
 
 it('hides forbidden in-page actions for DD, P6 Records Custodian, and P7 ABC Depositor and enforces unified 403 handoffs', function () {
@@ -101,7 +102,7 @@ it('hides forbidden in-page actions for DD, P6 Records Custodian, and P7 ABC Dep
         ->assertOk()
         ->assertDontSee("/completion/$o\"", false)
         ->assertDontSee('name="enrolments[]"', false)
-        ->assertDontSee(route('results.verify', $o));
+        ->assertDontSee("/results/$o");
 
     // 3. Pure ABC Depositor viewing /records/discrepancies does NOT see Retention tab; direct GET /records/retention gives unified 403
     $pureAbc = \App\Models\User::create([

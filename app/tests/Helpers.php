@@ -323,6 +323,13 @@ if (! function_exists('confirmReady')) {
     }
 }
 
+if (! function_exists('codlApproveOffering')) {
+    function codlApproveOffering(int $o, string $outcome = 'ready', ?string $conditions = null): \Illuminate\Testing\TestResponse
+    {
+        return test()->actingAs(userFarid())->post("/offerings/$o/confirm", ['outcome' => $outcome, 'conditions' => $conditions]);
+    }
+}
+
 if (! function_exists('openCohort')) {
     function openCohort(array $over = []): array
     {
@@ -331,6 +338,7 @@ if (! function_exists('openCohort')) {
         answerAll($o);
         sendChecklist($o)->assertSessionHasNoErrors();
         confirmReady($o)->assertSessionHasNoErrors();
+        codlApproveOffering($o)->assertSessionHasNoErrors();
 
         return [$o, $v1, $mc];
     }
@@ -424,20 +432,51 @@ if (! function_exists('stageFile')) {
 if (! function_exists('submittedResults')) {
     function submittedResults(int $o, array $people, array $marks = []): void
     {
-        $rows = [];
+        $offering = DB::table('offerings')->find($o);
+        $components = Template::components($offering->mc_version_id);
+        $actorId = userAina()->id;
         foreach ($people as $u) {
-            $rows[] = row($o, $u, $marks[$u->id] ?? []);
+            $r = row($o, $u, $marks[$u->id] ?? []);
+            $eid = eid($o, $u);
+            $hasOpenCase = DB::table('integrity_cases')->where('enrolment_id', $eid)->where('status', 'open')->exists();
+            foreach ($components as $c) {
+                $key = Template::key($c);
+                $val = $r[$key] ?? null;
+                $score = ($val === '' || $val === null) ? null : (float) $val;
+                DB::table('assessment_results')->updateOrInsert(
+                    ['enrolment_id' => $eid, 'assessment_component_id' => $c->id],
+                    [
+                        'score' => $score,
+                        'source' => 'import',
+                        'entered_by' => $actorId,
+                        'status' => $hasOpenCase ? 'held' : 'provisional',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]
+                );
+            }
+            DB::table('enrolments')->where('id', $eid)->update([
+                'progress_percent' => (int) ($r['progress_percent'] ?? 90),
+                'modules_completed' => (int) ($r['modules_completed'] ?? 2),
+                'updated_at' => now(),
+            ]);
         }
-        upload($o, csvOf($o, $rows))->assertSessionHasNoErrors();
-        stageFile(importId());
-        test()->actingAs(userAina())->post("/offerings/$o/results", ['action' => 'submit'])->assertSessionHasNoErrors();
+        DB::table('offerings')->where('id', $o)->update(['results_submitted_at' => now()]);
     }
 }
 
 if (! function_exists('verifyAll')) {
-    function verifyAll(int $o, array $over = []): \Illuminate\Testing\TestResponse
+    function verifyAll(int $o, array $over = []): array
     {
-        return test()->actingAs(userHakim())->post("/results/$o/verify", $over + ['evidence' => 'UCreds proctoring log and photo ID check']);
+        $offering = DB::table('offerings')->find($o);
+
+        return app(\App\Modules\Assessment\Verifier::class)->verify(
+            $offering,
+            userHakim(),
+            (string) ($over['evidence'] ?? 'UCreds proctoring log and photo ID check'),
+            (array) ($over['scopes'] ?? []),
+            (array) ($over['enrolments'] ?? []),
+        );
     }
 }
 
@@ -511,7 +550,10 @@ if (! function_exists('confirmedAcr')) {
     function confirmedAcr(): object
     {
         $a = amirAcr();
-        test()->actingAs(userNurul())->post("/deposits/{$a->id}/confirm")->assertSessionHasNoErrors();
+        if ($a->status === 'prepared') {
+            test()->actingAs(userNurul())->post("/deposits/{$a->id}/confirm")->assertSessionHasNoErrors();
+            $a = DB::table('acrs')->find($a->id);
+        }
 
         return $a;
     }

@@ -10,33 +10,39 @@ beforeEach(function () {
     $this->hakim = User::where('name', 'Hakim Rahman')->first();
 });
 
-it('renders search toolbar and sortable column headers on results gradebook table', function () {
+it('renders search toolbar, status filters, and sort selector on cohort marks table', function () {
     [$o, $v1, $mc, $people] = runningCohort();
 
-    $res = $this->actingAs($this->aina)->get("/offerings/$o/results");
+    $res = $this->actingAs($this->aina)->get("/offerings/$o/marks");
 
     $res->assertOk()
-        ->assertSee('results-search-input')
-        ->assertSee('results-sort-btn')
-        ->assertSee('results-filter-btn')
-        ->assertSee('name="results_sort_field" value="name"', false)
-        ->assertSee('name="results_sort_field" value="progress"', false)
-        ->assertSee('name="results_sort_field" value="final"', false)
-        ->assertSee('name="results_sort_field" value="result"', false)
-        ->assertSee('data-filter="missing"', false)
-        ->assertSee('data-filter="pass"', false)
-        ->assertSee('data-filter="fail"', false)
-        ->assertSee('data-filter="held"', false);
+        ->assertSee('Cohort Marks &amp; Results', false)
+        ->assertSee('name="q"', false)
+        ->assertSee('Search learner or matric...')
+        ->assertSee('name="sort"', false)
+        ->assertSee('value="name"', false)
+        ->assertSee('value="score_desc"', false)
+        ->assertSee('value="score_asc"', false)
+        ->assertSee('status=all', false)
+        ->assertSee('status=completed', false)
+        ->assertSee('status=pending', false)
+        ->assertSee('status=held', false);
+
+    // Search and status filters narrow the cohort rows cleanly
+    $this->actingAs($this->aina)->get("/offerings/$o/marks?q=Amir&status=pending&sort=score_desc")
+        ->assertOk()
+        ->assertSee('Amir Hakimi')
+        ->assertDontSee('Bee Tan');
 });
 
-it('renders results search and sort controls in Bahasa Melayu when BM locale is active', function () {
+it('renders cohort marks search and sort controls in Bahasa Melayu when BM locale is active', function () {
     [$o, $v1, $mc, $people] = runningCohort();
 
     $this->actingAs($this->aina)->post('/language', ['lang' => 'ms']);
-    $res = $this->actingAs($this->aina)->get("/offerings/$o/results");
+    $res = $this->actingAs($this->aina)->get("/offerings/$o/marks");
 
     $res->assertOk()
-        ->assertSee('Cari nama peserta, no. matrik...')
-        ->assertSee('Tapis:')
-        ->assertSee('Kosongkan carian');
+        ->assertSee(__('Cohort Marks & Results', [], 'ms'))
+        ->assertSee(__('Search learner or matric...', [], 'ms'))
+        ->assertSee(__('Sort: Name A–Z', [], 'ms'));
 });

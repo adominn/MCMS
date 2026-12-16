@@ -149,6 +149,7 @@ it('shows zero guide or appendix references across UMC, credit bank, transfer, p
         }
 
         foreach ([
+            '/my-learning',
             '/my-credit',
             "/my-credit/{$acr->id}",
             "/my-credit/{$acr->id}?print=1",
@@ -159,6 +160,7 @@ it('shows zero guide or appendix references across UMC, credit bank, transfer, p
         ] as $stUrl) {
             $res = $this->actingAs($this->amir)
                 ->withSession(['active_role' => 'student', 'ui_lang' => $locale, 'lang' => $locale])
+                ->followingRedirects()
                 ->get($stUrl);
             $res->assertOk();
             assertPlainLanguageClean($res->getContent(), "{$stUrl} [{$locale}]");

@@ -59,8 +59,8 @@ function approveV2(int $v2, string $rule = 'move_new'): void
 it('sets the effective date at approval and lists the version in My micro-credentials (FR-74)', function () {
     [$v1, $mc] = approvedV1();
     expect(DB::table('mc_versions')->where('id', $v1)->value('effective_date'))->toStartWith(today()->toDateString());
-    $this->actingAs($this->aina)->get('/micro-credentials')->assertSee('Software Testing')->assertSee('Version 1')->assertSee('Approved');
-    $this->actingAs($this->aina)->get("/micro-credentials/$mc")->assertSee('First version')->assertSee('Senate 8/2026')->assertSee('Request a change');
+    $this->actingAs($this->aina)->get('/micro-credentials')->assertOk()->assertSee('Software Testing')->assertSee('v1')->assertSee('Approved');
+    $this->actingAs($this->aina)->get("/micro-credentials/$mc")->assertOk()->assertSee('First version')->assertSee('Senate 8/2026')->assertSee('Request Change');
 });
 
 it('offers changes only on an approved version, and only to the owner', function () {
@@ -69,7 +69,7 @@ it('offers changes only on an approved version, and only to the owner', function
     $this->actingAs($this->aina)->get("/micro-credentials/$mc/change")->assertSee('Only an approved version can be changed');
     requestChange($mc, ['outcomes'])->assertForbidden();
     $this->actingAs($this->aina)->post("/micro-credentials/$mc/reoffer", ['summary' => 'Offer again'])->assertForbidden();
-    $this->actingAs($this->lim)->get("/micro-credentials/$mc")->assertForbidden();
+    $this->actingAs($this->lim)->get("/micro-credentials/$mc")->assertNotFound();
 });
 
 // ---- classification (FR-75)
@@ -144,7 +144,7 @@ it('flags a material change to a Quality-Verified SAMC and asks for a new verifi
     requestChange($mc, ['content']);
     expect((bool) DB::table('change_requests')->value('requires_qv'))->toBeTrue()
         ->and(DB::table('tasks')->where('kind', 'qv_reverify')->whereNull('completed_at')->exists())->toBeTrue();
-    $this->actingAs($this->aina)->get("/micro-credentials/$mc")->assertSee('Quality Verification repeats');
+    $this->actingAs($this->aina)->get("/micro-credentials/$mc")->assertOk()->assertSee('QV repeats');
 });
 
 it('does not flag QV when the version is not Quality-Verified', function () {
@@ -168,8 +168,8 @@ it('takes a new version through approval again, supersedes the old one, and reco
         ->and(DB::table('version_transition_rules')->value('from_version_id'))->toBe($v1)
         ->and(DB::table('change_requests')->value('status'))->toBe('approved')
         ->and(DB::table('audit_events')->where('action', 'version.superseded')->exists())->toBeTrue();
-    $this->actingAs($this->aina)->get("/micro-credentials/$mc")->assertSee('Version 2')->assertSee('Superseded')->assertSee('Current participants finish on the old version');
-    $this->actingAs($this->aina)->get('/micro-credentials')->assertSee('Version 2');
+    $this->actingAs($this->aina)->get("/micro-credentials/$mc")->assertOk()->assertSee('v2')->assertSee('Superseded')->assertSee('Current participants finish on the old version');
+    $this->actingAs($this->aina)->get('/micro-credentials')->assertOk()->assertSee('v2');
 });
 
 it('refuses to approve a replacing version without a transition rule, and asks for a note on equivalence (FR-80)', function () {

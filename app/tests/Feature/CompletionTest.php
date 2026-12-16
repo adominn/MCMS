@@ -215,11 +215,15 @@ it('opens the completion task again when an approved result change makes a parti
 
 it('shows the participant their record, labelled as an internal record that is not an ACR (FR-130, FR-135)', function () {
     [$o] = verifiedCohort();
-    confirmCompletion($o, [eid($o, $this->amir)]);
-    $this->actingAs($this->amir)->get('/my-record')->assertOk()->assertSee('Internal record, not an Academic Credit Record')->assertSee('Complete')->assertSee('Achieved')->assertSee('72.5%')->assertSee('B-'.now()->year);
+    $amirEid = eid($o, $this->amir);
+    confirmCompletion($o, [$amirEid]);
+    $this->actingAs($this->amir)->get('/my-record')->assertRedirect('/my-learning');
+    $this->actingAs($this->amir)->get("/my-learning/$amirEid?tab=results")->assertOk()->assertSee('72.5%')->assertSee('Achieved')->assertSee('Internal Achievement Record');
+    $this->actingAs($this->amir)->get("/records/$amirEid")->assertOk()->assertSee('72.5%')->assertSee('B-'.now()->year);
     $bee = learner('Zed Other', 'B032410077');
-    $this->actingAs($bee)->get('/my-record')->assertSee('You are not enrolled');
-    $this->actingAs($bee)->get('/records/'.eid($o, $this->amir))->assertForbidden();
+    $this->actingAs($bee)->followingRedirects()->get('/my-record')->assertOk()->assertSee('No micro-credentials match the current filter.');
+    $this->actingAs($bee)->get("/records/$amirEid")->assertForbidden();
+    $this->actingAs($bee)->get("/my-learning/$amirEid")->assertNotFound();
 });
 
 it('shows a record in progress with what is still missing for the lecturer and the deputy dean (FR-136)', function () {

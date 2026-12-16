@@ -26,13 +26,14 @@ it('verifies student role route access and restrictions', function () {
     $this->actingAs($student)->get('/profile')->assertOk();
     $this->actingAs($student)->get('/documents')->assertOk();
     $this->actingAs($student)->get('/notifications')->assertOk();
-    $this->actingAs($student)->get('/enrolments')->assertOk();
-    $this->actingAs($student)->get('/my-record')->assertOk();
-    $this->actingAs($student)->get('/my-credentials')->assertOk();
+    $this->actingAs($student)->get('/my-learning')->assertOk();
+    $this->actingAs($student)->followingRedirects()->get('/enrolments')->assertOk();
+    $this->actingAs($student)->followingRedirects()->get('/my-record')->assertOk();
+    $this->actingAs($student)->followingRedirects()->get('/my-credentials')->assertOk();
     $this->actingAs($student)->get('/my-credit')->assertOk();
     $this->actingAs($student)->get('/transfer')->assertOk();
-    $this->actingAs($student)->get('/feedback')->assertOk();
-    $this->actingAs($student)->get('/my-results')->assertOk();
+    $this->actingAs($student)->followingRedirects()->get('/feedback')->assertOk();
+    $this->actingAs($student)->followingRedirects()->get('/my-results')->assertOk();
 
     // Forbidden staff and admin pages (403)
     $this->actingAs($student)->get('/proposals')->assertForbidden();
@@ -56,7 +57,7 @@ it('verifies lecturer role route access and restrictions', function () {
     $this->actingAs($lecturer)->get('/tasks')->assertOk();
     $this->actingAs($lecturer)->get('/help')->assertOk()->assertSee('Proposals and versions');
     $this->actingAs($lecturer)->get('/profile')->assertOk();
-    $this->actingAs($lecturer)->get('/proposals')->assertOk();
+    $this->actingAs($lecturer)->followingRedirects()->get('/proposals')->assertOk();
     $this->actingAs($lecturer)->get('/micro-credentials')->assertOk();
     $this->actingAs($lecturer)->get('/offerings')->assertOk();
     $this->actingAs($lecturer)->get('/reviews')->assertOk();
@@ -324,8 +325,9 @@ it('enforces horizontal data isolation for learners', function () {
     $this->actingAs($student1)->get("/enrolments/{$e2}/receipt")->assertForbidden();
     $this->actingAs($student1)->post("/enrolments/{$e2}/withdraw", ['reason' => 'test'])->assertForbidden();
 
-    // Student 2 can view their own enrolment
-    $this->actingAs($student2)->get("/enrolments/{$e2}")->assertOk();
+    // Student 2 can view their own enrolment (redirects to Learner MC Hub overview)
+    $this->actingAs($student2)->get("/enrolments/{$e2}")->assertRedirect(route('my-learning.show', ['enrolment' => $e2, 'tab' => 'overview']));
+    $this->actingAs($student2)->followingRedirects()->get("/enrolments/{$e2}")->assertOk();
 });
 
 it('enforces separation of duties (D-15, FR-14, FR-15)', function () {
@@ -444,9 +446,9 @@ test('CODL admin and industry expert role home URLs route brand, error recovery,
         ->assertOk()
         ->assertSee('href="' . route('users') . '"', false);
 
-    $this->actingAs($admin)->get('/quality/2')
+    $this->actingAs($admin)->get('/proposals/new')
         ->assertForbidden()
-        ->assertSee('Go to my work')
+        ->assertSee('Access handoff')
         ->assertSee('href="' . route('users') . '"', false);
 
     // Non-academic CODL view hides zero academic tabs and renders human-readable area labels
@@ -606,7 +608,7 @@ it('enforces active_role switches across RBAC middleware and task queues', funct
     $this->actingAs($dual)->withSession(['active_role' => 'lecturer'])
         ->get('/transfer')->assertForbidden();
     $this->actingAs($dual)->withSession(['active_role' => 'lecturer'])
-        ->get('/proposals')->assertOk();
+        ->followingRedirects()->get('/proposals')->assertOk();
 
     // Tasks queue only exposes tasks belonging to the currently active role
     $this->actingAs($dual)->withSession(['active_role' => 'lecturer'])
@@ -624,7 +626,7 @@ it('enforces active_role switches across RBAC middleware and task queues', funct
 
     // Switching back to student restores student access and hides lecturer-only tasks
     $this->actingAs($dual)->withSession(['active_role' => 'student'])
-        ->get('/enrolments')->assertOk();
+        ->followingRedirects()->get('/enrolments')->assertOk();
     $this->actingAs($dual)->withSession(['active_role' => 'student'])
         ->get('/proposals')->assertForbidden();
     $this->actingAs($dual)->withSession(['active_role' => 'student'])

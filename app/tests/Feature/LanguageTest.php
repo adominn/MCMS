@@ -10,13 +10,13 @@ beforeEach(function () {
 
 it('switches the interface to Bahasa Melayu for the session and back (UI/UX 4.7)', function () {
     $amir = User::where('name', 'Amir Hakimi')->first();
-    $this->actingAs($amir)->get('/tasks')->assertSee('My learning')->assertSee('Registrations and payments');
+    $this->actingAs($amir)->get('/tasks')->assertSee('My learning')->assertSee('My Credit');
     $this->actingAs($amir)->post('/language', ['lang' => 'ms'])->assertRedirect();
     expect($amir->fresh()->locale)->toBe('ms');
-    $this->actingAs($amir)->get('/my-results')->assertSee('Keputusan saya')->assertSee('Pembelajaran saya')->assertSee('Log keluar')->assertDontSee('Registrations and payments');
+    $this->actingAs($amir)->get('/my-learning')->assertOk()->assertSee('Pembelajaran saya')->assertSee('Kredit Saya')->assertSee('Log keluar')->assertDontSee('My Credit');
     $this->actingAs($amir)->post('/language', ['lang' => 'en']);
     expect($amir->fresh()->locale)->toBe('en');
-    $this->actingAs($amir)->get('/my-results')->assertSee('My results');
+    $this->actingAs($amir)->get('/my-learning')->assertOk()->assertSee('My learning')->assertSee('My Credit');
 });
 
 it('ensures zero missing Blade translation keys in lang/ms.json', function () {

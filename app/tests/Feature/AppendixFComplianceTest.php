@@ -65,6 +65,7 @@ it('requires P1 Course Coordinator sign-off before Deputy Dean can confirm compl
 
 it('enforces strict role separation between Deputy Dean (P2/P3) and Registry / ABC Depositor (P6/P7) (Guide App H2/H3)', function () {
     $a = amirAcr();
+    DB::table('acrs')->where('id', $a->id)->update(['status' => 'prepared', 'confirmed_by' => null, 'confirmed_at' => null]);
 
     // Deputy Dean cannot access clerical ACR confirmation / ABC deposit routes
     $this->actingAs($this->hakim)->get('/deposits')->assertForbidden();
@@ -90,6 +91,7 @@ it('enforces strict role separation between Deputy Dean (P2/P3) and Registry / A
 it('renders all Appendix F1, F2, F3, F4, F9, F10, F11 sections on the printable ACR from real actors without fabrication', function () {
     // 1. Unconfirmed ACR must show explicit "Not yet recorded" (never fabricate dates or sign-offs)
     $unconfirmed = amirAcr();
+    DB::table('acrs')->where('id', $unconfirmed->id)->update(['status' => 'prepared', 'confirmed_by' => null, 'confirmed_at' => null]);
     $this->actingAs($this->amir)->get("/my-credit/{$unconfirmed->id}?print=1")
         ->assertOk()
         ->assertSee('Unbundled Micro-Credential (UMC)')
@@ -324,6 +326,7 @@ it('blocks Acr::prepare() and ACR confirmation when P1 Course Coordinator sign-o
     $enrolId = (int) DB::table('achievement_records')->where('id', $a->achievement_record_id)->value('enrolment_id');
 
     // 1. Even if an ACR exists in prepared state, removing P1 coordinator verification blocks P6/P7 confirmation (422)
+    DB::table('acrs')->where('id', $a->id)->update(['status' => 'prepared', 'confirmed_by' => null, 'confirmed_at' => null]);
     DB::table('acr_verifications')->where('acr_id', $a->id)->where('role_slot', 'coordinator')->delete();
     $this->actingAs($this->nurul)->post("/deposits/{$a->id}/confirm")->assertStatus(422);
 

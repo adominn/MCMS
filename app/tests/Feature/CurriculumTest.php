@@ -161,7 +161,7 @@ it('blocks a UMC whose modules do not add up to the parent course, and clears wh
     $id = newUmc();
     modules($id, [40, 38, 32]); // 110 h against 120 h
     $c = app(ProposalChecker::class)->check($id);
-    expect(array_column($c['blocking'], 'fr'))->toContain('FR-53')->and(collect($c['blocking'])->firstWhere('fr', 'FR-53')['msg'])->toContain('110 hours')->toContain('120 hours');
+    expect(array_column($c['blocking'], 'fr'))->toContain('FR-53')->and(collect($c['blocking'])->firstWhere('fr', 'FR-53')['msg'])->toContain('110 SLT')->toContain('120 SLT');
     modules($id, [40, 38, 42]);
     expect(blocking($id))->not->toContain('FR-53')->and(app(ProposalChecker::class)->check($id)['slt'])->toBe(120);
 });
@@ -300,7 +300,7 @@ it('shows a deputy dean of another PTj nothing from this one (scope, FR-12)', fu
 
 it('lists my proposals with category and status', function () {
     newUmc('Software Testing');
-    $this->actingAs($this->aina)->get('/proposals')->assertSee('Software Testing')->assertSee('Proposed')->assertSee('Draft');
+    $this->actingAs($this->aina)->followingRedirects()->get('/proposals')->assertOk()->assertSee('Software Testing')->assertSee('Draft');
 });
 
 it('requires a programme on every parent course in reference data (FR-50)', function () {
@@ -497,35 +497,32 @@ it('renders approved proposals in workspace with stepper without undefined prope
         ->assertSee('Senate Approval');
 });
 
-it('enforces 40/80/120 multiples and blocks Add module at parent SLT limit for credit_based UMC', function () {
+it('enforces exact credit-based module count (1 module = 40h per credit) and blocks Add/Remove beyond parent credits', function () {
     $id = newUmc('Credit Rule UMC');
     $this->actingAs($this->aina);
 
-    // Seed one 10h module (invalid for credit_based) and switch model to credit_based
+    // Seed one 10h module (invalid for credit_based) and switch model to credit_based (3-credit / 120h parent course)
     modules($id, [10]);
-    $m1 = DB::table('mc_modules')->where('mc_version_id', $id)->value('id');
-
     $this->post("/proposals/$id/modules", ['credit_model' => 'credit_based'])->assertRedirect();
-    expect(DB::table('mc_modules')->where('id', $m1)->value('slt_hours'))->toBe(40);
 
-    // Can change module 1 to 80h, and non-multiples like 55h snap to valid credit multiple (40h)
+    // Auto-derives exact 3 modules of 40h each (3 credits = 3 modules)
+    $mods = DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get();
+    expect($mods)->toHaveCount(3)
+        ->and($mods->pluck('slt_hours')->all())->toBe([40, 40, 40]);
+
+    // Attempting to change a module to 80h snaps back to 40h (1 credit per module)
     $this->post("/proposals/$id/modules", [
         'credit_model' => 'credit_based',
-        'rows' => [$m1 => ['name_en' => 'Core Systems', 'slt_hours' => '80']],
+        'rows' => [$mods[0]->id => ['name_en' => 'Core Systems', 'slt_hours' => '80']],
     ])->assertRedirect();
-    expect(DB::table('mc_modules')->where('id', $m1)->value('slt_hours'))->toBe(80);
+    expect(DB::table('mc_modules')->where('id', $mods[0]->id)->value('slt_hours'))->toBe(40);
 
-    // Add second module while remaining = 40h -> auto-applies 40h
-    $this->post("/proposals/$id/modules", ['action' => 'add'])->assertRedirect();
-    $mods = DB::table('mc_modules')->where('mc_version_id', $id)->orderBy('seq')->get();
-    expect($mods)->toHaveCount(2)->and($mods[1]->slt_hours)->toBe(40);
-
-    // Now total is 120h == parent course SLT; UI disables Add module & backend rejects action=add
-    $this->get("/proposals/$id?tab=modules")->assertOk()->assertSee('80h (2 credits)')->assertSee('120h (3 credits)');
+    // Backend rejects adding a 4th module or removing below 3 modules
     $this->post("/proposals/$id/modules", ['action' => 'add'])->assertSessionHasErrors('modules');
-    expect(DB::table('mc_modules')->where('mc_version_id', $id)->count())->toBe(2);
+    $this->post("/proposals/$id/modules", ['remove' => $mods[0]->id])->assertSessionHasErrors('modules');
+    expect(DB::table('mc_modules')->where('mc_version_id', $id)->count())->toBe(3);
 
-    // Direct DB non-multiple like 50h in credit_based is blocked by ProposalChecker
+    // Direct DB mismatch (e.g., 2 modules of 60h or 50h+70h) is blocked by ProposalChecker
     modules($id, [50, 70]);
     expect(blocking($id))->toContain('FR-55');
 });
@@ -553,18 +550,19 @@ it('enforces topic_based add limit and single assessment module rule for separat
     expect($assessCount)->toBe(1);
 });
 
-it('constrains achievement_level to whole micro-credential when Digital Badge is absent or separate_assessment is used', function () {
+it('auto-derives achievement_level from category and unbundling model (credit_based UMC -> module; others -> whole)', function () {
     $id = newUmc('Credential Rule UMC');
     $this->actingAs($this->aina);
 
-    // Certificate only -> 'module' is normalized to 'whole'
+    // Topic-based UMC -> auto-locked to 'whole' even if 'module' submitted
+    DB::table('mc_versions')->where('id', $id)->update(['credit_model' => 'topic_based']);
     $this->post("/proposals/$id/credential", [
-        'credential_types' => ['certificate'],
+        'credential_types' => ['badge', 'certificate'],
         'achievement_level' => 'module',
     ])->assertRedirect();
     expect(DB::table('mc_versions')->where('id', $id)->value('achievement_level'))->toBe('whole');
 
-    // Separate assessment with badge -> 'module' is still normalized to 'whole'
+    // Separate assessment UMC -> auto-locked to 'whole'
     DB::table('mc_versions')->where('id', $id)->update(['credit_model' => 'separate_assessment']);
     $this->post("/proposals/$id/credential", [
         'credential_types' => ['badge', 'certificate'],
@@ -572,11 +570,11 @@ it('constrains achievement_level to whole micro-credential when Digital Badge is
     ])->assertRedirect();
     expect(DB::table('mc_versions')->where('id', $id)->value('achievement_level'))->toBe('whole');
 
-    // Credit-based with badge -> 'module' is allowed
+    // Credit-based UMC -> auto-locked to 'module' even if 'whole' submitted
     DB::table('mc_versions')->where('id', $id)->update(['credit_model' => 'credit_based']);
     $this->post("/proposals/$id/credential", [
         'credential_types' => ['badge', 'certificate'],
-        'achievement_level' => 'module',
+        'achievement_level' => 'whole',
     ])->assertRedirect();
     expect(DB::table('mc_versions')->where('id', $id)->value('achievement_level'))->toBe('module');
 });

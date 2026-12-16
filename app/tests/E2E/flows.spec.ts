@@ -89,8 +89,8 @@ test('FL-17 Assign a scoped role and change a setting', async ({ page }) => {
 test('FL-02 Propose a UMC, fix the hours, submit', async ({ page }) => {
   await signIn(page, 'Dr. Aina Zulkifli');
 
-  await page.getByRole('link', { name: /^(Proposals and versions|My proposals)$/ }).click(); // 1. the three questions decide the category
-  await page.getByRole('link', { name: 'New proposal' }).click();
+  await page.getByRole('link', { name: 'My Micro-Credentials' }).click(); // 1. the three questions decide the category
+  await page.getByRole('link', { name: /\+?\s*New Proposal/i }).click();
   await page.getByLabel('My own offering').check();
   await page.getByLabel('How many hours of learning time (SLT) in total?').fill('30');
   await page.getByRole('button', { name: 'Show the category' }).click();
@@ -107,23 +107,31 @@ test('FL-02 Propose a UMC, fix the hours, submit', async ({ page }) => {
   await page.getByLabel('Delivery mode', { exact: true }).selectOption('online');
   await page.getByLabel('Delivery language').fill('English');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('link', { name: 'Justification' }).first().click();
+  await page.getByRole('link', { name: /Justification/ }).first().click();
   await page.getByLabel('Need or problem addressed').fill('Employers cannot find enough software testers.');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await page.getByRole('link', { name: /Learning outcomes/ }).first().click(); // D-70: outcomes before modules
+  await page.getByRole('button', { name: /\+?\s*Add CLO/i }).click();
+  await page.getByLabel('CLO1 in English').fill('Design and run software tests');
+  if (await page.getByLabel('CLO1 Parent CLO').isVisible()) {
+    await page.getByLabel('CLO1 Parent CLO').selectOption({ index: 1 });
+  }
   await page.getByRole('button', { name: 'Save' }).click();
 
   await page.getByRole('link', { name: /Modules/ }).first().click(); // 2. 40 + 38 + 32 = 110 h against a 120 h parent course
   await page.getByLabel('Unbundling model', { exact: true }).selectOption('topic_based');
   for (let i = 0; i < 3; i++) {
-    await page.getByRole('button', { name: 'Add module' }).click();
+    await page.getByRole('button', { name: /Add module/i }).click();
   }
   const hours = [40, 38, 32];
   for (let i = 0; i < 3; i++) {
     await page.getByLabel(`Module ${i + 1} name in English`).fill(`Module ${i + 1}`);
     await page.getByLabel(`Module ${i + 1} hours`).fill(String(hours[i]));
   }
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: /Save Modules/i }).click();
   const checks = page.getByRole('complementary', { name: 'Checks' });
-  await expect(checks).toContainText('The modules total 110 hours; they must equal the parent course (120 hours).');
+  await expect(checks).toContainText('The modules total 110 SLT; they must equal the parent course (120 SLT).');
 
   await page.getByRole('link', { name: /Submit/ }).first().click(); // Submit is off, with the reason beside it
   await expect(page.getByRole('button', { name: 'Submit for review' })).toBeDisabled();
@@ -131,20 +139,16 @@ test('FL-02 Propose a UMC, fix the hours, submit', async ({ page }) => {
 
   await page.getByRole('link', { name: /Modules/ }).first().click(); // 3. set module 3 to 42 h: the error clears
   await page.getByLabel('Module 3 hours').fill('42');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: /Save Modules/i }).click();
   await expect(checks).not.toContainText('they must equal the parent course');
   await expect(checks).toContainText('Total learning time: 120 h');
 
-  await page.getByRole('link', { name: /Learning outcomes/ }).first().click(); // the remaining sections
-  await page.getByRole('button', { name: 'Add outcome' }).click();
-  await page.getByLabel('LO1 in English').fill('Design and run software tests');
-  await page.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('link', { name: /Assessment/ }).first().click();
-  await page.getByRole('button', { name: 'Add component' }).click();
+  await page.getByRole('button', { name: /Add component/i }).click();
   await page.getByLabel('Component name').fill('Test project');
   await page.getByLabel('Weight in percent').fill('100');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(checks).toContainText('Outcome LO1 has no assessment.'); // the warning of the storyboard
+  await expect(checks).toContainText('Outcome CLO1 has no assessment.'); // the warning of the storyboard
 
   await page.getByRole('link', { name: /Submit/ }).first().click(); // 4. warnings need a written response
   await page.getByLabel(/I confirm that third-party materials/).check();
@@ -154,7 +158,7 @@ test('FL-02 Propose a UMC, fix the hours, submit', async ({ page }) => {
   await expect(page.getByLabel('Your response to the warnings')).toBeDisabled();
 
   await page.locator('.who-btn').click();
-    await page.getByRole('button', { name: 'Sign out' }).click(); // 5. the deputy dean has a task
+  await page.getByRole('button', { name: 'Sign out' }).click(); // 5. the deputy dean has a task
   await signIn(page, 'Hakim Rahman', true);
   await page.getByRole('link', { name: /^Proposals \(/ }).click();
   await expect(page.getByRole('link', { name: 'Assign reviewers: Software Testing' })).toBeVisible();
@@ -281,11 +285,12 @@ test.describe('Review and approval', () => {
   });
   test('Versions: a minor change is acknowledged, a material change makes version 2', async ({ page }) => {
     await signIn(page, 'Dr. Aina Zulkifli');
-    await page.getByRole('link', { name: 'My micro-credentials' }).click();
+    await page.getByRole('link', { name: 'My Micro-Credentials' }).click();
     await page.getByRole('link', { name: 'Applied Data Analytics' }).click(); // approved in FL-04
-    await expect(page.getByRole('row', { name: /Version 1.*Approved/ })).toBeVisible();
+    await page.locator('[data-tab="versions"]').click();
+    await expect(page.getByRole('row', { name: /v1.*Approved/ })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Request a change' }).click(); // a change that touches nothing on the list is minor
+    await page.getByRole('link', { name: /Request Change/i }).click(); // a change that touches nothing on the list is minor
     await page.getByLabel('What is changing, and why?').fill('Replace the sample dataset with a newer one.');
     await page.getByLabel(/Impact on participants/).fill('Participants use the new dataset from the next cohort.');
     await page.getByRole('button', { name: 'Record the change' }).click();
@@ -302,24 +307,25 @@ test.describe('Review and approval', () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
 
     await signIn(page, 'Dr. Aina Zulkifli'); // a change to the outcomes is material: a new version
-    await page.getByRole('link', { name: 'My micro-credentials' }).click();
+    await page.getByRole('link', { name: 'My Micro-Credentials' }).click();
     await page.getByRole('link', { name: 'Applied Data Analytics' }).click();
-    await page.getByRole('link', { name: 'Request a change' }).click();
+    await page.getByRole('link', { name: /Request Change/i }).click();
     await page.getByLabel('Learning outcomes').check();
     await page.getByLabel('What is changing, and why?').fill('Add an outcome on data ethics.');
     await page.getByRole('button', { name: 'Record the change' }).click();
     await expect(page.getByRole('status').first()).toContainText('This is a material change');
     await expect(page.getByText('Version 2').first()).toBeVisible();
 
-    await page.getByRole('link', { name: 'My micro-credentials' }).click(); // version 1 stays in force while version 2 is a draft
+    await page.getByRole('link', { name: 'My Micro-Credentials' }).click(); // version 1 stays in force while version 2 is a draft
     await page.getByRole('link', { name: 'Applied Data Analytics' }).click();
-    await expect(page.getByRole('row', { name: /Version 1.*Approved/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Version 2.*Draft.*Material change/ })).toBeVisible();
+    await page.locator('[data-tab="versions"]').click();
+    await expect(page.getByRole('row', { name: /v1.*Approved/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /v2.*Draft.*Material change/ })).toBeVisible();
   });
-  test('FL-05 Create an offering and confirm readiness', async ({ page }) => {
+  test('FL-05 Create an offering and confirm readiness (two-stage DD endorse + CODL approve)', async ({ page }) => {
     const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
     await signIn(page, 'Dr. Aina Zulkifli');
-    await page.getByRole('link', { name: /^(Cohorts and results|Offerings and readiness|Offerings)$/ }).click(); // 1. a new cohort of an approved version
+    await page.goto('/offerings'); // 1. a new cohort of an approved version
     await page.getByRole('link', { name: 'New offering' }).click();
     await page.getByLabel('Approved version').selectOption({ label: 'Applied Data Analytics (version 1)' });
     await page.getByLabel('Cohort name').fill('2027/1');
@@ -384,7 +390,7 @@ test.describe('Review and approval', () => {
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
-    await signIn(page, 'Hakim Rahman', true); // 3. the deputy dean accepts evidence across tabs and records the decision
+    await signIn(page, 'Hakim Rahman', true); // 3. Stage 1: Deputy Dean endorses faculty readiness
     await page.getByRole('link', { name: /^Offerings \(/ }).click();
     await page.getByRole('link', { name: 'Confirm readiness: Applied Data Analytics 2027/1' }).click();
     for (const key of secTabs) {
@@ -394,8 +400,18 @@ test.describe('Review and approval', () => {
     await page.locator('#tab-review_decision').click();
     await page.locator('select#outcome').selectOption('ready');
     await page.getByRole('button', { name: 'Record decision' }).click();
-    await expect(page.getByRole('status')).toContainText('Readiness confirmed');
-    await expect(page.getByText('Open', { exact: true }).first()).toBeVisible(); // 4. the cohort is open
+    await expect(page.getByRole('status')).toContainText('Faculty endorsement recorded');
+    await page.locator('.who-btn').click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+
+    await signIn(page, 'Farid Hashim', true); // 4. Stage 2: CODL grants final offering approval -> opens registration
+    await page.goto('/tasks');
+    await page.getByRole('link', { name: 'Approve offering readiness: Applied Data Analytics 2027/1' }).click();
+    await page.locator('#tab-review_decision').click();
+    await page.locator('select#outcome').selectOption('ready');
+    await page.getByRole('button', { name: 'Approve offering' }).click();
+    await expect(page.getByRole('status')).toContainText('Offering approved');
+    await expect(page.getByText('Open', { exact: true }).first()).toBeVisible();
   });
 
   test('FL-22 A visitor explores the public site', async ({ page }) => {
@@ -452,10 +468,10 @@ test.describe('Registration and payment', () => {
 
     await expect(page.getByRole('heading', { name: /Step 2/ })).toBeVisible(); // 3. the wording and the personal data notice
     await expect(page.getByText('Standalone Micro-Credential (SAMC)')).toBeVisible();
-    await page.getByRole('button', { name: 'Continue to payment' }).click();
-    await expect(page.locator('main').getByText('Tick that you have read the recognition statement.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeDisabled(); // gated until both boxes ticked
     await page.getByLabel('I have read the recognition statement.').check();
     await page.getByLabel('I have read the personal data notice.').check();
+    await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
     await page.getByRole('button', { name: 'Continue to payment' }).click();
 
     await expect(page.getByRole('heading', { name: 'Step 3: payment' })).toBeVisible(); // 4. pay with the dummy card
@@ -467,9 +483,11 @@ test.describe('Registration and payment', () => {
     await expect(page.getByText(/Enrolment ID E-\d{4}-\d{4}/)).toBeVisible();
     await expect(page.getByText('Open the learning platform course')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Registrations and payments' }).first().click(); // 6. listed as Enrolled with its receipt
-    await expect(page.getByRole('row', { name: /Cloud Native Development 2027\/1.*RM 150.00.*Enrolled.*Receipt/ })).toBeVisible();
-    await page.getByRole('link', { name: 'Receipt' }).click();
+    await page.getByRole('link', { name: 'My Micro-Credentials' }).first().click(); // 6. listed as Enrolled with its receipt
+    await expect(page.getByRole('row', { name: /Cloud Native Development.*2027\/1.*Enrolled/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Cloud Native Development' }).first().click();
+    const receiptHref = await page.getByRole('link', { name: 'Payment receipt' }).getAttribute('href');
+    await page.goto(receiptHref!);
     await expect(page.getByText('Dummy card ending 4242')).toBeVisible();
   });
 
@@ -500,8 +518,8 @@ test.describe('Registration and payment', () => {
     await page.getByRole('button', { name: 'Pay now' }).click();
 
     await expect(page.getByRole('heading', { name: 'Step 4: confirmation' })).toBeVisible(); // 3. enrolled after the retry, one payment
-    await page.getByRole('link', { name: 'Registrations and payments' }).first().click();
-    await expect(page.getByRole('row', { name: /Lean Six Sigma Yellow Belt 2026\/12.*Enrolled/ })).toBeVisible();
+    await page.getByRole('link', { name: 'My Micro-Credentials' }).first().click();
+    await expect(page.getByRole('row', { name: /Lean Six Sigma Yellow Belt.*2026\/12.*Enrolled/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Lean Six Sigma.*Pending payment/ })).toHaveCount(0);
   });
 });
@@ -511,8 +529,8 @@ test.describe('Results', () => {
     execSync('php artisan db:seed --class=DemoResultsSeeder --force --no-interaction', { stdio: 'inherit', env: { ...process.env, DB_DATABASE: 'mcms_e2e', MCMS_STUB_IDP: 'true' } });
   });
 
-  test('FL-07 Import UCreds results with bad rows, FL-08 verify them', async ({ page }) => {
-    // FL-07 step 1: CODL checks the file, stages the good rows
+  test('FL-07 Import UCreds results with bad rows, FL-08 auto-complete and issue credentials (D-78)', async ({ page }) => {
+    // FL-07 step 1: CODL checks the file, commits the 2 valid rows (auto-verifies & completes Amir and Bee)
     await signIn(page, 'Farid Hashim', true);
     await page.getByRole('link', { name: 'UCreds exchange' }).click();
     const offeringId = await page.locator('#offering_id option', { hasText: 'Data Structures 2026/2' }).getAttribute('value');
@@ -533,73 +551,49 @@ test.describe('Results', () => {
     await expect(page.getByText('project_mark is empty')).toBeVisible();
     await expect(page.getByText('module1_mark is out of range (0 to 100)')).toBeVisible();
     await page.getByRole('button', { name: 'Stage 2 rows' }).click();
-    await expect(page.getByRole('status')).toContainText('Nothing becomes an achievement until the deputy dean verifies');
+    await expect(page.getByRole('status')).toContainText('Committed 2 rows from UCred CSV and ran automatic completion.');
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
-    // FL-07 step 2: the lecturer is told, enters the missing marks and submits
+    // FL-07 step 2: the owning lecturer sees the rejection notice and imports the corrected CSV for Cee (pass) & Dan (below pass in module 1)
     await signIn(page, 'Dr. Aina Zulkifli');
     await page.getByRole('link', { name: 'Notifications' }).click();
     await expect(page.getByText('2 rows were rejected')).toBeVisible();
-    await page.goto(`/offerings/${offeringId}/results`);
-    await page.getByRole('button', { name: 'Submit for verification' }).click();
-    await expect(page.locator('main').getByText('Some marks are missing')).toBeVisible();
-    const fill = async (name: string, key: string, v: string) => page.getByLabel(`${key} for ${name}`).fill(v);
-    for (const [name, marks] of [['Cee Lim', ['60', '60', '55']], ['Dan Ong', ['45', '60', '70']]] as const) {
-      await fill(name, 'module1_mark', marks[0]); await fill(name, 'module2_mark', marks[1]); await fill(name, 'project_mark', marks[2]);
-    }
-    const coordChk = page.locator('input[name="include_coordinator_signoff"]');
-    if (await coordChk.isVisible() && await coordChk.isChecked()) {
-      await coordChk.uncheck();
-    }
-    await page.getByRole('button', { name: 'Submit for verification' }).click();
-    await expect(page.getByRole('status')).toContainText('Submitted for verification');
+    await page.getByRole('link', { name: 'UCred CSV Import' }).click();
+    const fixedRows = [
+      [learners[2][0], learners[2][2], ref, '90', '2', '60', '60', '55'].join(','),
+      [learners[3][0], learners[3][2], ref, '90', '2', '45', '60', '70'].join(','),
+    ];
+    await page.locator('#offering_id').selectOption(offeringId!);
+    await page.getByLabel('CSV file').setInputFiles({ name: 'results-DS-2026-2-fixed.csv', mimeType: 'text/csv', buffer: Buffer.from([header, ...fixedRows].join('\r\n') + '\r\n') });
+    await page.getByRole('button', { name: 'Check file' }).click();
+    await expect(page.getByText('2 rows ready')).toBeVisible();
+    await page.getByRole('button', { name: 'Stage 2 rows' }).click();
+    await expect(page.getByRole('status')).toContainText('Committed 2 rows from UCred CSV and ran automatic completion.');
+
+    // FL-08 step 1: Cohort Marks & Results confirms 3 Completed (Amir, Bee, Cee) while Dan did not pass Module 1
+    await page.goto(`/offerings/${offeringId}/marks`);
+    await expect(page.getByRole('row', { name: /Amir Hakimi.*Completed/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Bee Tan.*Completed/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Cee Lim.*Completed/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Dan Ong.*Verified/ })).toBeVisible();
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
-    // FL-07 step 3 and FL-08 step 1: only the deputy dean verifies; this creates module badges only
-    await signIn(page, 'Hakim Rahman', true);
-    await page.getByRole('link', { name: 'Results and completion' }).click();
-    await page.getByRole('link', { name: 'Data Structures 2026/2' }).click();
-    await expect(page.getByRole('heading', { name: 'Summary' })).toBeVisible();
-    await page.getByLabel('Evidence linking identity, assessment and result').fill('UCreds proctoring log and photo ID check');
-    await page.getByRole('button', { name: 'Verify 12 results' }).click();
-    await expect(page.getByRole('status')).toContainText('Verified 12 results');
-    await expect(page.getByRole('status')).toContainText('Module badges created: 7');
-    await expect(page.getByRole('status')).toContainText('Nothing is issued yet');
-    await page.locator('.who-btn').click();
-    await page.getByRole('button', { name: 'Sign out' }).click();
-
-    // FL-08 step 1b: Guide Appendix F11 Row 1 Course Coordinator sign-off
-    await signIn(page, 'Dr. Aina Zulkifli');
-    await page.goto(`/cohorts/${offeringId}/signoff`);
-    await page.getByRole('button', { name: 'Sign off selected participants' }).click();
-    await expect(page.getByRole('status')).toContainText('Coordinator sign-off recorded');
-    await page.locator('.who-btn').click();
-    await page.getByRole('button', { name: 'Sign out' }).click();
-
-    // FL-08 step 2: Deputy Dean confirms completion; one learner is below the pass mark and is not confirmed
-    await signIn(page, 'Hakim Rahman', true);
-    await page.goto(`/completion/${offeringId}`);
-    await expect(page.getByText('All requirements met')).toHaveCount(3);
-    await expect(page.getByText('Requirement missing, not issued')).toHaveCount(1);
-    await expect(page.getByText(/Module 1 not achieved: Module 1 test below the pass mark \(45 of 50 needed\)/)).toBeVisible();
-    await page.getByRole('button', { name: 'Confirm completion' }).click();
-    await expect(page.getByRole('status')).toContainText('Completion confirmed for 3 participants');
-    await expect(page.getByRole('status')).toContainText('Credentials issued: 3');
-    await page.locator('.who-btn').click();
-    await page.getByRole('button', { name: 'Sign out' }).click();
-
-    // the learner sees verified results and the badges
+    // FL-08 step 2: the learner sees verified results, badges, and internal achievement record in Learner MC Hub
     await signIn(page, 'Amir Hakimi');
-    await page.getByRole('link', { name: 'My results' }).click();
+    await page.getByRole('link', { name: 'My Micro-Credentials' }).click();
     await page.getByRole('link', { name: /Data Structures/ }).first().click();
-    await expect(page.getByText('70 / 100')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Module badges' }).first()).toBeVisible();
-    await page.getByRole('link', { name: 'Achievement record' }).click(); // the record says what it is and what it is not
+    await page.locator('[data-tab="results"]').click();
+    await expect(page.locator('[data-pane="results"]')).toContainText('72.5%');
+    await expect(page.locator('[data-pane="results"]')).toContainText('Passed');
+    await expect(page.getByRole('heading', { name: 'Module Breakdown & Digital Badges' })).toBeVisible();
+    await page.locator('[data-tab="documents"]').click();
+    const recordHref = await page.getByRole('row', { name: /Internal Achievement Record/ }).getByRole('link').getAttribute('href');
+    await page.goto(recordHref!.replace('?print=1', ''));
     await expect(page.getByText('Internal record, not an Academic Credit Record').first()).toBeVisible();
-    await expect(page.getByText('Completion: Complete')).toBeVisible();
-    await expect(page.getByText('Final result: 72.5%')).toBeVisible();
+    await expect(page.locator('.kpi').filter({ hasText: 'Completion status' })).toContainText('Complete');
+    await expect(page.locator('.kpi').filter({ hasText: 'Final result' })).toContainText('72.5%');
   });
 });
 
@@ -614,11 +608,11 @@ test.describe('Credentials', () => {
 
   test('FL-09 Share a credential and have it verified', async ({ page }) => {
     await signIn(page, 'Amir Hakimi'); // 1. the share link and what an employer will see
-    await nav(page, 'Credentials').click();
-    await page.getByRole('link', { name: 'Data Structures' }).click();
-    await expect(page.getByText('shows an employer only your name')).toBeVisible();
-    await expect(page.locator('svg').first()).toBeVisible(); // the QR code
-    const share = await page.getByLabel('Share link').inputValue();
+    await page.getByRole('link', { name: 'My Micro-Credentials' }).click();
+    await page.getByRole('link', { name: 'Data Structures' }).first().click();
+    await page.locator('[data-tab="credential"]').click();
+    await expect(page.locator('[data-pane="credential"] svg').first()).toBeVisible(); // the QR code
+    const share = (await page.locator('[data-pane="credential"] a[href*="/public/verify/"]').first().getAttribute('href'))!;
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
@@ -685,7 +679,7 @@ test.describe('Quality Verification', () => {
   test('FL-14 Prepare, submit and record Quality Verification of a SAMC', async ({ page }) => {
     // Steps 3 and 4: the list shows the alert, and a SAMC without a completed cohort cannot be Ready to submit
     await signIn(page, 'Dr. Aina Zulkifli');
-    await page.getByRole('link', { name: /^(QV evidence|Quality Verification)$/ }).click();
+    await page.goto('/quality');
     await expect(page.getByRole('row', { name: /Cloud Native Development.*Quality-Verified.*41 days left/ })).toBeVisible();
     await page.getByRole('link', { name: 'Lean Six Sigma Yellow Belt' }).click();
     await expect(page.locator('#conditions')).toContainText('Not met: Completed cohorts with verified evidence: 0');
@@ -713,7 +707,7 @@ test.describe('Quality Verification', () => {
 
     // Step 1: the lecturer keeps evidence across domain tabs for the SAMC that has a completed cohort
     await signIn(page, 'Dr. Aina Zulkifli');
-    await page.getByRole('link', { name: /^(QV evidence|Quality Verification)$/ }).click();
+    await page.goto('/quality');
     await page.getByRole('link', { name: 'Cloud Native Development' }).click();
     await page.getByRole('button', { name: 'Start a Quality Verification cycle' }).click();
     await page.locator('#tab-academic_design').click();
@@ -771,27 +765,24 @@ test.describe('Credit bank', () => {
     execSync('php artisan db:seed --class=DemoCreditBankSeeder --force --no-interaction', { stdio: 'inherit', env: { ...process.env, DB_DATABASE: 'mcms_e2e', MCMS_STUB_IDP: 'true' } });
   });
 
-  test('FL-11 Confirm the ACR, consent, record the ABC deposit, see the ledger', async ({ page }) => {
-    // Step 1: the records depositor reviews the generated record and confirms it; nothing on it can be edited
+  test('FL-11 Auto-confirmed ACR, learner consent, record the ABC deposit, see the ledger', async ({ page }) => {
+    // Step 1: ACR is automatically confirmed when automated checks pass (no manual ACR confirm click required)
     await signIn(page, 'Nurul Izzah');
     await page.getByRole('link', { name: /^ACR (&|and) ABC deposits/ }).click();
-    await page.getByRole('row', { name: /Data Structures.*Amir Hakimi/ }).getByRole('link', { name: 'Review' }).click();
+    await page.getByRole('button', { name: /^Waiting for consent/ }).click();
+    await page.getByRole('row', { name: /Data Structures.*Amir Hakimi/ }).getByRole('link', { name: 'Data Structures' }).click();
     await expect(page.locator('#acr')).toContainText('Amir Hakimi');
-    await expect(page.getByText('cannot be edited').first()).toBeVisible();
+    await expect(page.locator('main')).toContainText('Automated system verification');
     await expect(page.locator('#checks')).toContainText('Passed');
-    await page.getByRole('button', { name: 'Confirm Academic Credit Record' }).click();
-    await expect(page.getByRole('status')).toContainText('The participant is asked for consent');
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
-    // Step 2: the participant gives explicit consent
+    // Step 2: the participant gives explicit consent from My Credit -> Credit & ABC tab
     await signIn(page, 'Amir Hakimi');
-    await page.getByRole('link', { name: 'Credit ledger and ABC' }).click();
-    await expect(page.getByRole('cell', { name: /Confirmed, waiting for your consent/ })).toBeVisible();
-    await page.getByRole('link', { name: 'Data Structures' }).click();
-    await expect(page.locator('#consent')).toContainText('It is not a credit transfer');
-    await page.getByLabel('I consent to the deposit').check();
-    await page.getByRole('button', { name: 'Save my choice' }).click();
+    await page.getByRole('link', { name: 'My Credit' }).click();
+    await expect(page.getByRole('row', { name: /Data Structures.*Consent pending/ })).toBeVisible();
+    await page.getByRole('button', { name: /Action needed/ }).click();
+    await page.locator('#credit-actions-modal').getByRole('button', { name: 'Give consent' }).first().click();
     await expect(page.getByRole('status')).toContainText('Consent recorded');
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
@@ -808,12 +799,13 @@ test.describe('Credit bank', () => {
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
-    // Step 4: the ledger shows the credit
+    // Step 4: the My Credit hub shows the deposited credit
     await signIn(page, 'Amir Hakimi');
-    await page.getByRole('link', { name: 'Credit ledger and ABC' }).click();
-    await expect(page.getByRole('row', { name: /Data Structures.*Available/ })).toBeVisible();
-    await expect(page.locator('#total')).toHaveText('3');
-    await expect(page.getByText('not automatically accepted by any programme')).toBeVisible();
+    await page.getByRole('link', { name: 'My Credit' }).click();
+    await expect(page.getByRole('row', { name: /Data Structures.*Deposited.*Available/ })).toBeVisible();
+    await expect(page.locator('.kpi').filter({ hasText: 'Deposited to External ABC' })).toContainText('3');
+    await page.locator('[data-tab="abc"]').click();
+    await expect(page.getByText('does not automatically grant credit transfer')).toBeVisible();
   });
 });
 
@@ -883,8 +875,9 @@ test.describe('Credit transfer', () => {
     await signIn(page, 'Amir Hakimi');
     await page.getByRole('link', { name: 'Credit transfer', exact: true }).click();
     await page.getByRole('link', { name: 'New transfer application' }).click();
+    await page.locator('summary', { hasText: 'Unavailable / Already Used Credits' }).click();
     await expect(page.getByText('provisionally redeemed for a programme')).toBeVisible();
-    await expect(page.getByLabel(/^Use Data Structures/)).toBeDisabled();
+    await expect(page.getByLabel(/^Use Data Structures/)).toHaveCount(0);
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
@@ -977,7 +970,7 @@ test.describe('Quality review', () => {
   test('FL-15 Close an action only after the effectiveness check, then submit to the deputy dean', async ({ page }) => {
     // Step 1: the lecturer opens the quality review of the Data Structures cohort and records the domains
     await signIn(page, 'Dr. Aina Zulkifli');
-    await page.getByRole('link', { name: /^Quality review( \(CQI\))?$/ }).click();
+    await page.goto('/monitoring');
     await expect(page.locator('.cohort').filter({ hasText: 'Data Structures' }).filter({ hasText: '2026/2' })).toContainText('Completion rate');
     await page.getByRole('button', { name: /Start a quality review of Data Structures 2026\/2/ }).click();
     const domainSelects = await page.locator('#domains select[name^="status["]').all();
@@ -1018,7 +1011,7 @@ test.describe('Quality review', () => {
 
     // Step 4: the lecturer evaluates, the deputy dean closes the action and confirms the record
     await signIn(page, 'Dr. Aina Zulkifli');
-    await page.getByRole('link', { name: /^Quality review( \(CQI\))?$/ }).click();
+    await page.goto('/monitoring');
     await page.getByRole('link', { name: /CQI-/ }).first().click();
     await page.getByLabel(/^Before evidence/).fill('Two marks held');
     await page.getByLabel(/^After evidence/).fill('No marks held in the trial');
@@ -1063,8 +1056,8 @@ test.describe('Quality review', () => {
     await signIn(page, 'Amir Hakimi');
     await page.getByRole('link', { name: 'Notifications' }).click();
     await expect(page.getByText('Participants finish within six months')).toBeVisible();
-    await page.getByRole('link', { name: 'Credentials', exact: true }).click();
-    await expect(page.locator('main').getByText('Issued').first()).toBeVisible();
+    await page.getByRole('link', { name: 'My Micro-Credentials' }).click();
+    await expect(page.getByRole('row', { name: /Data Structures.*(Deposited|Credential issued|Completed)/ })).toBeVisible();
   });
 });
 

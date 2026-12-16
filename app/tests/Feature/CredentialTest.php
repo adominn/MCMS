@@ -132,8 +132,8 @@ it('never issues twice for the same completion (IR-17)', function () {
 
 it('lets a participant see, share and download their own credential only (FR-147)', function () {
     [, , $c] = issued();
-    $this->actingAs($this->amir)->get('/my-credentials')->assertSee($c->number)->assertSee('Issued');
-    $this->actingAs($this->amir)->get("/my-credentials/{$c->id}")->assertSee(url('/public/verify/'.$c->public_code))->assertSee('Copy link')->assertSee('<svg', false)->assertSee('only your name');
+    $this->actingAs($this->amir)->followingRedirects()->get('/my-credentials')->assertOk()->assertSee('Software Testing');
+    $this->actingAs($this->amir)->followingRedirects()->get("/my-credentials/{$c->id}")->assertOk()->assertSee($c->number)->assertSee(url('/public/verify/'.$c->public_code))->assertSee('<svg', false);
     $json = $this->actingAs($this->amir)->get("/my-credentials/{$c->id}/download/json");
     expect($json->headers->get('Content-Disposition'))->toContain($c->number.'.json')->and(json_decode($json->getContent(), true)['type'])->toBe(['VerifiableCredential', 'OpenBadgeCredential'])->and(Jwt::verify(json_decode($json->getContent(), true)['proof_jwt'])['ok'])->toBeTrue();
     expect($this->actingAs($this->amir)->get("/my-credentials/{$c->id}/download/jwt")->getContent())->toBe($c->jwt);
@@ -271,7 +271,7 @@ it('revokes a credential with a reason, and the public page says Revoked and sho
     $this->getJson('/public/verify/'.$c->public_code)->assertOk()->assertJson(['status' => 'revoked'])->assertJsonMissing(['recipient' => 'Amir Hakimi']);
     expect(DB::table('notifications')->where('user_id', $this->amir->id)->where('template_key', 'credential.revoked')->where('channel', 'in_system')->value('body'))->toContain('Reason: Result found to be invalid')
         ->and(DB::table('credentials')->find($c->id)->status_reason)->toContain('integrity case');
-    $this->actingAs($this->amir)->get("/my-credentials/{$c->id}")->assertSee('This credential was revoked');
+    $this->actingAs($this->amir)->followingRedirects()->get("/my-credentials/{$c->id}")->assertOk()->assertSee('Credential Revoked:');
 });
 
 it('never deletes or edits a credential or an earlier revision (FR-161)', function () {
@@ -295,7 +295,7 @@ it('opens a correction task when a verified result changes after the credential 
 
 it('lists the credentials awarded on the achievement record', function () {
     [$o, , $c] = issued();
-    $this->actingAs($this->amir)->get('/my-record')->assertSee($c->number);
+    $this->actingAs($this->amir)->get('/my-learning/'.eid($o, $this->amir).'?tab=credential')->assertOk()->assertSee($c->number);
 });
 
 it('verifies a module digital badge on the public verification page', function () {
@@ -314,8 +314,8 @@ it('verifies a module digital badge on the public verification page', function (
 it('displays the lecturer name on credential wallet, admin list, and verification pages', function () {
     [$o, , $c] = issued();
 
-    $this->actingAs($this->amir)->get('/my-credentials')->assertOk()->assertSee('Dr. Aina Zulkifli');
-    $this->actingAs($this->amir)->get("/my-credentials/{$c->id}")->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($this->amir)->followingRedirects()->get('/my-credentials')->assertOk()->assertSee('Dr. Aina Zulkifli');
+    $this->actingAs($this->amir)->followingRedirects()->get("/my-credentials/{$c->id}")->assertOk()->assertSee('Dr. Aina Zulkifli');
     $this->actingAs($this->hakim)->get('/credentials')->assertOk()->assertSee('Dr. Aina Zulkifli');
     $this->actingAs($this->hakim)->get("/credentials/{$c->id}")->assertOk()->assertSee('Dr. Aina Zulkifli');
     $this->get('/public/verify/'.$c->public_code)->assertOk()->assertSee('Dr. Aina Zulkifli');

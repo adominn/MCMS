@@ -175,10 +175,12 @@ it('handles category-specific credit rules and non-blocking warnings including S
         ->and($byKey['credit_abc_readiness']['status'])->toBe('warn')
         ->and($byKey['credit_abc_readiness']['reason'])->toContain('without transferable credit');
 
-    // Coordinator submits & Deputy Dean confirms SAMC cohort despite unverified QV warning
+    // Coordinator submits & Deputy Dean endorses SAMC cohort despite unverified QV warning, then CODL approves
     answerAll($o);
     sendChecklist($o)->assertSessionHasNoErrors();
     confirmReady($o)->assertSessionHasNoErrors();
+    expect(DB::table('offerings')->where('id', $o)->value('readiness_state'))->toBe('endorsed');
+    codlApproveOffering($o)->assertSessionHasNoErrors();
     expect(DB::table('offerings')->where('id', $o)->value('readiness_state'))->toBe('ready');
 
     // SAMC with active QV passes credit_abc_readiness

@@ -81,9 +81,11 @@ function inReviewWithReview(): int
 
 it('lets the deputy dean assign reviewers with a due date and scope, moving the proposal into review (FR-60)', function () {
     $id = submittedProposal();
-    assign($id, [$this->lim, $this->siti]);
+    $second = User::create(['name' => 'Dr. Razak Ismail', 'email' => 'razak@utem.example.test']);
+    $second->roleAssignments()->create(['role' => 'lecturer', 'scope_type' => 'ptj', 'ptj_id' => DB::table('ptjs')->where('code', 'FTMK')->value('id')]);
+    assign($id, [$this->lim, $second]);
     expect(DB::table('mc_versions')->where('id', $id)->value('status'))->toBe('in_review')
-        ->and(DB::table('review_assignments')->where('mc_version_id', $id)->orderBy('id')->pluck('kind')->all())->toBe(['reviewer', 'expert'])
+        ->and(DB::table('review_assignments')->where('mc_version_id', $id)->orderBy('id')->pluck('kind')->all())->toBe(['reviewer', 'reviewer'])
         ->and(DB::table('audit_events')->where('action', 'review.assigned')->count())->toBe(2)
         ->and(DB::table('notifications')->where('user_id', $this->lim->id)->where('template_key', 'reviewer.assigned')->exists())->toBeTrue()
         ->and(DB::table('tasks')->where('user_id', $this->lim->id)->where('kind', 'review')->whereNull('completed_at')->exists())->toBeTrue()
@@ -180,17 +182,14 @@ it('asks about the parent course mapping only for a UMC (FR-61)', function () {
     $this->actingAs($this->lim)->get("/reviews/$b")->assertDontSee('Evidence of mapping to the parent course');
 });
 
-it('lets an industry expert comment only, until the decision is recorded (FR-18)', function () {
+it('rejects assigning an industry expert account as a reviewer under D-84 (industry evidence is uploaded by the lecturer)', function () {
     $id = submittedProposal();
-    assign($id, [$this->siti]);
-    $a = DB::table('review_assignments')->value('id');
-    $this->actingAs($this->siti)->post("/reviews/$a/coi", ['conflict' => 'none']);
-    $this->actingAs($this->siti)->get("/reviews/$a")->assertSee('no rating and no recommendation')->assertDontSee('Submit review');
-    $this->actingAs($this->siti)->post("/reviews/$a/submit", ['rating' => ratings(), 'recommendation' => 'support', 'summary' => 'Looks fine to me.'])->assertForbidden();
-    $this->actingAs($this->siti)->post("/reviews/$a/comment", ['text' => 'Add a module on observability'])->assertSessionHasNoErrors();
-    expect(DB::table('review_comments')->where('mc_version_id', $id)->where('blocking', false)->value('text'))->toBe('Add a module on observability');
-    DB::table('mc_versions')->where('id', $id)->update(['status' => 'approved']);
-    $this->actingAs($this->siti)->post("/reviews/$a/comment", ['text' => 'Too late now'])->assertForbidden();
+    $this->actingAs($this->hakim)->post("/approvals/$id/reviewers", [
+        'reviewers' => [$this->siti->id],
+        'due_on' => today()->addDays(7)->toDateString(),
+        'scope' => 'Industry feedback',
+    ])->assertStatus(422);
+    expect(DB::table('review_assignments')->where('mc_version_id', $id)->count())->toBe(0);
 });
 
 it('lets the proposer answer a comment, and the deputy dean resolve only an answered one (FR-63)', function () {

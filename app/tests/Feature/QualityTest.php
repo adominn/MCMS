@@ -332,7 +332,7 @@ it('renders Appendix D official SAMC QV evidence package with D1-D10, 48 items, 
         ->assertSee('5. Delivery and Participant Support Evidence')
         ->assertSee('6. Quality Assurance and CQI Evidence')
         ->assertSee('7. Digital Credential Evidence')
-        ->assertSee('8. Material Change Review (9 Components)')
+        ->assertSee('8. Material Change Review (10 Components)')
         ->assertSee('9. Internal Readiness Review Decision')
         ->assertSee('10. Confirmation (3 Roles)')
         ->assertSee('Dr. Aina Zulkifli')

@@ -150,14 +150,20 @@ it('renders role-appropriate Offering Readiness tabs for Deputy Dean and CODL wi
         ->assertDontSee('Send the checklist')
         ->assertDontSee('name="item[info_eligibility][status]"', false);
 
-    // CODL sees read-only checklist and Platform Support confirmation (no Lecturer selects, no DD Accept/Cancel)
+    // CODL sees waiting notice before Deputy Dean endorsement (no Lecturer selects, no DD Accept/Cancel)
     $this->actingAs($this->farid)->get("/offerings/$o")
         ->assertOk()
-        ->assertSee('Platform support confirmation (CODL)')
-        ->assertSee('Record support confirmation')
+        ->assertSee('Waiting for Deputy Dean endorsement before CODL can grant final approval.')
         ->assertDontSee('Accept all verified in this tab')
         ->assertDontSee('Cancel this cohort')
         ->assertDontSee('Send the checklist');
+
+    // Once Deputy Dean endorses, CODL sees the CODL Final Approval form
+    confirmReady($o)->assertSessionHasNoErrors();
+    $this->actingAs($this->farid)->get("/offerings/$o")
+        ->assertOk()
+        ->assertSee('CODL Final Approval')
+        ->assertSee('Approve offering');
 });
 
 it('renders Quality Verification as 7 ARIA tabs, enforces role visibility, and preserves all 53 evidence keys', function () {
@@ -175,7 +181,8 @@ it('renders Quality Verification as 7 ARIA tabs, enforces role visibility, and p
         ->assertSee('id="tab-digital_credential"', false)
         ->assertSee('id="tab-changes_submission"', false)
         ->assertSee('id="st-quality_cqi"', false)
-        ->assertSee('id="st-d2_1_standalone"', false)
+        ->assertSee('data-row-key="d2_1_standalone"', false)
+        ->assertSee('Available (linked from MCMS)')
         ->assertSee('id="st-d7_9_audit_trail"', false)
         ->assertDontSee('Confirm readiness decision')
         ->assertDontSee('Record submission')

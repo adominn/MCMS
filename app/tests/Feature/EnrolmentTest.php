@@ -167,7 +167,9 @@ it('holds the place as Pending payment, then enrols after a successful payment (
         ->and(DB::table('audit_events')->where('action', 'payment.confirmed')->exists())->toBeTrue()
         ->and(DB::table('integration_calls')->where('adapter', 'payment')->value('status'))->toBe('ok');
     $this->actingAs($this->amir)->get("/enrolments/{$e->id}/receipt")->assertSee('Receipt')->assertSee('RM 150.00')->assertSee('card ending 4242')->assertSee($p->provider_ref);
-    $this->actingAs($this->amir)->get('/enrolments')->assertSee($e->reference)->assertSee('Enrolled')->assertSee('Receipt');
+    $this->actingAs($this->amir)->get('/enrolments')->assertRedirect('/my-learning');
+    $this->actingAs($this->amir)->get('/my-learning')->assertOk()->assertSee('Software Testing')->assertSee('Enrolled');
+    $this->actingAs($this->amir)->get("/my-learning/{$e->id}?tab=overview")->assertOk()->assertSee($e->reference)->assertSee('Payment receipt');
 });
 
 it('keeps the registration pending when the card is declined, then enrols after a retry, with one successful payment (FL-06b)', function () {
@@ -260,7 +262,8 @@ it('lets an enrolled participant withdraw before the deadline, with a reason, an
     [$o] = openCohort(['capacity' => 1]);
     startRegistration($o);
     $e = enrolmentOf($o);
-    $this->actingAs($this->amir)->get("/enrolments/{$e->id}")->assertSee('You can withdraw until');
+    $this->actingAs($this->amir)->get("/enrolments/{$e->id}")->assertRedirect("/my-learning/{$e->id}?tab=overview");
+    $this->actingAs($this->amir)->get("/my-learning/{$e->id}?tab=overview")->assertOk()->assertSee('Withdraw from Cohort')->assertSee('Deadline:');
     $this->actingAs($this->amir)->post("/enrolments/{$e->id}/withdraw", ['reason' => ''])->assertSessionHasErrors('reason');
     $this->actingAs($this->amir)->post("/enrolments/{$e->id}/withdraw", ['reason' => 'Changed jobs'])->assertSessionHas('status');
     expect(enrolmentOf($o)->status)->toBe('withdrawn')->and(enrolmentOf($o)->withdraw_reason)->toBe('Changed jobs')->and(app(Enrolments::class)->taken($o))->toBe(0)
@@ -279,7 +282,7 @@ it('refuses withdrawal after the deadline, and for a registration that is not en
     $this->travelTo(now()->addDays(75)); // the cohort ends in 90 days; the deadline is 20 days before
     $this->flushSession();
     $this->actingAs($this->amir)->post("/enrolments/{$e->id}/withdraw", ['reason' => 'Too late now'])->assertForbidden();
-    $this->actingAs($this->amir)->get("/enrolments/{$e->id}")->assertSee('withdrawal deadline')->assertSee('has passed');
+    $this->actingAs($this->amir)->get("/my-learning/{$e->id}?tab=overview")->assertOk()->assertDontSee('Withdraw from Cohort');
 });
 
 it('keeps one participant out of another one\'s registration and receipt', function () {
