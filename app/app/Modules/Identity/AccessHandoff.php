@@ -63,8 +63,8 @@ final class AccessHandoff
                 ->exists();
             if ($ownsOffering) {
                 return redirect()
-                    ->route('results.cohort', $offeringId)
-                    ->with('status', __('Opened in your cohort results entry view. Results verification is handled by the Deputy Dean.'));
+                    ->route('offerings.marks', $offeringId)
+                    ->with('status', __('Opened in your cohort marks and results view.'));
             }
         }
 

@@ -1104,6 +1104,9 @@
       var m = document.getElementById('modal-' + mid) || document.getElementById(mid);
       if (m) {
         e.preventDefault();
+        $$('iframe[data-src]', m).forEach(function (fr) {
+          if (!fr.getAttribute('src')) { fr.setAttribute('src', fr.getAttribute('data-src')); }
+        });
         m.style.display = 'flex';
         m.removeAttribute('hidden');
         var input = m.querySelector('input:not([type=hidden]), select, textarea, button.btn:not([data-close])');
@@ -1173,7 +1176,11 @@
   function tabs(root) {
     var btns = $$('[data-tab]', root), panes = $$('[data-pane]', root);
     function open(id) {
-      panes.forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== id; });
+      panes.forEach(function (p) {
+        var hide = p.getAttribute('data-pane') !== id;
+        p.hidden = hide;
+        if (!hide && p.style.display === 'none') { p.style.display = ''; }
+      });
       btns.forEach(function (b) { var on = b.getAttribute('data-tab') === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     }
     btns.forEach(function (b) { b.type = 'button'; b.addEventListener('click', function () { open(b.getAttribute('data-tab')); }); });
@@ -1421,42 +1428,24 @@
         }
       });
     });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && app.classList.contains('drawer-open')) {
+        closeMobile();
+      }
+    });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 900 && app.classList.contains('drawer-open')) {
+        closeMobile();
+      }
+    });
   }
 
-  /* ---------- theme handling (Linear-Precision Light & Dark) ---------- */
+  /* ---------- theme handling (DESIGN.md v3: Light-Only Linear Precision) ---------- */
   function setupTheme() {
-    try {
-      var saved = localStorage.getItem('mcms_theme');
-      if (saved === 'dark' || saved === 'light') {
-        document.documentElement.setAttribute('data-theme', saved);
-        if (saved === 'dark') document.body.classList.add('theme-dark');
-        else document.body.classList.remove('theme-dark');
-      }
-    } catch (e) {}
-
-    var toggleBtns = $$('#theme-toggle-btn');
-    toggleBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-        var next = current === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
-        if (next === 'dark') document.body.classList.add('theme-dark');
-        else document.body.classList.remove('theme-dark');
-        try { localStorage.setItem('mcms_theme', next); } catch (e) {}
-
-        var tokenMeta = $('meta[name="csrf-token"]');
-        var token = tokenMeta ? tokenMeta.getAttribute('content') : '';
-        fetch('/theme', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': token,
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({ theme: next })
-        }).catch(function () {});
-      });
-    });
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.body.classList.remove('theme-dark');
+    try { localStorage.removeItem('mcms_theme'); } catch (e) {}
   }
 
   /* ---------- shared tabbed checklist controller (WAI-ARIA tabs + live progress + zero data loss) ---------- */
@@ -2081,23 +2070,20 @@
       }
 
       var actionUrl = form.getAttribute('action') || location.href;
+      var finalUrlObj = null;
       fetch(actionUrl, {
         method: 'POST',
         body: fd,
         credentials: 'same-origin',
         redirect: 'follow',
         headers: {
-          'X-Requested-With': 'XMLHttpRequest',
+          'X-MCMS-Inplace': '1',
           'Accept': 'text/html'
         }
       })
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        var finalUrl = res.url ? new URL(res.url, location.origin) : null;
-        if (finalUrl && (finalUrl.pathname !== location.pathname || finalUrl.search !== location.search)) {
-          window.location.href = res.url;
-          return null;
-        }
+        finalUrlObj = res.url ? new URL(res.url, location.origin) : null;
         return res.text();
       })
       .then(function (html) {
@@ -2106,8 +2092,25 @@
         var newMain = $('main', doc);
         var curMain = $('main');
         if (!newMain || !curMain) {
-          window.location.reload();
+          window.location.href = finalUrlObj ? finalUrlObj.href : location.href;
           return;
+        }
+
+        // Cross-page redirect: stash flashed status/error banners before navigating so they are never consumed & lost
+        if (finalUrlObj && finalUrlObj.pathname !== location.pathname) {
+          try {
+            var flashes = $$('.status', newMain).map(function (el) { return el.outerHTML; });
+            if (flashes.length) {
+              sessionStorage.setItem('mcms_inplace_flash', JSON.stringify(flashes));
+            }
+          } catch (err) {}
+          window.location.href = finalUrlObj.href;
+          return;
+        }
+
+        // Same-pathname (including query changes such as ?tab=...): swap in-place so flashed validation errors stay intact
+        if (finalUrlObj && finalUrlObj.search !== location.search) {
+          try { history.replaceState(null, '', finalUrlObj.pathname + finalUrlObj.search + finalUrlObj.hash); } catch (err) {}
         }
 
         // Remove stale toasts before swapping so new flash toast renders cleanly
@@ -2355,7 +2358,26 @@
     });
   }
 
+  function replayInPlaceFlash() {
+    try {
+      var raw = sessionStorage.getItem('mcms_inplace_flash');
+      if (!raw) return;
+      sessionStorage.removeItem('mcms_inplace_flash');
+      var flashes = JSON.parse(raw);
+      var main = $('main');
+      if (!main || !Array.isArray(flashes) || !flashes.length) return;
+      if ($('.status', main)) return;
+      var wrap = document.createElement('div');
+      flashes.forEach(function (html) {
+        wrap.innerHTML = html;
+        var node = wrap.firstElementChild;
+        if (node) main.insertBefore(node, main.firstChild);
+      });
+    } catch (err) {}
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    replayInPlaceFlash();
     reinitMain();
     setupSidebar();
     setupTheme();

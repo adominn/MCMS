@@ -240,16 +240,28 @@ class DegreeCurriculumController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
+        $courseId = (int) $d['parent_course_id'];
+        if (DB::table('programme_course_placements')
+            ->where('programme_version_id', $versionId)
+            ->where('parent_course_id', $courseId)
+            ->exists()) {
+            throw ValidationException::withMessages(['parent_course_id' => __('This course is already placed in this curriculum version.')]);
+        }
+
+        $creditsOverride = array_key_exists('credits_override', $d) && $d['credits_override'] !== null && $d['credits_override'] !== ''
+            ? (float) $d['credits_override']
+            : null;
+
         DB::table('programme_course_placements')->insert([
             'programme_version_id' => $versionId,
-            'parent_course_id' => (int) $d['parent_course_id'],
+            'parent_course_id' => $courseId,
             'year_no' => (int) $d['year_no'],
             'semester_no' => (int) $d['semester_no'],
             'semester_type' => (int) $d['semester_no'] === 3 ? 'short' : 'regular',
             'sort_order' => 50,
             'component_code' => $d['component_code'],
             'requirement_type' => $d['requirement_type'],
-            'credits_override' => $d['credits_override'] !== null ? (float) $d['credits_override'] : null,
+            'credits_override' => $creditsOverride,
             'notes' => $d['notes'] ?? null,
             'created_at' => now(),
             'updated_at' => now(),
@@ -284,24 +296,31 @@ class DegreeCurriculumController extends Controller
             'min_grade' => 'nullable|string|max:8',
         ]);
 
-        if ($this->curriculum->hasCircularPrerequisite((int) $d['parent_course_id'], $versionId, (int) $d['prerequisite_course_id'])) {
-            throw ValidationException::withMessages(['prerequisite_course_id' => 'This prerequisite creates a circular loop between courses.']);
+        $courseId = (int) $d['parent_course_id'];
+        $prereqId = (int) $d['prerequisite_course_id'];
+
+        if (DB::table('course_prerequisites')
+            ->where('programme_version_id', $versionId)
+            ->where('parent_course_id', $courseId)
+            ->where('prerequisite_course_id', $prereqId)
+            ->exists()) {
+            throw ValidationException::withMessages(['prerequisite_course_id' => __('This prerequisite rule already exists in this curriculum version.')]);
         }
 
-        DB::table('course_prerequisites')->updateOrInsert(
-            [
-                'parent_course_id' => (int) $d['parent_course_id'],
-                'prerequisite_course_id' => (int) $d['prerequisite_course_id'],
-                'programme_version_id' => $versionId,
-            ],
-            [
-                'rule_type' => 'course',
-                'logic_group' => 'AND',
-                'min_grade' => $d['min_grade'] ?: 'C',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]
-        );
+        if ($this->curriculum->hasCircularPrerequisite($courseId, $versionId, $prereqId)) {
+            throw ValidationException::withMessages(['prerequisite_course_id' => __('This prerequisite creates a circular loop between courses.')]);
+        }
+
+        DB::table('course_prerequisites')->insert([
+            'parent_course_id' => $courseId,
+            'prerequisite_course_id' => $prereqId,
+            'programme_version_id' => $versionId,
+            'rule_type' => 'course',
+            'logic_group' => 'AND',
+            'min_grade' => trim((string) ($d['min_grade'] ?? '')) ?: 'C',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         return back()->with('status', 'Prerequisite added.');
     }

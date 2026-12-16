@@ -100,7 +100,7 @@
   </div>
 
   <!-- Tab 2: Equivalences & Transfer -->
-  <div data-pane="equivalences" style="display:none">
+  <div data-pane="equivalences" hidden>
     <div class="panel">
       <div class="hd"><h2 style="margin:0;font-size:15px">{{ __('Course Equivalence & Transfer Map') }}</h2></div>
       <div style="overflow-x:auto">
@@ -160,7 +160,7 @@
   </div>
 
   <!-- Tab 3: Micro-Credentials -->
-  <div data-pane="mcs" style="display:none">
+  <div data-pane="mcs" hidden>
     <div class="panel">
       <div class="hd"><h2 style="margin:0;font-size:15px">{{ __('Approved Micro-Credentials Mapped to This Course') }}</h2></div>
       <table style="margin:0">
@@ -201,7 +201,7 @@
   </div>
 
   <!-- Tab 4: Programmes -->
-  <div data-pane="programmes" style="display:none">
+  <div data-pane="programmes" hidden>
     <div class="panel">
       <div class="hd"><h2 style="margin:0;font-size:15px">{{ __('Programmes Including This Course') }}</h2></div>
       <table style="margin:0">

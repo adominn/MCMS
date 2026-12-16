@@ -57,6 +57,103 @@
   </div>
 </div>
 
+{{-- Deputy Dean / Faculty Authority Mark Change Requests & Integrity Hold Governance --}}
+@if(!empty($isDeputyDean) && ($pendingChangeRequests->isNotEmpty() || $openIntegrityCases->isNotEmpty()))
+  @if($pendingChangeRequests->isNotEmpty())
+    <div class="panel" id="pending-changes" style="margin-bottom:18px">
+      <div class="hd" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0">{{ __('Pending Mark Change Requests') }}</h2>
+        <span class="tag warn">{{ $pendingChangeRequests->count() }} {{ __('pending decision') }}</span>
+      </div>
+      <div class="table-wrap">
+        <table data-plain>
+          <thead>
+            <tr>
+              <th>{{ __('Learner') }}</th>
+              <th>{{ __('Component') }}</th>
+              <th>{{ __('Score Change') }}</th>
+              <th>{{ __('Reason & Requester') }}</th>
+              <th>{{ __('Decision') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($pendingChangeRequests as $chg)
+              <tr>
+                <td>
+                  <strong>{{ $chg->learner_name }}</strong>
+                  <div class="s muted"><code>{{ $chg->institution_id }}</code></div>
+                </td>
+                <td>{{ $chg->component_name }}</td>
+                <td class="tabular">
+                  <span class="muted">{{ mcms_num($chg->old_score) }}</span> &rarr;
+                  <strong>{{ mcms_num($chg->new_score) }}</strong><span class="small muted">/{{ mcms_num($chg->max_mark) }}</span>
+                </td>
+                <td class="small">
+                  <div>{{ $chg->reason }}</div>
+                  <div class="muted">{{ __('Requested by:') }} {{ $chg->requester_name ?? '-' }} &middot; {{ \Carbon\Carbon::parse($chg->created_at)->format('d/m/Y H:i') }}</div>
+                </td>
+                <td>
+                  @if((int) $chg->requested_by === (int) auth()->id())
+                    <span class="tag muted">{{ __('Cannot approve own request') }}</span>
+                  @else
+                    <form method="post" action="{{ route('results.decide', [$o->id, $chg->id]) }}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0">
+                      @csrf
+                      <input type="text" name="note" required minlength="5" maxlength="500" placeholder="{{ __('Decision note...') }}" style="height:32px;font-size:12.5px;min-width:180px;flex:1 1 180px;margin:0">
+                      <button type="submit" name="decision" value="approve" class="btn pri sm">{{ __('Approve') }}</button>
+                      <button type="submit" name="decision" value="reject" class="btn ter sm">{{ __('Reject') }}</button>
+                    </form>
+                  @endif
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    </div>
+  @endif
+
+  @if($openIntegrityCases->isNotEmpty())
+    <div class="panel" id="open-integrity-cases" style="margin-bottom:18px">
+      <div class="hd" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0">{{ __('Open Integrity Cases') }}</h2>
+        <span class="tag warn">{{ $openIntegrityCases->count() }} {{ __('open') }}</span>
+      </div>
+      <div class="table-wrap">
+        <table data-plain>
+          <thead>
+            <tr>
+              <th>{{ __('Learner') }}</th>
+              <th>{{ __('Reason & Opened By') }}</th>
+              <th>{{ __('Resolve Case') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($openIntegrityCases as $case)
+              <tr>
+                <td>
+                  <strong>{{ $case->learner_name }}</strong>
+                  <div class="s muted"><code>{{ $case->institution_id }}</code></div>
+                </td>
+                <td class="small">
+                  <div>{{ $case->reason }}</div>
+                  <div class="muted">{{ __('Opened by:') }} {{ $case->opened_by_name ?? '-' }} &middot; {{ \Carbon\Carbon::parse($case->created_at)->format('d/m/Y H:i') }}</div>
+                </td>
+                <td>
+                  <form method="post" action="{{ route('results.case', [$o->id, $case->id]) }}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0">
+                    @csrf
+                    <input type="text" name="reason" required minlength="5" maxlength="1000" placeholder="{{ __('Resolution outcome...') }}" style="height:32px;font-size:12.5px;min-width:200px;flex:1 1 200px;margin:0">
+                    <button type="submit" class="btn pri sm">{{ __('Resolve') }}</button>
+                  </form>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    </div>
+  @endif
+@endif
+
 {{-- Fixed 6-Column Scalable Cohort Marks Table (zero horizontal overflow regardless of component count) --}}
 <div class="panel" style="margin-bottom:18px">
   <div class="hd" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">

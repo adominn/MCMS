@@ -364,7 +364,7 @@ final class Transfers
             return $lClean === $cleanDoc || strtolower((string) $l->acr_reference) === strtolower($filename);
         });
 
-        if ($acrLine && !empty($acrLine->acr_id)) {
+        if ($acrLine && ! empty($acrLine->acr_id) && $request->user()?->hasRole('student') && (int) $request->user()->id === (int) $a->user_id) {
             $print = $request->boolean('print') || $request->boolean('embed');
             $params = [
                 'id' => $acrLine->acr_id,
@@ -372,6 +372,7 @@ final class Transfers
                 'embed' => $request->boolean('embed') ? 1 : null,
                 'autoprint' => $request->boolean('autoprint') ? 1 : null,
             ];
+
             return redirect()->route('credit.acr', array_filter($params, fn ($v) => $v !== null));
         }
 

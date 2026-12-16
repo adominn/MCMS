@@ -114,7 +114,7 @@
   </div>
 
   {{-- Tab 2: Mapped Courses (Bounded table: 10 rows initial, 1 search bar) --}}
-  <div data-pane="courses" style="display:none">
+  <div data-pane="courses" hidden>
     <div class="panel">
       <div class="hd" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <h2 style="margin:0;font-size:15px">{{ __('Mapped Micro-Credentials') }}</h2>
@@ -169,7 +169,7 @@
   </div>
 
   {{-- Tab 3: My Progress --}}
-  <div data-pane="progress" style="display:none">
+  <div data-pane="progress" hidden>
     <div class="panel">
       <div class="hd" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <h2 style="margin:0;font-size:15px">{{ __('Your Credit Progress Toward :code', ['code' => $pw->programme_code]) }}</h2>
@@ -198,7 +198,7 @@
   </div>
 
   {{-- Tab 4: Specification --}}
-  <div data-pane="spec" style="display:none">
+  <div data-pane="spec" hidden>
     <div class="panel">
       <div class="hd"><h2 style="margin:0;font-size:15px">{{ __('Pathway Specification Document') }}</h2></div>
       <div class="bd" style="padding:18px 20px">

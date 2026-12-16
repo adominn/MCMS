@@ -48,7 +48,7 @@
       __('Stage 07: Additional supporting evidence requested by evaluator'),
       $isStudent ? __('Provide the requested evidence below so the application returns to evaluation.') : __('Waiting for applicant to submit requested supporting evidence.'),
       $isStudent ? __('You (Participant)') : $applicantName,
-      'P8',
+      __('Participant'),
     ],
     default => [
       __('Stage 08: Official transfer decision issued (:st)', ['st' => __($status[$a->status] ?? ucfirst($a->status))]),
@@ -56,7 +56,7 @@
         ? __('Your ACR, credentials, and ABC credit remain unchanged and Available for future applications.')
         : __('Approved credits are Provisionally Redeemed until programme completion is recorded. Print your official decision letter for your records.'),
       __('CODL & Senate / Registry'),
-      'Senate/P7',
+      __('Senate / ABC Depositor'),
     ],
   };
 @endphp

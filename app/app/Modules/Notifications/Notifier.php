@@ -45,7 +45,7 @@ final class Notifier
             $key === 'transfer.evidence' => $canTransfers ? 'transfers' : ($student ? 'transfer' : 'documents'),
             in_array($key, ['proposal.submitted', 'proposal.endorsed', 'decision.made'], true) && $canApprovals => 'approvals',
             in_array($key, ['proposal.submitted', 'proposal.endorsed', 'proposal.returned', 'change.minor', 'version.changed', 'decision.made'], true) => $canApprovals ? 'approvals' : ($lec ? 'proposals' : $fallback),
-            str_starts_with($key, 'review') => ($expert || $lec) ? 'reviews' : ($canApprovals ? 'approvals' : $fallback),
+            str_starts_with($key, 'review') || str_starts_with($key, 'facilitator.') => ($expert || $lec) ? 'reviews' : ($canApprovals ? 'approvals' : $fallback),
             str_starts_with($key, 'qv.') => $canQuality ? 'quality' : $fallback,
             $key === 'suspension.notice' => $student ? 'documents' : ($canMonitoring ? 'monitoring' : 'documents'),
             str_starts_with($key, 'results.') => $student ? 'results.mine' : ($dd ? 'results' : ($lec ? 'offerings' : $fallback)),

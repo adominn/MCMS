@@ -87,14 +87,14 @@ final class Acr
             'completed' => [
                 $compOk,
                 $compOk
-                    ? 'Completion signed by Course Coordinator (P1) and confirmed on '.$x->completed_on
+                    ? 'Completion signed by Course Coordinator and confirmed on '.$x->completed_on
                     : (! $modulesAllAchieved
                         ? 'Not all modules of the micro-credential have been achieved'
                         : ($x->completion_status !== 'complete'
                             ? 'Completion is not confirmed'
-                            : 'Course Coordinator (P1) completion sign-off is not recorded yet')),
+                            : 'Course Coordinator completion sign-off is not recorded yet')),
                 $compOk ? 'yes' : 'no',
-                $compOk ? 'Achievement record #'.$x->record_id.' ('.$x->completed_on.')' : (! $modulesAllAchieved ? 'Incomplete modules' : ($x->completion_status !== 'complete' ? 'Unconfirmed' : 'Missing P1 sign-off')),
+                $compOk ? 'Achievement record #'.$x->record_id.' ('.$x->completed_on.')' : (! $modulesAllAchieved ? 'Incomplete modules' : ($x->completion_status !== 'complete' ? 'Unconfirmed' : 'Missing Coordinator sign-off')),
             ],
             'identity_results' => [
                 $idResOk,

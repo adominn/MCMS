@@ -3,6 +3,14 @@
 @section('content')
 @php
   $modules = $modules ?? collect();
+  $x = is_array($x ?? null) ? $x : [];
+  $holderName = (string) ($x['holder'] ?? $enrolment->student_name ?? '-');
+  $credTitle = is_array($x['name'] ?? null)
+    ? (string) ($x['name'][app()->getLocale()] ?? $x['name']['en'] ?? $enrolment->course_name_en ?? 'Micro-Credential')
+    : (string) ($x['name'] ?? $x['title'] ?? $enrolment->course_name_en ?? 'Micro-Credential');
+  $statementText = is_array($x['statement'] ?? null)
+    ? (string) ($x['statement'][app()->getLocale()] ?? $x['statement']['en'] ?? '')
+    : (string) ($x['statement'] ?? '');
 @endphp
 <x-breadcrumb :crumbs="[
   'Credentials' => route('credentials.admin'),
@@ -14,7 +22,7 @@
     <h1>{{ $c->number }}</h1>
     <p class="sub">
       <span class="tag ok">{{ __(['valid' => 'Valid', 'corrected' => 'Corrected', 'replaced' => 'Replaced', 'revoked' => 'Revoked'][$c->status] ?? $c->status) }}</span> &middot;
-      {{ __('revision :rev · :name · code', ['rev' => $c->revision, 'name' => $x['name']['en']]) }} <code>{{ $c->public_code }}</code>
+      {{ __('revision :rev · :name · code', ['rev' => $c->revision, 'name' => $credTitle]) }} <code>{{ $c->public_code }}</code>
       @if(!empty($enrolment->lecturer_name))
         &middot; {{ $enrolment->lecturer_name }}
       @endif
@@ -33,8 +41,8 @@
 </div>
 @if($newer)<div class="status" role="status">{{ __('Replaced by') }} <a href="{{ route('credentials.admin.show', $newer->id) }}">{{ $newer->number }}</a>.</div>@endif
 @if($c->status === 'revoked')<div class="status error" role="alert">{{ __('Revoked :date: :reason', ['date' => \Carbon\Carbon::parse($c->status_changed_at)->format('d/m/Y'), 'reason' => $c->status_reason]) }}</div>@endif
-<div class="card"><p>{{ __('Recipient on the credential:') }} <b>{{ $x['holder'] }}</b></p>
-  <p>{{ $x['statement']['en'] }}</p><p class="muted s">{{ __('Credit, MQF level and Quality Verification wording come from verified records and cannot be typed.') }}</p></div>
+<div class="card"><p>{{ __('Recipient on the credential:') }} <b>{{ $holderName }}</b></p>
+  @if($statementText !== '')<p>{{ $statementText }}</p>@endif<p class="muted s">{{ __('Credit, MQF level and Quality Verification wording come from verified records and cannot be typed.') }}</p></div>
 
 @if($modules->isNotEmpty())
 <div class="card" style="margin-top:16px">
@@ -91,7 +99,7 @@
 @if(auth()->user()->hasAnyRole('records_custodian', 'records_depositor') && in_array($c->status, ['valid', 'corrected']))
 <form method="post" action="{{ route('credentials.correct', $c->id) }}" class="card" style="margin-top:16px">@csrf
   <h2>{{ __('Start correction') }}</h2><p class="muted s">{{ __('Only for a confirmed error. The original stays in the history.') }}</p>
-  <label for="holder">{{ __('Name as it should read') }}</label><input type="text" id="holder" name="holder" value="{{ $x['holder'] }}" required>
+  <label for="holder">{{ __('Name as it should read') }}</label><input type="text" id="holder" name="holder" value="{{ $holderName }}" required>
   <label for="creason">{{ __('Reason') }}</label><input type="text" id="creason" name="reason" required minlength="5">
   <p><button type="submit" class="btn sm">{{ __('Correct the credential') }}</button></p>
 </form>

@@ -90,7 +90,7 @@ final class UserAdminController
                 ->exists();
             if ($hasActiveDd) {
                 throw ValidationException::withMessages([
-                    'role' => __('A Deputy Dean cannot hold a lecturer role. Academic approval and proposal authoring roles are mutually exclusive (D-52).'),
+                    'role' => __('A Deputy Dean cannot hold a lecturer role. Academic approval and proposal authoring roles are mutually exclusive.'),
                 ]);
             }
         }
@@ -102,7 +102,7 @@ final class UserAdminController
                 ->exists();
             if ($hasActiveLecturer) {
                 throw ValidationException::withMessages([
-                    'role' => __('A lecturer cannot be assigned a Deputy Dean role while holding an active lecturer appointment. Revoke or terminate the lecturer role first (D-52).'),
+                    'role' => __('A lecturer cannot be assigned a Deputy Dean role while holding an active lecturer appointment. Revoke or terminate the lecturer role first.'),
                 ]);
             }
         }

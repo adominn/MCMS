@@ -47,7 +47,7 @@
               <code>{{ $i['location'] ?? 'system' }}</code>
             </td>
             <td>
-              <span class="tag info" style="font-size:11px">{{ $i['owner'] ?? 'P1 / P2' }}</span>
+              <span class="tag info" style="font-size:11px">{{ $i['owner'] ?? __('Course Coordinator / Faculty') }}</span>
             </td>
             <td>
               @if($i['present'])

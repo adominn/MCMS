@@ -150,7 +150,7 @@
         </div>
       </div>
       <div class="mb" style="flex:1;padding:0;overflow:hidden;background:#ffffff">
-        <iframe src="{{ $allPackUrl }}?embed=1" style="width:100%;height:100%;border:0" title="{{ __('Complete Evidence Pack') }}"></iframe>
+        <iframe data-src="{{ $allPackUrl }}?embed=1" style="width:100%;height:100%;border:0" title="{{ __('Complete Evidence Pack') }}"></iframe>
       </div>
       <div class="mf" style="padding:10px 18px;border-top:1px solid var(--color-line-hairline, #e2e8f0);display:flex;justify-content:space-between;align-items:center;background:var(--color-canvas-subtle, #f8fafc)">
         <span class="s muted">{{ __('All Verified MCMS Evidence') }} &middot; {{ $a->reference }}</span>
@@ -200,7 +200,7 @@
                   </div>
                 </div>
                 <div class="mb" style="flex:1;padding:0;overflow:hidden;background:#ffffff">
-                  <iframe src="{{ $docUrl }}?embed=1" style="width:100%;height:100%;border:0" title="{{ $pack['label'] }}"></iframe>
+                  <iframe data-src="{{ $docUrl }}?embed=1" style="width:100%;height:100%;border:0" title="{{ $pack['label'] }}"></iframe>
                 </div>
                 <div class="mf" style="padding:10px 18px;border-top:1px solid var(--color-line-hairline, #e2e8f0);display:flex;justify-content:space-between;align-items:center;background:var(--color-canvas-subtle, #f8fafc)">
                   <span class="s muted">{{ __('Verified MCMS Evidence') }} &middot; {{ $a->reference }}</span>
@@ -254,7 +254,7 @@
                   </div>
                   <div class="mb" style="flex:1;padding:0;overflow:auto;background:#f8fafc;display:flex;align-items:center;justify-content:center">
                     @if($uExt === 'PDF')
-                      <iframe src="{{ $uViewUrl }}" style="width:100%;height:100%;border:0" title="{{ $uFile }}"></iframe>
+                      <iframe data-src="{{ $uViewUrl }}" style="width:100%;height:100%;border:0" title="{{ $uFile }}"></iframe>
                     @else
                       <img src="{{ $uViewUrl }}" alt="{{ $uFile }}" style="max-width:100%;max-height:100%;object-fit:contain;padding:16px">
                     @endif

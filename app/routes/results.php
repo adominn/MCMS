@@ -31,6 +31,7 @@ Route::middleware(['auth', 'role:lecturer,codl_admin'])->group(function () {
 
 Route::middleware(['auth', 'role:deputy_dean,ptj_authority'])->prefix('results')->group(function () {
     Route::get('/', [ResultsController::class, 'index'])->name('results');
+    Route::get('/{id}', fn (int $id) => redirect()->route('offerings.marks', $id))->whereNumber('id')->name('results.verify');
     Route::post('/{id}/cases/{case}/resolve', [ResultsController::class, 'resolveCase'])->whereNumber(['id', 'case'])->name('results.case');
     Route::post('/{id}/changes/{change}', [ResultsController::class, 'decideChange'])->whereNumber(['id', 'change'])->name('results.decide');
 });

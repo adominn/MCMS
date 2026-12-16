@@ -47,11 +47,11 @@ return new class extends Migration
             $actions = [
                 [
                     'reference' => 'GA-2026-001',
-                    'item' => 'Verify separation of Digital Credential issuance (P6) from ABC credit deposit (P7)',
+                    'item' => 'Verify separation of Digital Credential issuance from ABC credit deposit',
                     'responsible_role' => 'records_custodian',
                     'target_date' => '2026-11-30',
                     'status' => 'selesai',
-                    'evidence_notes' => 'Distinct P6/P7 routes and RBAC boundaries implemented in MCMS v1.2',
+                    'evidence_notes' => 'Distinct Records Custodian and ABC Depositor routes and RBAC boundaries implemented in MCMS',
                     'completed_at' => now(),
                     'created_at' => now(),
                     'updated_at' => now(),

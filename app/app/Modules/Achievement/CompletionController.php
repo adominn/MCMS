@@ -177,7 +177,7 @@ final class CompletionController
             $msg .= ' Not confirmed (a requirement is missing): '.implode(', ', $skipped).'.';
         }
         if ($notSigned) {
-            $msg .= ' Waiting for Course Coordinator (P1) sign-off first: '.implode(', ', $notSigned).'.';
+            $msg .= ' Waiting for Course Coordinator sign-off first: '.implode(', ', $notSigned).'.';
         }
         $msg .= " Credentials issued: $issued.".($done > $issued ? ' '.($done - $issued).' not issued: see Credentials for the reason.' : '');
 

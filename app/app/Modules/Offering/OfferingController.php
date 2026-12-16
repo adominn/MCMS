@@ -140,9 +140,11 @@ final class OfferingController
                         'user_id' => $invitee->id,
                         'channel' => 'in_system',
                         'template_key' => 'facilitator.invited',
+                        'locale' => $invitee->locale ?: 'en',
                         'subject' => 'Facilitator invitation: '.$v->name_en.' '.$d['cohort_name'],
                         'body' => $request->user()->name.' invited you to facilitate '.$v->name_en.' ('.$d['cohort_name'].'). Accept or decline under Invitations & reviews.',
-                        'link' => '/reviews?tab=facilitator',
+                        'status' => 'sent',
+                        'dedupe_key' => "fac-invite-{$id}-{$invitee->id}",
                         'created_at' => now(),
                     ]);
                 }
@@ -479,6 +481,49 @@ final class OfferingController
             ->limit(5)
             ->get();
 
+        $isDeputyDean = $request->user()->hasAnyRole('deputy_dean', 'ptj_authority');
+        $pendingChangeRequests = $isDeputyDean && $allResultIds
+            ? DB::table('result_change_requests as rc')
+                ->join('assessment_results as r', 'r.id', '=', 'rc.assessment_result_id')
+                ->join('enrolments as e', 'e.id', '=', 'r.enrolment_id')
+                ->join('users as stu', 'stu.id', '=', 'e.user_id')
+                ->join('assessment_components as ac', 'ac.id', '=', 'r.assessment_component_id')
+                ->leftJoin('users as req', 'req.id', '=', 'rc.requested_by')
+                ->whereIn('rc.assessment_result_id', $allResultIds)
+                ->where('rc.status', 'requested')
+                ->orderByDesc('rc.id')
+                ->get([
+                    'rc.id',
+                    'rc.new_score',
+                    'rc.reason',
+                    'rc.requested_by',
+                    'rc.created_at',
+                    'r.score as old_score',
+                    'ac.name_en as component_name',
+                    'ac.max_mark',
+                    'stu.name as learner_name',
+                    'stu.institution_id',
+                    'req.name as requester_name',
+                ])
+            : collect();
+        $openIntegrityCases = $isDeputyDean
+            ? DB::table('integrity_cases as ic')
+                ->join('enrolments as e', 'e.id', '=', 'ic.enrolment_id')
+                ->join('users as stu', 'stu.id', '=', 'e.user_id')
+                ->leftJoin('users as op', 'op.id', '=', 'ic.opened_by')
+                ->where('ic.offering_id', $id)
+                ->where('ic.status', 'open')
+                ->orderByDesc('ic.id')
+                ->get([
+                    'ic.id',
+                    'ic.reason',
+                    'ic.created_at',
+                    'stu.name as learner_name',
+                    'stu.institution_id',
+                    'op.name as opened_by_name',
+                ])
+            : collect();
+
         return view('offerings.marks', [
             'o' => $o,
             'mcId' => $mcId,
@@ -489,6 +534,9 @@ final class OfferingController
             'statusFilter' => $statusFilter,
             'sort' => $sort,
             'isOwnerLecturer' => $o->owner_id === $request->user()->id,
+            'isDeputyDean' => $isDeputyDean,
+            'pendingChangeRequests' => $pendingChangeRequests,
+            'openIntegrityCases' => $openIntegrityCases,
             'kpis' => [
                 'total' => $totalLearners,
                 'imported' => $importedCount,
@@ -854,7 +902,7 @@ final class OfferingController
         return DB::table('mc_versions as v')->join('micro_credentials as m', 'm.id', '=', 'v.micro_credential_id')->where('v.status', 'approved')
             ->where(function ($q) use ($user, $ptjs) {
                 $q->where('m.owner_id', $user->id);
-                if ($user->hasAnyRole('deputy_dean')) {
+                if ($user->hasAnyRole('deputy_dean', 'ptj_authority')) {
                     $q->orWhereRaw($ptjs === null ? 'true' : 'm.ptj_id in ('.implode(',', array_map('intval', $ptjs) ?: [0]).')');
                 }
             })->select('v.*', 'm.ptj_id');
@@ -877,7 +925,7 @@ final class OfferingController
                         ->whereColumn('ofac.offering_id', 'o.id')
                         ->where('ofac.user_id', $user->id)
                         ->where('ofac.status', 'accepted'));
-                if ($user->hasAnyRole('deputy_dean')) {
+                if ($user->hasAnyRole('deputy_dean', 'ptj_authority')) {
                     $q->orWhereRaw($ptjs === null ? 'true' : 'm.ptj_id in ('.implode(',', array_map('intval', $ptjs) ?: [0]).')');
                 }
                 if ($user->hasAnyRole('codl_admin')) {

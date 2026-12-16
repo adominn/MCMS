@@ -126,7 +126,7 @@
     </div>
 
     <!-- Tab 2: Equivalences & Transfers -->
-    <div data-pane="equiv" style="display:none">
+    <div data-pane="equiv" hidden>
       <div class="panel">
         <div class="hd"><h2 style="margin:0;font-size:15px">{{ __('Course Equivalences Between :a and :b', ['a' => $progA->code, 'b' => $progB->code]) }}</h2></div>
         <div style="overflow-x:auto">
@@ -167,7 +167,7 @@
     </div>
 
     <!-- Tab 3: Unique Courses (Gain / Loss) -->
-    <div data-pane="unique" style="display:none">
+    <div data-pane="unique" hidden>
       <div class="cols" style="gap:20px;align-items:flex-start">
         <div class="panel" style="flex:1;min-width:0">
           <div class="hd"><h2 style="margin:0;font-size:15px">{{ __('Only in :code (Not Carried Over)', ['code' => $progA->code]) }}</h2></div>

@@ -109,7 +109,7 @@
     </nav>
 
     @foreach($plan['years'] as $idx => $year)
-      <div data-pane="year-{{ $year->year_no }}" style="{{ $idx === 0 ? '' : 'display:none' }}">
+      <div data-pane="year-{{ $year->year_no }}" @if($idx !== 0) hidden @endif>
         @foreach($year->semesters as $sem)
           <div class="panel" style="margin-bottom:18px">
             <div class="hd" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -224,7 +224,7 @@
     @endforeach
 
     @if($plan['pools']->isNotEmpty())
-      <div data-pane="electives" style="display:none">
+      <div data-pane="electives" hidden>
         @foreach($plan['pools'] as $pool)
           <div class="panel" style="margin-bottom:18px">
             <div class="hd" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">

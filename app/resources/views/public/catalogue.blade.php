@@ -15,8 +15,8 @@
     </div>
   </div>
 
-  <div class="row" style="gap:32px;align-items:flex-start">
-    <form method="get" action="{{ route($catalogueRoute) }}" data-auto-filter data-target="#catalogue-results" data-count="#catalogue-count" role="search" aria-label="{{ $t('filters') }}" class="card col" style="width:280px;flex-shrink:0;gap:12px">
+  <div class="row pub-cat-layout" style="gap:24px;align-items:flex-start;flex-wrap:wrap">
+    <form method="get" action="{{ route($catalogueRoute) }}" data-auto-filter data-target="#catalogue-results" data-count="#catalogue-count" role="search" aria-label="{{ $t('filters') }}" class="card col pub-cat-filters" style="width:280px;max-width:100%;flex:0 0 280px;gap:12px">
       <div style="font-weight:600;font-size:16px;border-bottom:1px solid var(--hairline);padding-bottom:8px">{{ $t('filters') }}</div>
       
       <div>
@@ -99,7 +99,7 @@
       </div>
     </form>
 
-    <div class="col grow" style="gap:16px" id="catalogue-results">
+    <div class="col grow" style="gap:16px;min-width:0;flex:1 1 320px" id="catalogue-results">
       <div class="small muted">{{ $rows->total() }} {{ $rows->total() === 1 ? 'offering' : 'offerings' }}{{ !empty($f['q']) ? ' for "'.e($f['q']).'"' : '' }}</div>
 
       @forelse($rows as $r)

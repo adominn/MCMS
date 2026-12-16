@@ -133,10 +133,10 @@ final class CatalogueController
                 $matched = $items->filter(fn ($item) => collect(json_decode((string) $item->plo_map, true) ?: [])->contains('plo', $plo));
                 $g4[$plo] = [
                     'plo' => $plo,
-                    'components' => $matched->pluck('name_en')->implode(', ') ?: 'Belum dipetakan',
-                    'contribution' => $matched->isNotEmpty() ? 'Utama / Sokongan' : 'Tiada',
-                    'evidence' => $matched->isNotEmpty() ? 'Hasil pentaksiran mikro-kredential' : 'Tiada evidens langsung',
-                    'gaps' => $matched->isNotEmpty() ? 'Tiada jurang kritikal' : 'Jurang pemetaan PLO perlu disempurnakan di UTeM',
+                    'components' => $matched->pluck('name_en')->implode(', ') ?: __('Not yet mapped'),
+                    'contribution' => $matched->isNotEmpty() ? __('Primary / Supporting') : __('None'),
+                    'evidence' => $matched->isNotEmpty() ? __('Micro-credential assessment results') : __('No direct evidence'),
+                    'gaps' => $matched->isNotEmpty() ? __('No critical gap') : __('PLO gap to be completed at UTeM'),
                 ];
             }
         }
@@ -147,10 +147,10 @@ final class CatalogueController
                 $hasMatch = $matched->isNotEmpty();
                 $g5[$b] = [
                     'domain' => $b,
-                    'requirement' => "Keperluan teras kurikulum domain $b",
-                    'contributing' => $hasMatch ? $matched->pluck('name_en')->implode(', ') : 'Tiada (perlu kursus UTeM)',
+                    'requirement' => __('Core curriculum requirement for :domain', ['domain' => $b]),
+                    'contributing' => $hasMatch ? $matched->pluck('name_en')->implode(', ') : __('None (requires UTeM course)'),
                     'coverage' => $hasMatch ? 'full' : 'none',
-                    'gap_action' => $hasMatch ? 'Liputan disahkan mencukupi' : 'Perlu disempurnakan melalui kursus teras UTeM',
+                    'gap_action' => $hasMatch ? __('Coverage verified sufficient') : __('Must be completed through UTeM core courses'),
                 ];
             }
         }
@@ -160,11 +160,11 @@ final class CatalogueController
             foreach ($kinds as $k => $label) {
                 $g8[$k] = [
                     'kind' => $k,
-                    'name' => $label,
+                    'name' => __($label),
                     'status' => in_array($k, ['core', 'project', 'training', 'professional'], true) ? 'todo' : ($k === 'other' ? 'na' : 'todo'),
-                    'method' => in_array($k, ['core', 'elective']) ? 'Kursus bersemuka / ODL' : ($k === 'training' ? 'Penempatan industri / WBL' : 'Penyelidikan / Projek'),
+                    'method' => in_array($k, ['core', 'elective']) ? __('Face-to-face / ODL courses') : ($k === 'training' ? __('Industrial placement / WBL') : __('Research / Project')),
                     'credits' => match ($k) { 'core' => 45, 'elective' => 15, 'project' => 6, 'training' => 12, 'university' => 10, 'professional' => 4, default => 0 },
-                    'remarks' => in_array($k, ['core', 'training']) ? 'Keperluan wajib bergraduat di UTeM' : 'Tertakluk kepada pelan pengajian individu',
+                    'remarks' => in_array($k, ['core', 'training']) ? __('Mandatory UTeM graduation requirement') : __('Subject to individual study plan'),
                 ];
             }
         }
@@ -181,7 +181,7 @@ final class CatalogueController
                 'direct_utem_credits' => $dirUtem,
                 'approved_credits' => $apprv,
                 'remaining_credits' => $remReq,
-                'key_gaps' => $items->isEmpty() ? 'Semua komponen kurikulum memerlukan pemetaan lanjut.' : 'Sekurang-kurangnya 30% kredit wajib disempurnakan di UTeM.',
+                'key_gaps' => $items->isEmpty() ? __('All curriculum components require further mapping.') : __('At least 30% of graduating credits must be completed directly at UTeM.'),
             ];
         }
 
@@ -190,22 +190,22 @@ final class CatalogueController
             $approver = $w->approved_by ? DB::table('users')->find($w->approved_by) : null;
             $g11 = [
                 'coordinator' => [
-                    'name' => $creator?->name ?? 'Penyelaras Program Stackable',
-                    'position' => $creator?->position ?? 'Penyelaras Program',
+                    'name' => $creator?->name ?? __('Stackable Programme Coordinator'),
+                    'position' => $creator?->position ?? __('Programme Coordinator'),
                     'signed_at' => $w->created_at,
-                    'remarks' => 'Pemetaan awal kurikulum selesai',
+                    'remarks' => __('Initial curriculum mapping completed'),
                 ],
                 'faculty_rep' => [
-                    'name' => $approver?->name ?? 'Timbalan Dekan (Akademik)',
-                    'position' => $approver?->position ?? 'Timbalan Dekan (Akademik)',
+                    'name' => $approver?->name ?? __('Deputy Dean (Academic)'),
+                    'position' => $approver?->position ?? __('Deputy Dean (Academic)'),
                     'signed_at' => $w->approved_on,
-                    'remarks' => $w->approval_ref ? "Diluluskan Senat ({$w->approval_ref})" : 'Menunggu kelulusan Senat',
+                    'remarks' => $w->approval_ref ? __('Senate approved (:ref)', ['ref' => $w->approval_ref]) : __('Awaiting Senate approval'),
                 ],
                 'qa_assessor' => [
-                    'name' => 'Pegawai Jaminan Kualiti / Penilai Kesetaraan',
-                    'position' => 'Pegawai Penilai Kesetaraan',
+                    'name' => __('Quality Assurance / Equivalence Reviewer'),
+                    'position' => __('Equivalence Assessment Officer'),
                     'signed_at' => $w->approved_on ?? $w->created_at,
-                    'remarks' => 'Semakan kesetaraan standard MQF dan UTeM disahkan',
+                    'remarks' => __('MQF and UTeM equivalence standards verified'),
                 ],
             ];
         }

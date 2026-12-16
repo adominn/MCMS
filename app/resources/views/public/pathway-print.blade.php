@@ -137,11 +137,11 @@
 <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:9pt">
   <thead>
     <tr style="background:#f1f5f9">
-      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:25%">Komponen Program</th>
-      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:15%">Status</th>
-      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:25%">Kaedah Pemenuhan</th>
-      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:10%;text-align:right">Kredit</th>
-      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:25%">Catatan</th>
+      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:25%">{{ __('Programme Component') }}</th>
+      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:15%">{{ __('Status') }}</th>
+      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:25%">{{ __('Fulfillment Method') }}</th>
+      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:10%;text-align:right">{{ __('Credits') }}</th>
+      <th style="border:1px solid #8d8d8d;padding:4px 6px;width:25%">{{ __('Remarks') }}</th>
     </tr>
   </thead>
   <tbody>
@@ -150,9 +150,9 @@
         <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ $rRow['name'] ?? ucfirst($rKey) }}</strong></td>
         <td style="border:1px solid #8d8d8d;padding:4px 6px">
           @php($st = $rRow['status'] ?? 'todo')
-          <span>{{ ['done' => 'Lengkap', 'todo' => 'Baki', 'na' => 'TB'][$st] ?? ucfirst($st) }}</span>
+          <span>{{ ['done' => __('Completed'), 'todo' => __('Remaining'), 'na' => __('N/A')][$st] ?? ucfirst($st) }}</span>
         </td>
-        <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $rRow['method'] ?? 'Kursus bersemuka / ODL' }}</td>
+        <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $rRow['method'] ?? __('Face-to-face / ODL courses') }}</td>
         <td style="border:1px solid #8d8d8d;padding:4px 6px;text-align:right"><strong>{{ $rRow['credits'] ?? 0 }}</strong></td>
         <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $rRow['remarks'] ?? '-' }}</td>
       </tr>
@@ -160,36 +160,36 @@
   </tbody>
 </table>
 
-{{-- G9. Ringkasan Analisis Kredit dan Jurang --}}
+{{-- G9. Summary of Credit and Gap Analysis --}}
 <h2 style="font-size:11pt;border-bottom:1.5px solid #0052ff;padding-bottom:3px;margin:16px 0 8px;text-transform:uppercase">
   {{ __('Summary of Credit and Gap Analysis') }}
 </h2>
 <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:9pt">
   <tbody>
     <tr>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9;width:35%"><strong>Jumlah Kredit Bergraduat</strong></td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px;width:15%"><strong>{{ $g9['total_credits'] ?? $w->total_credits }}</strong> kredit</td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9;width:35%"><strong>Kredit Langsung UTeM (&ge; 30%)</strong></td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px;width:15%"><strong>{{ $g9['direct_utem_credits'] ?? 36 }}</strong> kredit</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9;width:35%"><strong>{{ __('Total Graduating Credits') }}</strong></td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px;width:15%"><strong>{{ $g9['total_credits'] ?? $w->total_credits }}</strong> {{ __('credits') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9;width:35%"><strong>{{ __('Direct UTeM Credits (≥ 30%)') }}</strong></td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px;width:15%"><strong>{{ $g9['direct_utem_credits'] ?? 36 }}</strong> {{ __('credits') }}</td>
     </tr>
     <tr>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9"><strong>Kredit Dicadangkan dari Credential Terdahulu</strong></td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $g9['proposed_prior_credits'] ?? $tot }} kredit</td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9"><strong>Kredit Diluluskan Selepas Kesetaraan</strong></td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ $g9['approved_credits'] ?? $tot }}</strong> kredit</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9"><strong>{{ __('Proposed Credits from Prior Credentials') }}</strong></td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $g9['proposed_prior_credits'] ?? $tot }} {{ __('credits') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9"><strong>{{ __('Approved Credits After Equivalence') }}</strong></td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ $g9['approved_credits'] ?? $tot }}</strong> {{ __('credits') }}</td>
     </tr>
     <tr>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9"><strong>Baki Kredit Diperlukan untuk Bergraduat</strong></td>
-      <td colspan="3" style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ $g9['remaining_credits'] ?? 0 }}</strong> kredit</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9"><strong>{{ __('Remaining Credits Required to Graduate') }}</strong></td>
+      <td colspan="3" style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ $g9['remaining_credits'] ?? 0 }}</strong> {{ __('credits') }}</td>
     </tr>
     <tr>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9"><strong>Jurang Utama Dikenal Pasti</strong></td>
-      <td colspan="3" style="border:1px solid #8d8d8d;padding:4px 6px">{{ $g9['key_gaps'] ?? 'Sekurang-kurangnya 30% kredit wajib disempurnakan terus di UTeM.' }}</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px;background:#f1f5f9"><strong>{{ __('Key Gaps Identified') }}</strong></td>
+      <td colspan="3" style="border:1px solid #8d8d8d;padding:4px 6px">{{ $g9['key_gaps'] ?? __('At least 30% of graduating credits must be completed directly at UTeM.') }}</td>
     </tr>
   </tbody>
 </table>
 
-{{-- G11. Pengesahan Pemetaan (3 Peranan) --}}
+{{-- G11. Mapping Sign-Off (3 Roles) --}}
 <h2 style="font-size:11pt;border-bottom:1.5px solid #0052ff;padding-bottom:3px;margin:16px 0 8px;text-transform:uppercase">
   {{ __('Mapping Sign-Off (3 Roles)') }}
 </h2>
@@ -206,36 +206,36 @@
   <tbody>
     @php($s1 = $g11['coordinator'] ?? null)
     <tr>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>Penyelaras Program Stackable</strong><br><span style="font-size:8pt;color:#475569">({{ __('Coordinator') }})</span></td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ __('Stackable Programme Coordinator') }}</strong><br><span style="font-size:8pt;color:#475569">{{ __('Course Coordinator') }}</span></td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px">
-        <strong>{{ $s1['name'] ?? 'Penyelaras Program Stackable' }}</strong><br>
-        <span style="font-size:8pt;color:#475569">{{ $s1['position'] ?? 'Penyelaras Program' }}</span>
+        <strong>{{ $s1['name'] ?? __('Stackable Programme Coordinator') }}</strong><br>
+        <span style="font-size:8pt;color:#475569">{{ $s1['position'] ?? __('Programme Coordinator') }}</span>
       </td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px"><span style="color:#0e6027;font-weight:600">{{ __('Confirmed') }}</span></td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ !empty($s1['signed_at']) ? \Carbon\Carbon::parse($s1['signed_at'])->format('d/m/Y') : now()->format('d/m/Y') }}</td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $s1['remarks'] ?? __('Pemetaan disahkan lengkap') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $s1['remarks'] ?? __('Mapping verified complete') }}</td>
     </tr>
     @php($s2 = $g11['faculty_rep'] ?? null)
     <tr>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ __('Senate Academic Authority / Faculty') }}</strong><br><span style="font-size:8pt;color:#475569">({{ __('Academic Approval') }})</span></td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ __('Senate Academic Authority / Faculty') }}</strong><br><span style="font-size:8pt;color:#475569">{{ __('Academic Approval') }}</span></td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px">
-        <strong>{{ $s2['name'] ?? 'Academic Authority (Senate)' }}</strong><br>
-        <span style="font-size:8pt;color:#475569">{{ $s2['position'] ?? 'Senate Academic Representative' }}</span>
+        <strong>{{ $s2['name'] ?? __('Academic Authority (Senate)') }}</strong><br>
+        <span style="font-size:8pt;color:#475569">{{ $s2['position'] ?? __('Senate Academic Representative') }}</span>
       </td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px"><span style="color:#0e6027;font-weight:600">{{ __('Confirmed') }}</span></td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ !empty($s2['signed_at']) ? \Carbon\Carbon::parse($s2['signed_at'])->format('d/m/Y') : now()->format('d/m/Y') }}</td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $s2['remarks'] ?? __('Kelulusan Senat direkodkan') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $s2['remarks'] ?? __('Senate approval recorded') }}</td>
     </tr>
     @php($s3 = $g11['qa_assessor'] ?? null)
     <tr>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ __('Quality Assurance / Equivalence Reviewer') }}</strong><br><span style="font-size:8pt;color:#475569">({{ __('QA / Assessor') }})</span></td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px"><strong>{{ __('Quality Assurance / Equivalence Reviewer') }}</strong><br><span style="font-size:8pt;color:#475569">{{ __('QA / Equivalence Assessor') }}</span></td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px">
-        <strong>{{ $s3['name'] ?? 'Pegawai Penilai Kesetaraan' }}</strong><br>
-        <span style="font-size:8pt;color:#475569">{{ $s3['position'] ?? 'Pegawai Penilai Kesetaraan' }}</span>
+        <strong>{{ $s3['name'] ?? __('Equivalence Assessment Officer') }}</strong><br>
+        <span style="font-size:8pt;color:#475569">{{ $s3['position'] ?? __('Equivalence Assessment Officer') }}</span>
       </td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px"><span style="color:#0e6027;font-weight:600">{{ __('Confirmed') }}</span></td>
       <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ !empty($s3['signed_at']) ? \Carbon\Carbon::parse($s3['signed_at'])->format('d/m/Y') : now()->format('d/m/Y') }}</td>
-      <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $s3['remarks'] ?? __('Pematuhan standard MQF') }}</td>
+      <td style="border:1px solid #8d8d8d;padding:4px 6px">{{ $s3['remarks'] ?? __('MQF standards compliance verified') }}</td>
     </tr>
   </tbody>
 </table>

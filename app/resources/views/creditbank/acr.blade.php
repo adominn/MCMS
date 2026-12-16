@@ -52,57 +52,57 @@
       __('Stage 04: ACR prepared from verified academic records, awaiting confirmation'),
       __('Registry / ABC Depositor verifies eligibility checks and confirms the ACR.'),
       __('Registry / ABC Depositor'),
-      'P6',
+      __('Records Custodian'),
     ],
     $a->status === 'verified' => [
       __('Stage 05: ACR confirmed; waiting for participant ABC deposit consent'),
       $mine ? __('Choose whether to consent, postpone, or decline depositing this ACR into ABC below.') : __('Participant decides whether to give consent to deposit this ACR into ABC.'),
       $mine ? __('You (Participant)') : $a->user_name,
-      'P8',
+      __('Participant'),
     ],
     $a->status === 'consent_declined' => [
       __('Stage 05: Deposit consent declined or postponed (ACR retained permanently in MCMS)'),
       $mine ? __('You may give consent at any time if you decide to deposit this credit into ABC.') : __('Waiting for participant to revisit deposit consent if desired.'),
       $mine ? __('You (Participant)') : $a->user_name,
-      'P8',
+      __('Participant'),
     ],
     in_array($a->status, ['consent_given', 'correction'], true) => [
       __('Stage 06: Learner consent recorded; queued for Academic Bank of Credit (ABC) deposit'),
       $mine ? __('Registry / ABC Depositor exports the batch and records the official ABC deposit reference.') : __('Export batch CSV and record the official ABC deposit reference, date, and status below.'),
       __('Registry / ABC Depositor'),
-      'P7',
+      __('ABC Depositor'),
     ],
     $isDeposited && $a->credit_status === 'available' => [
       __('Stage 07: Credit deposited in ABC and Available for transfer until :date', ['date' => $a->credit_expiry ? \Carbon\Carbon::parse($a->credit_expiry)->format('d/m/Y') : __('Not yet recorded')]),
       $mine ? __('Apply for credit transfer into a UTeM programme when ready. Deposit is storage only, not transfer.') : __('Participant may apply for credit transfer; CODL evaluates equivalence and Senate decides approval.'),
       $mine ? __('You (Participant) / CODL & Senate') : __('CODL & Senate'),
-      'CODL/Senate',
+      __('CODL & Senate'),
     ],
     $isDeposited && $a->credit_status === 'provisional' => [
       __('Stage 08: Credit is Provisionally Redeemed toward an approved transfer application'),
       __('Credit is locked under the Single Redemption Principle until programme completion or release is recorded.'),
       __('CODL & Senate / Registry'),
-      'CODL/P6',
+      __('CODL & Registry'),
     ],
     $isDeposited && $a->credit_status === 'redeemed' => [
       __('Stage 08: Credit is permanently Redeemed toward a qualification (Single Redemption complete)'),
       __('No further transfer or reuse is permitted. This ACR remains archived permanently.'),
       __('Records Custody (Perpetual Retention)'),
-      'P6',
+      __('Records Custodian'),
     ],
     default => [
       __('Stage 08: ABC credit status — :st', ['st' => $a->credit_status ? __($creditStatus[$a->credit_status] ?? ucfirst($a->credit_status)) : __($acrStatus[$a->status] ?? ucfirst($a->status))]),
       __('Review credit validity or re-evaluation requirements with CODL and Registry.'),
       __('CODL & Senate / Registry'),
-      'CODL/P6',
+      __('CODL & Registry'),
     ],
   };
 
-  // F11 Three-Party Verification rows definition (Guide Appendix F11)
+  // Three-Party Verification rows definition
   $f11Slots = [
-    'coordinator' => ['en' => 'Course Coordinator / Lecturer', 'ms' => 'Penyelaras Kursus / Pensyarah', 'code' => 'P1'],
-    'academic' => ['en' => 'Faculty Academic Authority (Deputy Dean)', 'ms' => 'Pihak Berkuasa Akademik Fakulti (Timbalan Dekan)', 'code' => 'P2/P3'],
-    'records_abc' => ['en' => 'Records Unit / ABC Depositor', 'ms' => 'Unit Rekod / Pendeposit ABC', 'code' => 'P6/P7'],
+    'coordinator' => ['en' => 'Course Coordinator / Lecturer', 'ms' => 'Penyelaras Kursus / Pensyarah', 'code' => __('Coordinator')],
+    'academic' => ['en' => 'Faculty Academic Authority (Deputy Dean)', 'ms' => 'Pihak Berkuasa Akademik Fakulti (Timbalan Dekan)', 'code' => __('Faculty Authority')],
+    'records_abc' => ['en' => 'Records Unit / ABC Depositor', 'ms' => 'Unit Rekod / Pendeposit ABC', 'code' => __('Records / ABC')],
   ];
 
   // F9 Single Redemption stage lookup

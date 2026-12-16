@@ -29,8 +29,8 @@
       <thead>
         <tr>
           <th>{{ __('Participant') }}</th>
-          <th>{{ __('02 P1 Sign-off') }}</th>
-          <th>{{ __('03 P2 Completion') }}</th>
+          <th>{{ __('02 Coordinator Sign-off') }}</th>
+          <th>{{ __('03 Completion Confirmed') }}</th>
           <th>{{ __('04–05 ACR Status') }}</th>
           <th>{{ __('06 ABC Deposit') }}</th>
           <th>{{ __('Credit Status') }}</th>

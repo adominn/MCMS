@@ -157,7 +157,7 @@
 
   <!-- Tab 2: Propose Equivalence (Lecturer, DD, CODL) -->
   @if($canPropose)
-    <div data-pane="propose" style="display:none">
+    <div data-pane="propose" hidden>
       <form method="post" action="{{ route('equivalences.store') }}" class="panel" data-inplace>
         @csrf
         <div class="hd"><h2 style="margin:0;font-size:15px">{{ __('Propose Course Equivalence') }}</h2></div>

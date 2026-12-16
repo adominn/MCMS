@@ -660,8 +660,13 @@
 
     {{-- Single Redemption Panel for this Application (All Provisionally Redeemed Courses in 1 Click) --}}
     @php
-      $heldLines = $lines->where('credit_status', 'provisional')->values();
-      $redeemedLines = $lines->where('credit_status', 'redeemed')->values();
+      $isApprovedApp = in_array($a->status, ['approved', 'partly'], true);
+      $heldLines = $isApprovedApp
+        ? $lines->filter(fn ($l) => $l->credit_status === 'provisional' && in_array($l->decision, ['approved', 'partly'], true) && (float) ($l->credits_approved ?? 0) > 0)->values()
+        : collect();
+      $redeemedLines = $isApprovedApp
+        ? $lines->filter(fn ($l) => $l->credit_status === 'redeemed' && in_array($l->decision, ['approved', 'partly'], true) && (float) ($l->credits_approved ?? 0) > 0)->values()
+        : collect();
       $canRedeemHere = auth()->user()->hasAnyRole('codl_admin', 'academic_authority', 'abc_depositor', 'records_depositor');
     @endphp
     @if($heldLines->isNotEmpty())

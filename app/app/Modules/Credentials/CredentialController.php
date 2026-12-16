@@ -187,6 +187,17 @@ final class CredentialController
         $finalResult = json_decode((string) ($ar->final_result ?? '{}'), true) ?: [];
         $grade = $finalResult['grade'] ?? $finalResult['letter'] ?? ($x['grade'] ?? 'Pass');
 
+        $fallbackLos = $x['outcomes'] ?? [];
+        if (is_array($fallbackLos) && (array_key_exists('en', $fallbackLos) || array_key_exists('ms', $fallbackLos))) {
+            $fallbackLos = app()->getLocale() === 'ms'
+                ? (($fallbackLos['ms'] ?? null) ?: ($fallbackLos['en'] ?? []))
+                : (($fallbackLos['en'] ?? null) ?: ($fallbackLos['ms'] ?? []));
+        }
+        $normalizedOutcomes = array_values(array_filter(array_map(
+            fn ($item) => is_array($item) ? (string) ($item['en'] ?? $item['text_en'] ?? (reset($item) ?: '')) : (string) $item,
+            $los ?: (is_array($fallbackLos) ? $fallbackLos : [])
+        )));
+
         return view('credentials.mms', [
             'c' => $c,
             'qr' => Qr::svg($url, 96),
@@ -205,7 +216,7 @@ final class CredentialController
             'slt' => $slt,
             'duration' => $ar->offering_period ?? 'Modular',
             'enrolmentReq' => $ar->target_group ?? 'Open to eligible learners',
-            'outcomes' => $los ?: ($x['outcomes'] ?? []),
+            'outcomes' => $normalizedOutcomes,
             'assessments' => $assessments,
             'gradeDisplay' => $grade.' (A+ to F, 0–100)',
             'qaText' => 'Malaysian Qualifications Agency (MQA) / UTeM Internal Quality Assurance',
@@ -361,8 +372,8 @@ final class CredentialController
         abort_unless(in_array($c->status, ['valid', 'corrected'], true), 403, 'This credential can no longer be corrected.');
         $d = $request->validate(['holder' => 'required|string|min:2|max:200', 'reason' => 'required|string|min:5|max:500']);
         DB::transaction(function () use ($c, $d, $request) {
-            $x = json_decode($c->content, true);
-            $old = $x['holder'];
+            $x = json_decode($c->content, true) ?: [];
+            $old = $x['holder'] ?? null;
             $x['holder'] = trim($d['holder']);
             $x['corrected_at'] = now()->toIso8601String();
             [$jwt, $kid] = $this->issuer->sign($x, $c->number, $c->public_code);
@@ -408,7 +419,8 @@ final class CredentialController
                 'updated_at' => now(),
             ]);
             $number = 'MCMS-C-'.now()->year.'-'.str_pad((string) $nid, 6, '0', STR_PAD_LEFT);
-            $x = $this->issuer->content($c->enrolment_id, $number, $code, now(), json_decode($c->content, true)['holder']);
+            $existingContent = json_decode($c->content, true) ?: [];
+            $x = $this->issuer->content($c->enrolment_id, $number, $code, now(), $existingContent['holder'] ?? null);
             [$jwt, $kid] = $this->issuer->sign($x, $number, $code);
             DB::table('credentials')->where('id', $nid)->update(['number' => $number, 'content' => json_encode($x), 'jwt' => $jwt, 'kid' => $kid]);
             $this->issuer->revision($nid, 1, 'issued', $x, $jwt, 'Replaces '.$c->number.': '.$d['reason'], $request->user()->id);
@@ -466,11 +478,11 @@ final class CredentialController
             return $c;
         }
 
-        if ($request->user()->hasRole('codl_admin')) {
+        if ($request->user()->hasAnyRole('codl_admin', 'records_custodian', 'records_depositor')) {
             return $c;
         }
 
-        if ($request->user()->hasRole('deputy_dean')) {
+        if ($request->user()->hasAnyRole('deputy_dean', 'ptj_authority')) {
             $e = DB::table('enrolments as e')
                 ->join('offerings as o', 'o.id', '=', 'e.offering_id')
                 ->join('mc_versions as v', 'v.id', '=', 'o.mc_version_id')

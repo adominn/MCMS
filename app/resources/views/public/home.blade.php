@@ -4,7 +4,7 @@
 @guest @include('public._nav') @endguest
 
 <!-- Hero Section with uLearn Navy theme and UTeM Campus Background with blue hue -->
-<div class="pub-hero" style="position:relative;background:linear-gradient(135deg, rgba(30, 42, 110, 0.90) 0%, rgba(17, 26, 71, 0.94) 100%), url('{{ asset('images/utem.jpeg') }}') center center / cover no-repeat;color:#ffffff;padding:56px 40px;margin:0 -40px 0 -40px;border-bottom:3px solid #0052ff;display:flex;justify-content:space-between;align-items:center;gap:40px;flex-wrap:wrap">
+<div class="pub-hero" style="position:relative;background:linear-gradient(135deg, rgba(30, 42, 110, 0.90) 0%, rgba(17, 26, 71, 0.94) 100%), url('{{ asset('images/utem.jpeg') }}') center center / cover no-repeat;color:#ffffff;padding:56px 36px;margin:0 -36px 0 -36px;border-bottom:3px solid #0052ff;display:flex;justify-content:space-between;align-items:center;gap:40px;flex-wrap:wrap">
   <div style="flex:1;max-width:640px">
     <div style="display:inline-block;background:rgba(255,255,255,0.15);padding:4px 12px;font-size:12px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;margin-bottom:16px;color:#ffffff;backdrop-filter:blur(4px)">Universiti Teknikal Malaysia Melaka</div>
     
@@ -26,7 +26,7 @@
   </div>
 
   <!-- Search Card pushed to more right -->
-  <form method="get" action="{{ route('public.catalogue') }}" role="search" class="card" style="width:380px;margin-left:auto;background:var(--card-bg);padding:24px;color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,0.25);border-radius:0;border:1px solid var(--hairline);flex-shrink:0">
+  <form method="get" action="{{ route('public.catalogue') }}" role="search" class="card" style="width:100%;max-width:380px;margin-left:auto;background:var(--card-bg);padding:24px;color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,0.25);border-radius:0;border:1px solid var(--hairline);flex-shrink:0">
     <div style="font-size:16px;font-weight:700;color:var(--primary);margin-bottom:12px;display:flex;align-items:center;gap:8px">
       <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
         <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/>
@@ -187,7 +187,7 @@
 </div>
 
 <!-- Faculties Grid -->
-<div class="pub-sec alt" style="background:var(--surface);margin:24px -40px;padding:36px 40px">
+<div class="pub-sec alt" style="background:var(--surface);margin:24px -36px;padding:36px 36px">
   <div style="margin-bottom:16px">
     <div style="font-size:12px;font-weight:700;color:#0052ff;text-transform:uppercase;letter-spacing:0.5px">
       {{ $lang === 'ms' ? 'Pusat Tanggungjawab' : 'Academic Centres' }}

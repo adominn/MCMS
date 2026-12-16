@@ -44,6 +44,9 @@ final class EvaluationController
             ->join('users as u', 'u.id', '=', 't.user_id')
             ->join('parent_courses as c', 'c.id', '=', 'l.parent_course_id')
             ->where('d.credit_status', 'provisional')
+            ->whereIn('t.status', ['approved', 'partly'])
+            ->whereIn('l.decision', ['approved', 'partly'])
+            ->where('l.credits_approved', '>', 0)
             ->when($ptjs !== null, fn ($q) => $q->whereIn('p.ptj_id', $ptjs))
             ->orderBy('t.reference')
             ->orderBy('l.id')
@@ -216,7 +219,7 @@ final class EvaluationController
             'conditions' => 'required_if:outcome,partly,not_approved|nullable|string|max:2000',
             'decided_on' => 'required|date|before_or_equal:today',
             'credits' => 'required|array',
-        ], ['conditions.required_if' => 'State the reasons or conditions when an application is partly approved or not approved.']);
+        ], ['conditions.required_if' => __('State the reasons or conditions when an application is partly approved or not approved.')]);
         $lines = Transfers::lines($id);
         $approved = [];
         foreach ($lines as $l) {
@@ -352,7 +355,7 @@ final class EvaluationController
     /** Programme completion or non-completion, recorded by hand from the programme's records (FR-rdsource). */
     public function redeem(Request $request, int $line)
     {
-        $l = $this->line($request, $line);
+        $l = $this->redeemableLine($request, $line);
         $d = $request->validate(['evidence_ref' => 'required|string|max:200', 'abc_updated_on' => 'nullable|date', 'abc_update_ref' => 'nullable|string|max:60', 'what' => 'required|in:completed,not_completed']);
         $credits = (float) $l->credits_approved;
         $d['what'] === 'completed' ? $this->ledger->redeem($l->abc_deposit_id, $d['evidence_ref'], $d['abc_updated_on'] ?? null, $d['abc_update_ref'] ?? null, $request->user()->id, $credits)
@@ -374,7 +377,7 @@ final class EvaluationController
             'return_to' => 'nullable|in:held,show',
             'application_id' => 'nullable|integer',
         ], [
-            'line_ids.required' => 'Select at least one held application or credit line.',
+            'line_ids.required' => __('Select at least one held application or credit line.'),
         ]);
 
         $lineIds = array_values(array_unique(array_map('intval', $d['line_ids'])));
@@ -383,8 +386,8 @@ final class EvaluationController
 
         DB::transaction(function () use ($request, $lineIds, $d, &$count, &$totalCr) {
             foreach ($lineIds as $lid) {
-                $l = $this->line($request, $lid);
-                $credits = (float) ($l->credits_approved ?: $l->credits_requested);
+                $l = $this->redeemableLine($request, $lid);
+                $credits = (float) $l->credits_approved;
                 if ($d['what'] === 'completed') {
                     $this->ledger->redeem($l->abc_deposit_id, $d['evidence_ref'], $d['abc_updated_on'] ?? null, $d['abc_update_ref'] ?? null, $request->user()->id, $credits);
                 } else {
@@ -473,6 +476,21 @@ final class EvaluationController
     {
         $l = DB::table('transfer_lines')->find($line) ?? abort(404);
         $this->scoped($request)->where('t.id', $l->transfer_application_id)->first() ?? abort(404);
+
+        return $l;
+    }
+
+    private function redeemableLine(Request $request, int $line): object
+    {
+        $l = DB::table('transfer_lines')->find($line) ?? abort(404);
+        $app = $this->scoped($request)->where('t.id', $l->transfer_application_id)->first() ?? abort(404);
+        abort_unless(
+            in_array($app->status, ['approved', 'partly'], true)
+            && in_array($l->decision, ['approved', 'partly'], true)
+            && (float) ($l->credits_approved ?? 0) > 0,
+            422,
+            __('Credits can only be redeemed or released after the transfer application has been approved.')
+        );
 
         return $l;
     }

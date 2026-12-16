@@ -18,7 +18,26 @@
   </div>
 </div>
 
-<!-- Section 1: Appendix H4 Record Ownership Matrix -->
+@php
+  $cleanGovText = function (?string $text): string {
+    $t = (string) $text;
+    $t = str_replace(
+      ['(P6)', '(P7)', 'Distinct P6/P7 routes', 'P6/P7', '(P1)', '(P2)', '(P3)', '(P4)', '(P5)', '(P8)'],
+      ['', '', 'Distinct Records Custodian and ABC Depositor routes', 'Records Custodian / ABC Depositor', '', '', '', '', '', ''],
+      $t
+    );
+    return trim((string) preg_replace('/\s{2,}/', ' ', $t));
+  };
+@endphp
+
+<div data-tabs data-default-tab="disposal">
+  <nav class="tabs" aria-label="{{ __('Retention and governance sections') }}" style="margin-bottom:20px">
+    <button data-tab="disposal" class="on">{{ __('Disposal & Holds') }}</button>
+    <button data-tab="governance">{{ __('Governance & Ownership Matrix') }}</button>
+  </nav>
+
+<div data-pane="governance" hidden>
+<!-- Section 1: Record Ownership Matrix -->
 <div class="panel" style="margin-bottom:24px">
   <div class="hd" style="display:flex;align-items:center;justify-content:space-between">
     <div>
@@ -77,7 +96,7 @@
       <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#0052ff">
         {{ __('Governance Actions') }}
       </div>
-      <h2 style="margin:2px 0 0 0">{{ __('Governance Action Register (Daftar Tindakan Tadbir Urus)') }}</h2>
+      <h2 style="margin:2px 0 0 0">{{ __('Governance Action Register') }}</h2>
     </div>
     <span class="tag ok">{{ count($governanceActions) }} {{ __('Actions') }}</span>
   </div>
@@ -97,21 +116,21 @@
         @foreach($governanceActions as $ga)
           <tr>
             <td><code>{{ $ga->reference }}</code></td>
-            <td style="font-weight:600;color:#090a0f">{{ $ga->item }}</td>
+            <td style="font-weight:600;color:#090a0f">{{ $cleanGovText($ga->item) }}</td>
             <td>
-              <span class="tag info" style="font-size:11px">{{ $ga->responsible_role }}</span>
+              <span class="tag info" style="font-size:11px">{{ __(\App\Modules\Identity\Role::tryFrom((string) $ga->responsible_role)?->label() ?? ucwords(str_replace('_', ' ', (string) $ga->responsible_role))) }}</span>
             </td>
             <td>{{ \Carbon\Carbon::parse($ga->target_date)->format('d/m/Y') }}</td>
             <td>
               @if($ga->status === 'selesai')
-                <span class="tag ok">{{ __('Selesai') }}</span>
+                <span class="tag ok">{{ __('Completed') }}</span>
               @elseif($ga->status === 'proses')
-                <span class="tag info">{{ __('Proses') }}</span>
+                <span class="tag info">{{ __('In progress') }}</span>
               @else
-                <span class="tag warn">{{ __('Belum') }}</span>
+                <span class="tag warn">{{ __('Pending') }}</span>
               @endif
             </td>
-            <td class="small">{{ $ga->evidence_notes ?? '—' }}</td>
+            <td class="small">{{ $ga->evidence_notes ? $cleanGovText($ga->evidence_notes) : '—' }}</td>
           </tr>
         @endforeach
       </tbody>
@@ -126,7 +145,7 @@
       <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#0052ff">
         {{ __('Governance Confirmations') }}
       </div>
-      <h2 style="margin:2px 0 0 0">{{ __('Governance Matrix Confirmation (Pengesahan Matriks Tadbir Urus)') }}</h2>
+      <h2 style="margin:2px 0 0 0">{{ __('Governance Matrix Confirmation') }}</h2>
     </div>
   </div>
   <div class="bd" style="padding:16px">
@@ -134,7 +153,7 @@
       <i>{{ __('"We confirm that record management, access control, separation of duties (SoD), and record ownership for this micro-credential offering have been implemented in full compliance with UTeM academic governance requirements."') }}</i>
     </p>
 
-    <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:16px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px">
       <!-- Role 1: Academic Owner / Coordinator -->
       <div style="background:#ffffff;border:1px solid #e2e8f0;padding:12px 14px">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:4px">
@@ -173,7 +192,9 @@
     </div>
   </div>
 </div>
+</div>
 
+<div data-pane="disposal">
 <!-- Section 4: Operational Logs Retention Schedules & Controlled Disposal -->
 <div class="panel" style="margin-bottom:24px">
   <div class="hd">
@@ -348,5 +369,7 @@
       </tbody>
     </table>
   </div>
+</div>
+</div>
 </div>
 @endsection

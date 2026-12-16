@@ -91,37 +91,49 @@ final class Completion
         $achieved = array_values(array_unique($achieved));
 
         $version = DB::table('mc_versions')->find($e->mc_version_id);
+        $category = $version ? (string) DB::table('micro_credentials')->where('id', $version->micro_credential_id)->value('category') : '';
+        $isMce = $category === 'mce';
         $isSeparateAssessment = ($version->credit_model ?? '') === 'separate_assessment';
 
-        foreach ($modules as $m) {
-            $mc = $comps->where('mc_module_id', $m->id);
-            if ($isSeparateAssessment && ! $m->is_assessment) {
-                // In separate assessment, learning modules have no per-module summative marks;
-                // they are completed via LMS progress or prior achievement
-                $lmsDone = $e->modules_completed !== null && $e->modules_completed >= $m->seq;
-                $isAch = $lmsDone || in_array($m->id, $achieved, true);
-                $add($isAch, "Module {$m->seq} (Learning): ".($isAch ? 'completed' : 'in progress on learning platform'));
-            } elseif ($mc->isEmpty()) {
-                if ($isSeparateAssessment) {
-                    $add(true, "Module {$m->seq}: learning module completed");
-                } else {
-                    $add(false, "Module {$m->seq} has no assessment, so it cannot be achieved");
-                }
+        if ($isMce) {
+            if ($comps->isEmpty()) {
+                $add(false, 'No assessment components defined');
             } else {
-                $isMet = $mc->every($met);
-                if ($isMet || in_array($m->id, $crossCohortAchieved, true)) {
-                    $add(true, "Module {$m->seq}: achieved");
-                } else {
-                    $missing = $mc->reject($met)->map(fn ($c) => ($c->name_en ?: 'assessment').' '.$why($c))->filter()->implode('; ');
-                    $add(false, "Module {$m->seq} not achieved".($missing ? ": $missing" : ''));
+                foreach ($comps as $c) {
+                    $add($met($c), $met($c) ? ($c->name_en ?: 'Assessment').': met' : ($c->name_en ?: 'Assessment').' '.$why($c));
                 }
             }
-        }
-        foreach ($comps->whereNull('mc_module_id') as $c) {
-            $add($met($c), $met($c) ? ($c->name_en ?: 'Assessment').': met' : ($c->name_en ?: 'Assessment').' '.$why($c));
+        } else {
+            foreach ($modules as $m) {
+                $mc = $comps->where('mc_module_id', $m->id);
+                if ($isSeparateAssessment && ! $m->is_assessment) {
+                    // In separate assessment, learning modules have no per-module summative marks;
+                    // they are completed via LMS progress or prior achievement
+                    $lmsDone = $e->modules_completed !== null && $e->modules_completed >= $m->seq;
+                    $isAch = $lmsDone || in_array($m->id, $achieved, true);
+                    $add($isAch, "Module {$m->seq} (Learning): ".($isAch ? 'completed' : 'in progress on learning platform'));
+                } elseif ($mc->isEmpty()) {
+                    if ($isSeparateAssessment) {
+                        $add(true, "Module {$m->seq}: learning module completed");
+                    } else {
+                        $add(false, "Module {$m->seq} has no assessment, so it cannot be achieved");
+                    }
+                } else {
+                    $isMet = $mc->every($met);
+                    if ($isMet || in_array($m->id, $crossCohortAchieved, true)) {
+                        $add(true, "Module {$m->seq}: achieved");
+                    } else {
+                        $missing = $mc->reject($met)->map(fn ($c) => ($c->name_en ?: 'assessment').' '.$why($c))->filter()->implode('; ');
+                        $add(false, "Module {$m->seq} not achieved".($missing ? ": $missing" : ''));
+                    }
+                }
+            }
+            foreach ($comps->whereNull('mc_module_id') as $c) {
+                $add($met($c), $met($c) ? ($c->name_en ?: 'Assessment').': met' : ($c->name_en ?: 'Assessment').' '.$why($c));
+            }
         }
         $add(! DB::table('integrity_cases')->where('enrolment_id', $enrolmentId)->where('status', 'open')->exists(), DB::table('integrity_cases')->where('enrolment_id', $enrolmentId)->where('status', 'open')->exists() ? 'An integrity case is open' : 'No open integrity case');
-        $learningModuleCount = $isSeparateAssessment ? $modules->where('is_assessment', false)->count() : $modules->count();
+        $learningModuleCount = $isMce ? 0 : ($isSeparateAssessment ? $modules->where('is_assessment', false)->count() : $modules->count());
         if ($e->modules_completed !== null && $learningModuleCount > 0) { // the learning platform's progress is a condition only when it was reported
             $add($e->modules_completed >= $learningModuleCount, "Learning platform: {$e->modules_completed} of {$learningModuleCount} modules completed");
         }

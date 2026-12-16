@@ -89,7 +89,7 @@
   </nav>
 
 {{-- ===================== TAB 1: C2. COHORT PERFORMANCE & C3. LO ATTAINMENT ===================== --}}
-<div data-pane="cqi-perf">
+<div data-pane="cqi-perf" @if($cqiDefaultTab !== 'cqi-perf') hidden @endif>
 <div style="margin-bottom:24px">
   <div style="margin-bottom:12px">
     <h2 style="margin:0 0 4px">2. {{ __('Cohort performance indicators') }}</h2>
@@ -297,7 +297,7 @@
 </div>
 
 {{-- ===================== TAB 2: C4. STAKEHOLDER FEEDBACK ===================== --}}
-<div data-pane="cqi-feedback">
+<div data-pane="cqi-feedback" @if($cqiDefaultTab !== 'cqi-feedback') hidden @endif>
   {{-- C4. Maklum Balas Peserta dan Pihak Berkepentingan (4 Sources) --}}
   <div class="panel" style="margin-bottom:24px">
     <div class="hd">
@@ -366,7 +366,7 @@
 </div>
 
 {{-- ===================== TAB 3: C5. IMPLEMENTATION QUALITY DOMAINS ===================== --}}
-<div data-pane="cqi-domains">
+<div data-pane="cqi-domains" @if($cqiDefaultTab !== 'cqi-domains') hidden @endif>
 <form method="post" action="{{ route('cqi.domains', $r->id) }}" class="panel" id="domains" style="margin-bottom:24px" data-inplace>
   @csrf
   <div class="hd">
@@ -433,7 +433,7 @@
 </div>
 
 {{-- ===================== TAB 4: C6 & C7. ISSUES, ROOT CAUSE & CQI ACTION PLAN ===================== --}}
-<div data-pane="cqi-actions">
+<div data-pane="cqi-actions" @if($cqiDefaultTab !== 'cqi-actions') hidden @endif>
 <div style="margin-bottom:24px">
   <div style="margin-bottom:12px">
     <h2 style="margin:0 0 4px">6. {{ __('Issues, root cause and CQI action plan') }}</h2>
@@ -633,7 +633,7 @@
 </div>
 
 {{-- ===================== TAB 5: C9. OFFERING REVIEW DECISION & C10. SIGN-OFF ===================== --}}
-<div data-pane="cqi-decision">
+<div data-pane="cqi-decision" @if($cqiDefaultTab !== 'cqi-decision') hidden @endif>
 <div class="panel" style="margin-bottom:24px">
   <div class="hd">
     <h2>7. {{ __('Offering review decision') }}</h2>

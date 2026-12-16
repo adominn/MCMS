@@ -206,12 +206,41 @@ final class EnrolmentController
             $o = $this->offering($offering);
             abort_if($this->enrol->reasons($u, $o), 403, 'You can no longer register for this cohort.');
             $ack = $this->recognition->acknowledged($offering);
-            $id = DB::table('enrolments')->insertGetId([
-                'reference' => 'TMP'.Str::random(10), 'user_id' => $u->id, 'offering_id' => $offering, 'mc_version_id' => $o->mc_version_id, 'status' => 'registered', 'fee_amount' => $o->fee,
-                'ack_text' => "EN:\n{$ack['en']}\n\nMS:\n{$ack['ms']}", 'ack_versions' => json_encode($ack['versions']), 'status_changed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            DB::table('enrolments')->where('id', $id)->update(['reference' => 'E-'.now()->year.'-'.str_pad((string) $id, 4, '0', STR_PAD_LEFT)]);
-            DB::table('enrolment_status_log')->insert(['enrolment_id' => $id, 'from_status' => null, 'to_status' => 'registered', 'changed_by' => $u->id, 'changed_at' => now()]);
+            $prior = DB::table('enrolments')
+                ->where('user_id', $u->id)
+                ->where('offering_id', $offering)
+                ->whereIn('status', ['withdrawn', 'cancelled'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($prior) {
+                $id = (int) $prior->id;
+                DB::table('enrolments')->where('id', $id)->update([
+                    'mc_version_id' => $o->mc_version_id,
+                    'status' => 'registered',
+                    'fee_amount' => $o->fee,
+                    'ack_text' => "EN:\n{$ack['en']}\n\nMS:\n{$ack['ms']}",
+                    'ack_versions' => json_encode($ack['versions']),
+                    'withdraw_reason' => null,
+                    'status_changed_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                DB::table('enrolment_status_log')->insert([
+                    'enrolment_id' => $id,
+                    'from_status' => $prior->status,
+                    'to_status' => 'registered',
+                    'changed_by' => $u->id,
+                    'note' => 'Re-registered after prior '.$prior->status,
+                    'changed_at' => now(),
+                ]);
+            } else {
+                $id = DB::table('enrolments')->insertGetId([
+                    'reference' => 'TMP'.Str::random(10), 'user_id' => $u->id, 'offering_id' => $offering, 'mc_version_id' => $o->mc_version_id, 'status' => 'registered', 'fee_amount' => $o->fee,
+                    'ack_text' => "EN:\n{$ack['en']}\n\nMS:\n{$ack['ms']}", 'ack_versions' => json_encode($ack['versions']), 'status_changed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                ]);
+                DB::table('enrolments')->where('id', $id)->update(['reference' => 'E-'.now()->year.'-'.str_pad((string) $id, 4, '0', STR_PAD_LEFT)]);
+                DB::table('enrolment_status_log')->insert(['enrolment_id' => $id, 'from_status' => null, 'to_status' => 'registered', 'changed_by' => $u->id, 'changed_at' => now()]);
+            }
             if ($first) {
                 DB::table('pdpa_acknowledgements')->insert(['user_id' => $u->id, 'notice_version' => config('enrolment.pdpa_version'), 'acknowledged_at' => now()]);
             }

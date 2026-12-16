@@ -182,7 +182,7 @@ final class ResultsController
         DB::transaction(function () use ($d, $r, $request, $o) {
             $cid = DB::table('result_change_requests')->insertGetId(['assessment_result_id' => $r->id, 'new_score' => $d['new_score'], 'reason' => $d['reason'], 'requested_by' => $request->user()->id, 'created_at' => now()]);
             $this->audit->record('result.change_requested', ['type' => 'AssessmentResult', 'id' => $r->id], before: ['score' => $r->score], after: ['score' => $d['new_score']], reason: $d['reason']);
-            Tasks::open('deputy_dean', 'result_change', $cid, 'Approve a result change: '.$o->name_en.' '.$o->cohort_name, "/results/{$o->id}", $o->ptj_id, area: 'results');
+            Tasks::open('deputy_dean', 'result_change', $cid, 'Approve a result change: '.$o->name_en.' '.$o->cohort_name, route('offerings.marks', $o->id, false), $o->ptj_id, area: 'results');
         });
 
         return redirect()->route('offerings.marks', $r->offering_id)->with('status', 'Change requested. The deputy dean decides it.');
@@ -202,8 +202,22 @@ final class ResultsController
             ->orderByDesc('o.start_date')->get(['o.id', 'o.cohort_name', 'o.status', 'o.results_submitted_at', 'v.name_en', 'u.name as lecturer_name']);
         $stats = DB::table('assessment_results as r')->join('enrolments as e', 'e.id', '=', 'r.enrolment_id')->whereIn('e.offering_id', $rows->pluck('id'))
             ->selectRaw('e.offering_id, r.status, count(*) n')->groupBy('e.offering_id', 'r.status')->get()->groupBy('offering_id');
+        $pendingChanges = DB::table('result_change_requests as rc')
+            ->join('assessment_results as r', 'r.id', '=', 'rc.assessment_result_id')
+            ->join('enrolments as e', 'e.id', '=', 'r.enrolment_id')
+            ->whereIn('e.offering_id', $rows->pluck('id'))
+            ->where('rc.status', 'requested')
+            ->selectRaw('e.offering_id, count(*) as n')
+            ->groupBy('e.offering_id')
+            ->pluck('n', 'offering_id');
+        $openCases = DB::table('integrity_cases')
+            ->whereIn('offering_id', $rows->pluck('id'))
+            ->where('status', 'open')
+            ->selectRaw('offering_id, count(*) as n')
+            ->groupBy('offering_id')
+            ->pluck('n', 'offering_id');
 
-        return view('results.index', ['rows' => $rows, 'stats' => $stats]);
+        return view('results.index', ['rows' => $rows, 'stats' => $stats, 'pendingChanges' => $pendingChanges, 'openCases' => $openCases]);
     }
 
     public function verifyPage(Request $request, int $id)
@@ -294,7 +308,7 @@ final class ResultsController
 
         $unlockNote = $unlockedForRemaining ? ' Remaining ungraded modules are now unlocked for entry.' : '';
 
-        return redirect()->route('results.verify', $id)->with('status', "Verified {$r['verified']} results".($r['held'] ? " ({$r['held']} held results left out)" : '').". Module badges created: {$r['badges']}. Nothing is issued yet: completion is confirmed separately.".$unlockNote);
+        return redirect()->route('offerings.marks', $id)->with('status', "Verified {$r['verified']} results".($r['held'] ? " ({$r['held']} held results left out)" : '').". Module badges created: {$r['badges']}. Nothing is issued yet: completion is confirmed separately.".$unlockNote);
     }
 
     public function resolveCase(Request $request, int $id, int $case)
@@ -310,7 +324,7 @@ final class ResultsController
             $this->audit->record('integrity.resolved', ['type' => 'Enrolment', 'id' => $c->enrolment_id], reason: $d['reason']);
         });
 
-        return redirect()->route('results.verify', $id)->with('status', 'Case resolved. Held results return to Provisional.');
+        return redirect()->route('offerings.marks', $id)->with('status', 'Case resolved. Held results return to Provisional.');
     }
 
     public function decideChange(Request $request, int $id, int $change)
@@ -374,7 +388,7 @@ final class ResultsController
             Tasks::close('result_change', $q->id);
         });
 
-        return redirect()->route('results.verify', $id)->with('status', $d['decision'] === 'approve' ? 'Change approved. The earlier value is kept in the history.' : 'Change rejected.');
+        return redirect()->route('offerings.marks', $id)->with('status', $d['decision'] === 'approve' ? 'Change approved. The earlier value is kept in the history.' : 'Change rejected.');
     }
 
     // ---- the student (FR-128)

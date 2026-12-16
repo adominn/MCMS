@@ -70,6 +70,8 @@
     border-top: 4px solid {{ $statusColor }};
     margin-bottom: 24px;
     box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .vr-status-banner {
     display: flex;
@@ -108,7 +110,9 @@
   .vr-code-pill {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+    max-width: 100%;
     background: var(--surface, #ffffff);
     border: 1px solid var(--hairline);
     padding: 6px 12px;
@@ -116,6 +120,7 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--ink);
+    word-break: break-word;
   }
   .vr-copy-btn {
     background: none;
@@ -168,7 +173,7 @@
   }
   .vr-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
     gap: 20px 24px;
     padding-top: 16px;
     border-top: 1px solid var(--hairline);
@@ -177,6 +182,7 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
   }
   .vr-label {
     font-size: 11px;
@@ -235,12 +241,14 @@
   }
   .vr-search-form {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     max-width: 480px;
     margin-top: 12px;
   }
   .vr-search-form input {
-    flex: 1;
+    flex: 1 1 200px;
+    min-width: 0;
     font-family: var(--mono);
     text-transform: uppercase;
   }
@@ -536,7 +544,7 @@
               <div class="vr-label" style="margin-bottom:12px">{{ __('Earned Component Modules & Badges') }}</div>
               <div style="display:flex;flex-direction:column;gap:8px">
                 @foreach($r['module_badges'] as $mb)
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--surface);border:1px solid var(--hairline);font-size:13px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:8px 12px;background:var(--surface);border:1px solid var(--hairline);font-size:13px">
                     <div>
                       <b>Module {{ $mb->seq }}:</b> {{ $lang === 'ms' ? ($mb->name_ms ?? $mb->name_en) : $mb->name_en }}
                       @if(!empty($mb->slt_hours))

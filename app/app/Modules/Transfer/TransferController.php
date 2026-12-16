@@ -176,9 +176,9 @@ final class TransferController
             'course' => 'required|array',
             'credits' => 'required|array',
         ], [
-            'deposits.required' => 'Choose the credit you want to use.',
-            'other_files.*.mimes' => 'Supporting documents must be PDF, PNG, JPG, DOC, or DOCX.',
-            'other_files.*.max' => 'Each supporting document must not exceed 10 MB.',
+            'deposits.required' => __('Choose the credit you want to use.'),
+            'other_files.*.mimes' => __('Supporting documents must be PDF, PNG, JPG, DOC, or DOCX.'),
+            'other_files.*.max' => __('Each supporting document must not exceed 10 MB.'),
         ]);
         $checkedDocs = array_values(array_unique($d['document_checklist'] ?? []));
         $otherDoc = trim((string) ($d['other_document'] ?? '')) ?: null;
@@ -187,10 +187,10 @@ final class TransferController
         if (in_array('other', $checkedDocs, true)) {
             $errors = [];
             if (! $request->hasFile('other_files')) {
-                $errors['other_files'] = 'Please upload at least one supporting document (PDF, image, or Word file) when "Other supporting documents" is ticked.';
+                $errors['other_files'] = __('Please upload at least one supporting document (PDF, image, or Word file) when "Other supporting documents" is ticked.');
             }
             if ($otherDoc === null) {
-                $errors['other_document'] = 'Please specify what the other supporting document is.';
+                $errors['other_document'] = __('Please specify what the other supporting document is.');
             }
             if ($errors !== []) {
                 throw ValidationException::withMessages($errors);
