@@ -59,8 +59,7 @@ test('FL-17 Assign a scoped role and change a setting', async ({ page }) => {
   await signIn(page, 'Farid Hashim', true);
 
   await page.getByRole('link', { name: 'Users and roles' }).click(); // 1. search the user list and open a person
-  await page.getByLabel('Search by name or email').fill('Aina');
-  await page.getByRole('button', { name: 'Search' }).click();
+  await page.locator('main .tbar input[type="search"]').fill('Aina');
   await page.getByRole('link', { name: 'Dr. Aina Zulkifli' }).click();
 
   await page.getByLabel('Role', { exact: true }).selectOption('reviewer'); // 2. assign a role with scope, reason and date
@@ -72,6 +71,7 @@ test('FL-17 Assign a scoped role and change a setting', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Reviewer.*Micro-credential LE/ })).toBeVisible();
 
   await page.getByRole('link', { name: 'Settings' }).click(); // 3. change a setting, then read its history
+  await page.locator('main .tbar input[type="search"]').fill('qv_expiry_days');
   const row = page.locator('[id="s-alerts.qv_expiry_days"]');
   await row.getByLabel('New value').fill('120, 60, 30');
   await row.getByLabel('Reason').fill('Faculty asked for earlier alerts');
@@ -121,7 +121,7 @@ test('FL-02 Propose a UMC, fix the hours, submit', async ({ page }) => {
 
   await page.getByRole('link', { name: /Modules/ }).first().click(); // 2. 40 + 38 + 32 = 110 h against a 120 h parent course
   await page.getByLabel('Unbundling model', { exact: true }).selectOption('topic_based');
-  for (let i = 0; i < 3; i++) {
+  while ((await page.locator('.module-row').count()) < 3) {
     await page.getByRole('button', { name: /Add module/i }).click();
   }
   const hours = [40, 38, 32];
@@ -249,8 +249,10 @@ test.describe('Review and approval', () => {
     await page.locator('[data-tab="decision"]').click();
     await expect(page.getByRole('row', { name: /Endorsement.*Endorsed.*category SAMC verified/ })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Decision pack' }).click(); // 5. the decision pack shows the endorsement
+    await page.getByRole('link', { name: 'Decision pack' }).click(); // 5. the decision pack shows the endorsement in A4 print layout
+    await expect(page.locator('.doc-bar')).toBeVisible();
     await expect(page.getByText('Verified by Hakim Rahman')).toBeVisible();
+    await page.goto('/approvals');
     await page.locator('.who-btn').click();
     await page.getByRole('button', { name: 'Sign out' }).click();
 
@@ -1098,8 +1100,8 @@ test.describe('Records and documents', () => {
     // Steps 1 to 3: the participant's receipt, certificate and Digital Credential
     await signIn(page, 'Amir Hakimi');
     await page.getByRole('link', { name: 'Documents', exact: true }).click();
-    if (await page.getByRole('button', { name: /Financial & Enrolment/ }).isVisible()) {
-      await page.getByRole('button', { name: /Financial & Enrolment/ }).click();
+    if (await page.getByRole('button', { name: /Financial & Enrol(l)?ment/ }).isVisible()) {
+      await page.getByRole('button', { name: /Financial & Enrol(l)?ment/ }).click();
     }
     await page.getByRole('link', { name: /^Receipt for/ }).first().click();
     await expect(page.getByRole('heading', { name: 'Payment receipt' })).toBeVisible();

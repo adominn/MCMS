@@ -26,7 +26,7 @@ it('renders profile for student matching prototype structure', function () {
         ->assertSee('Decisions on my records')
         ->assertSee('Credential issued, corrected or revoked')
         ->assertSee('Consent requests')
-        ->assertSee('Enrolment changes')
+        ->assertSee('Enrollment changes')
         ->assertSee('Sign-in')
         ->assertSee('Preview the idle warning')
         ->assertSee('Active sessions')
