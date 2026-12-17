@@ -465,7 +465,7 @@
         break-after: auto;
         page-break-after: auto;
       }
-      .a4.land {
+      .a4.land, .a4-landscape {
         page: a4-landscape;
         width: 100% !important;
         max-width: 100% !important;
@@ -609,11 +609,13 @@ function printDoc() {
     var container = tbl.closest('.panel, .print-sec');
     if (container && container.parentNode === sheet) {
       container.setAttribute('data-landscape-block', '1');
+      container.classList.add('a4-landscape');
       return;
     }
 
     var target = tbl.closest('.table-wrap') || tbl;
     var wrap = document.createElement('div');
+    wrap.className = 'a4-landscape';
     wrap.setAttribute('data-landscape-block', '1');
     var prev = target.previousElementSibling;
     var hasHeading = (prev && /^(H2|H3|H4)$/.test(prev.tagName)) || (prev && prev.classList && (prev.classList.contains('sec-title') || prev.classList.contains('sec-hd')));
@@ -694,7 +696,7 @@ function printDoc() {
     var frag = document.createDocumentFragment();
     pages.forEach(function (pg, pIdx) {
       var sheet = document.createElement('div');
-      sheet.className = pg.land ? 'a4 land' : 'a4';
+      sheet.className = pg.land ? 'a4 land a4-landscape' : 'a4';
       if (pIdx === 0 && head) {
         sheet.appendChild(head);
       }
@@ -800,7 +802,7 @@ function printDoc() {
     document.head.appendChild(s);
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function runPrintLayout() {
     // 1. Chunk extra-wide matrix tables (> 5 data columns) before landscape layout
     document.querySelectorAll('.a4 table[data-matrix]').forEach(chunkWideMatrixTable);
 
@@ -832,7 +834,12 @@ function printDoc() {
 
     // 4. Render any attached PDFs directly as crisp flat images (no PDF viewer toolbar)
     renderInlinePdfs();
-  });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runPrintLayout);
+  } else {
+    runPrintLayout();
+  }
 })();
 
 function goDocBack() {

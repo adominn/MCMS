@@ -235,8 +235,8 @@ final class CatalogueController
             'title' => 'Privacy notice',
             'sub' => 'Summary of how UTeM handles personal data in MCMS (Personal Data Protection Act 2010)',
             'sections' => [
-                ['What we collect', 'Your name, contact details, learner ID, enrolment, results and the credentials issued to you.'],
-                ['Why', 'To run your enrolment, assess and verify results, issue credentials and, only with your consent, deposit credit in the Academic Bank of Credit.'],
+                ['What we collect', 'Your name, contact details, learner ID, enrollment, results and the credentials issued to you.'],
+                ['Why', 'To run your enrollment, assess and verify results, issue credentials and, only with your consent, deposit credit in the Academic Bank of Credit.'],
                 ['Who sees it', 'Staff see only what their role needs. Public verification shows name, credential, issuer, issue date and status; never results or credit.'],
                 ['Your choices', 'You may ask to see or correct your data, and you may decline or postpone an ABC deposit. Write to codl@utem.edu.my.'],
                 ['Prototype', 'This is a prototype with sample data; no real personal data is processed.'],
@@ -275,7 +275,11 @@ final class CatalogueController
 
     private function base(): array
     {
-        $lang = session('lang', 'en');
+        $qLang = request()->query('lang');
+        $rawLang = in_array($qLang, ['en', 'ms'], true)
+            ? $qLang
+            : (string) session('lang', session('ui_lang', app()->getLocale()));
+        $lang = str_starts_with($rawLang, 'ms') ? 'ms' : 'en';
 
         // offering id => the signed-in learner's live enrolment id, so a cohort they already have says "Registered" instead of opening the wizard again
         $mine = auth()->check() ? DB::table('enrolments')->where('user_id', auth()->id())->whereNotIn('status', ['withdrawn', 'cancelled'])->pluck('id', 'offering_id')->all() : [];

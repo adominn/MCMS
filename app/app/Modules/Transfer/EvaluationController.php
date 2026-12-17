@@ -110,6 +110,7 @@ final class EvaluationController
             'redemptions' => $redemptions,
             'verifications' => $verifications,
             'status' => config('transfer.status'),
+            'forcePrint' => true,
         ]);
     }
 

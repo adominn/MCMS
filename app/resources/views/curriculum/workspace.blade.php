@@ -260,6 +260,10 @@
       isSaving = true;
       isDirty = false;
       clearTimeout(timer);
+      if (activeAbortController) {
+        try { activeAbortController.abort(); } catch (e) {}
+      }
+      activeAbortController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
       if (note) note.textContent = txtSaving;
       if (stamp) stamp.textContent = txtSaving;
 
@@ -268,7 +272,7 @@
       var tokenInput = form.querySelector('input[name="_token"]');
       var csrfToken = tokenInput ? tokenInput.value : '{{ csrf_token() }}';
 
-      activeSavePromise = fetch(actionUrl, {
+      var fetchOpts = {
         method: 'POST',
         body: fd,
         credentials: 'same-origin',
@@ -278,7 +282,12 @@
           'X-CSRF-TOKEN': csrfToken,
           'Accept': 'application/json'
         }
-      })
+      };
+      if (activeAbortController) {
+        fetchOpts.signal = activeAbortController.signal;
+      }
+
+      activeSavePromise = fetch(actionUrl, fetchOpts)
       .then(function (r) {
         if (!r.ok) throw new Error('Save error ' + r.status);
         return r.json();
@@ -286,6 +295,7 @@
       .then(function (j) {
         isSaving = false;
         activeSavePromise = null;
+        activeAbortController = null;
         if (note) note.textContent = txtSavedAuto + ' ' + j.saved_at + '.';
         if (stamp) stamp.textContent = '{{ __("Autosaved") }}';
 
@@ -297,8 +307,13 @@
       })
       .catch(function (err) {
         isSaving = false;
-        isDirty = true;
         activeSavePromise = null;
+        activeAbortController = null;
+        if (err && err.name === 'AbortError') {
+          if (callback) callback(null, null);
+          return;
+        }
+        isDirty = true;
         if (note) note.textContent = txtNotSaved;
         if (callback) callback(err);
       });
@@ -325,10 +340,17 @@
       scheduleSave();
     });
 
-    // Explicit submit or in-place mutation cancels pending autosave so requests never race
+    // Explicit submit or in-place mutation cancels pending AND in-flight autosave so requests never race
+    var activeAbortController = null;
     function cancelPendingAutosave() {
       isDirty = false;
       clearTimeout(timer);
+      if (activeAbortController) {
+        try { activeAbortController.abort(); } catch (e) {}
+        activeAbortController = null;
+      }
+      isSaving = false;
+      activeSavePromise = null;
     }
     form.addEventListener('submit', cancelPendingAutosave);
     form.addEventListener('mcms:cancel-autosave', cancelPendingAutosave);

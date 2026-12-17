@@ -95,7 +95,7 @@
         <td style="padding:6px 10px;border:1px solid #cbd5e1">{{ $duration }}</td>
       </tr>
       <tr>
-        <th style="text-align:left;padding:6px 10px;background:#f2f4f8;border:1px solid #cbd5e1;vertical-align:top">{{ $isMs ? 'Syarat Kemasukan' : 'Enrolment Requirements' }}</th>
+        <th style="text-align:left;padding:6px 10px;background:#f2f4f8;border:1px solid #cbd5e1;vertical-align:top">{{ $isMs ? 'Syarat Kemasukan' : 'Enrollment Requirements' }}</th>
         <td style="padding:6px 10px;border:1px solid #cbd5e1">{{ $enrolmentReq }}</td>
       </tr>
       <tr>

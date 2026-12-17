@@ -106,6 +106,22 @@ final class UserAdminController
                 ]);
             }
         }
+
+        // Prevent duplicate identical active role assignment for the same role + scope
+        $targetPtj = $d['scope_type'] === 'ptj' ? (int) $d['ptj_id'] : null;
+        $targetRef = $d['scope_type'] === 'mc' ? (string) $d['scope_ref'] : null;
+        $duplicateRole = $user->roleAssignments()
+            ->where('role', $d['role'])
+            ->where('scope_type', $d['scope_type'])
+            ->when($targetPtj !== null, fn ($q) => $q->where('ptj_id', $targetPtj), fn ($q) => $q->whereNull('ptj_id'))
+            ->when($targetRef !== null, fn ($q) => $q->where('scope_ref', $targetRef), fn ($q) => $q->whereNull('scope_ref'))
+            ->where(fn ($q) => $q->whereNull('valid_to')->orWhere('valid_to', '>=', today()))
+            ->exists();
+        if ($duplicateRole) {
+            throw ValidationException::withMessages([
+                'role' => __('This user already holds an active assignment for that role and scope.'),
+            ]);
+        }
         $a = DB::transaction(function () use ($d, $user, $request) {
             $a = $user->roleAssignments()->create([
                 'role' => $d['role'], 'scope_type' => $d['scope_type'],
@@ -161,6 +177,19 @@ final class UserAdminController
         ]);
 
         $level = AuthorityLevel::from($d['authority_level']);
+        $authPtjId = ! empty($d['ptj_id']) ? (int) $d['ptj_id'] : null;
+
+        $duplicateAuthority = $user->authorities()
+            ->where('authority_level', $level->value)
+            ->when($authPtjId !== null, fn ($q) => $q->where('ptj_id', $authPtjId), fn ($q) => $q->whereNull('ptj_id'))
+            ->whereNull('revoked_at')
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', today()))
+            ->exists();
+        if ($duplicateAuthority) {
+            throw ValidationException::withMessages([
+                'authority_level' => __('This user already holds an active assignment for that authority level and scope.'),
+            ]);
+        }
 
         DB::transaction(function () use ($d, $level, $user, $request) {
             $auth = UserAuthority::create([

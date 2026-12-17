@@ -28,7 +28,7 @@
 
 <div class="note" style="margin-bottom:20px">
   <div>
-    <b>{{ __('Advisory note:') }}</b> A plan is advice. It is not admission, a credit transfer or an award. Meeting {{ $min }}% UTeM credit does not mean the rest can be transferred automatically. Each credit must still be evaluated course by course.
+    <b>{{ __('Advisory note:') }}</b> {{ __('A plan is advice. It is not admission, a credit transfer or an award. Meeting :min% UTeM credit does not mean the rest can be transferred automatically. Each credit must still be evaluated course by course.', ['min' => $min]) }}
   </div>
 </div>
 
@@ -45,7 +45,7 @@
       </div>
       <div>
         <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:var(--primary, #0b1a3d);letter-spacing:0.5px">{{ __('Direct UTeM Share') }}</div>
-        <div style="font-size:15px;font-weight:600;color:var(--primary, #0b1a3d);margin-top:2px">{{ mcms_num($s->utem_percent) }}% <span class="muted small">(&ge; {{ $min }}% required)</span></div>
+        <div style="font-size:15px;font-weight:600;color:var(--primary, #0b1a3d);margin-top:2px">{{ mcms_num($s->utem_percent) }}% <span class="muted small">(&ge; {{ $min }}% {{ __('required') }})</span></div>
       </div>
       <div>
         <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-muted);letter-spacing:0.5px">{{ __('Articulated Outside') }}</div>
@@ -53,7 +53,7 @@
       </div>
       <div>
         <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-muted);letter-spacing:0.5px">{{ __('Planned Residency') }}</div>
-        <div style="font-size:15px;font-weight:600;color:var(--ink);margin-top:2px">{{ $s->residency_semesters }} {{ __('semester(s)') }} <span class="muted small">({{ $s->delivery_method === 'odl' ? 'ODL' : 'Conventional' }})</span></div>
+        <div style="font-size:15px;font-weight:600;color:var(--ink);margin-top:2px">{{ $s->residency_semesters }} {{ __('semester(s)') }} <span class="muted small">({{ $s->delivery_method === 'odl' ? 'ODL' : __('Conventional') }})</span></div>
       </div>
       <div>
         <div style="font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-muted);letter-spacing:0.5px">{{ __('Admission Status') }}</div>
@@ -69,7 +69,7 @@
     <ul id="checks" style="margin:0;padding-left:18px">
       @foreach($checks as $c)
         <li style="margin-bottom:6px">
-          <b>{{ $c->met ? 'Met' : 'Not met' }}:</b> {{ $c->detail }}
+          <b>{{ $c->met ? __('Met') : __('Not met') }}:</b> {{ __($c->detail) }}
         </li>
       @endforeach
     </ul>
@@ -209,7 +209,7 @@
 
 @if($award)
   <div class="note ok" style="margin-bottom:24px">
-    <p id="award" style="margin:0">Award recorded on {{ \Carbon\Carbon::parse($award->awarded_on)->format('d/m/Y') }} from the programme records ({{ $award->evidence_ref }}).</p>
+    <p id="award" style="margin:0">{{ __('Award recorded on :date from the programme records (:ref).', ['date' => \Carbon\Carbon::parse($award->awarded_on)->format('d/m/Y'), 'ref' => $award->evidence_ref]) }}</p>
   </div>
 @endif
 @endif

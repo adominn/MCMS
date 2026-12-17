@@ -87,7 +87,7 @@
   .ps-table td { padding: 9px 12px; border-bottom: 1px solid var(--hairline); vertical-align: top; color: var(--ink); line-height: 1.45; }
   .ps-table tbody tr:last-child td { border-bottom: 0; }
   .ps-table tfoot td { padding: 8px 12px; background: var(--surface, #f8fafc); border-top: 1px solid var(--hairline); font-weight: 700; color: var(--ink); }
-  .ps-table .num { text-align: right; white-space: nowrap; font-family: var(--mono); }
+  .ps-table .num { text-align: right; font-family: var(--mono); }
 
   .ps-std-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .ps-std-box { padding: 9px 12px; background: var(--surface, #f8fafc); border: 1px solid var(--hairline); border-radius: 4px; font-size: 12.5px; }
@@ -147,7 +147,7 @@
     <div class="ps-fact">
       <div class="ps-fact-label">{{ __('SLT · Credit · MQF') }}</div>
       <div class="ps-fact-val">
-        {{ $sltSum }} h SLT
+        {{ $sltSum }} SLT
         @if($v->proposed_credit !== null)
           &middot; {{ mcms_num($v->proposed_credit) }} {{ __('cr') }}
         @elseif($v->category === 'mce')
@@ -244,7 +244,7 @@
             <div class="ps-kv-v">{{ $course->programme ?: '–' }}</div>
 
             <div class="ps-kv-k">{{ __('Parent course') }}</div>
-            <div class="ps-kv-v"><strong>{{ $course->code }}</strong> {{ $course->name }} &middot; {{ $course->credit }} {{ __('credits') }} &middot; {{ $course->slt_hours }} h SLT</div>
+            <div class="ps-kv-v"><strong>{{ $course->code }}</strong> {{ $course->name }} &middot; {{ $course->credit }} {{ __('credits') }} &middot; {{ $course->slt_hours }} SLT</div>
 
             <div class="ps-kv-k">{{ __('Unbundling model') }}</div>
             <div class="ps-kv-v">
@@ -305,7 +305,7 @@
     <div class="ps-sec">
       <div class="ps-sec-hd">
         <h3>{{ __('Modules and learning time (SLT)') }}</h3>
-        <span class="ps-sec-meta">{{ $modules->count() }} {{ __('modules') }} &middot; {{ $sltSum }} h SLT</span>
+        <span class="ps-sec-meta">{{ $modules->count() }} {{ __('modules') }} &middot; {{ $sltSum }} SLT</span>
       </div>
       @if($modules->isNotEmpty())
         <div class="ps-table-wrap">
@@ -332,7 +332,7 @@
                     @if($modActs->isNotEmpty())
                       <div style="margin-top:{{ !empty($m->key_content) ? '5px' : '0' }};display:flex;flex-direction:column;gap:2px">
                         @foreach($modActs as $act)
-                          <div class="small muted">&bull; {{ $act->name_en }} ({{ __($cfg['activity_types'][$act->activity_type] ?? ucfirst((string) $act->activity_type)) }}, {{ $act->slt_hours }} h)</div>
+                          <div class="small muted">&bull; {{ $act->name_en }} ({{ __($cfg['activity_types'][$act->activity_type] ?? ucfirst((string) $act->activity_type)) }}, {{ $act->slt_hours }} SLT)</div>
                         @endforeach
                       </div>
                     @elseif(empty($m->key_content))
@@ -346,14 +346,14 @@
                       </span>
                     </td>
                   @endif
-                  <td class="num">{{ $m->slt_hours }} h</td>
+                  <td class="num">{{ $m->slt_hours }} SLT</td>
                 </tr>
               @endforeach
             </tbody>
             <tfoot>
               <tr>
                 <td colspan="{{ $v->credit_model === 'separate_assessment' ? 4 : 3 }}">{{ __('Total Student Learning Time (SLT)') }}</td>
-                <td class="num">{{ $sltSum }} h</td>
+                <td class="num">{{ $sltSum }} SLT</td>
               </tr>
             </tfoot>
           </table>

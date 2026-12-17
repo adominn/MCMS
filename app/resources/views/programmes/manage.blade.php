@@ -167,7 +167,7 @@
             <div style="font-weight:700;font-size:13px;margin-bottom:6px">
               {{ __($year->label) }} &ndash; {{ __($sem->label) }} ({{ mcms_num($sem->credits) }} cr)
             </div>
-            <table style="margin:0">
+            <table data-plain style="margin:0">
               <thead>
                 <tr>
                   <th style="width:120px">{{ __('Code') }}</th>

@@ -145,8 +145,21 @@
       <div id="model-status-indicator" class="small muted" style="font-size:12px"></div>
     </div>
     @if($isFixedCreditModel)
-      <div class="note info" role="status" style="margin-bottom:12px">
+      <div id="credit-model-auto-note" class="note info" role="status" style="margin-bottom:12px">
         {{ __('Credit-based UMC structure is automatically derived from the parent course: :credits credits = :count modules × :step SLT (1 credit per module).', ['credits' => $expectedCreditModules, 'count' => $expectedCreditModules, 'step' => $creditStep]) }}
+      </div>
+    @endif
+
+    @if($v->category !== 'mce')
+      <div style="margin-bottom:14px;padding:10px 14px;background:var(--surface, #f8fafc);border:1px solid var(--hairline, #e2e8f0);border-radius:4px">
+        <input type="hidden" name="is_practical_exempt" value="0">
+        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:0;font-size:12.5px">
+          <input type="checkbox" name="is_practical_exempt" value="1" @checked(!empty($v->is_practical_exempt)) style="margin-top:2px;flex-shrink:0">
+          <span>
+            <strong>{{ __('Practical / Industrial Training / Clinical Placement (80 SLT per credit)') }}</strong>
+            <span class="s muted" style="display:block">{{ __('Tick only if this micro-credential is a practical, clinical, or industrial placement exempt from the 80% ODL minimum and calculated at 80 SLT per credit.') }}</span>
+          </span>
+        </label>
       </div>
     @endif
 
@@ -229,6 +242,37 @@
                 @endif
               </div>
             </div>
+
+            {{-- Table 4 SLT Delivery Breakdown (Physical F2F / Online F2F / Independent NF2F — D-81) --}}
+            <details style="border:1px solid var(--hairline, #e2e8f0);border-radius:4px;background:var(--surface, #f8fafc)" @if(((int) ($m->f2f_physical_slt ?? 0) + (int) ($m->f2f_online_slt ?? 0) + (int) ($m->nf2f_slt ?? 0)) > 0) open @endif>
+              <summary style="padding:8px 12px;cursor:pointer;font-size:12px;font-weight:600;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:8px;list-style:none">
+                <span>{{ __('SLT Delivery Mode Breakdown (ODL ≥ 80% Check)') }}</span>
+                @php
+                  $mPhys = (int) ($m->f2f_physical_slt ?? 0);
+                  $mOnl = (int) ($m->f2f_online_slt ?? 0);
+                  $mNf = (int) ($m->nf2f_slt ?? 0);
+                  $mBreakTot = $mPhys + $mOnl + $mNf;
+                  $mOdlPct = $mBreakTot > 0 ? round((($mOnl + $mNf) / $mBreakTot) * 100, 1) : null;
+                @endphp
+                <span class="tag {{ $mOdlPct === null ? 'muted' : ($mOdlPct >= 80 || !empty($v->is_practical_exempt) ? 'ok' : 'warn') }}" style="font-family:var(--mono);font-size:10.5px">
+                  {{ $mOdlPct !== null ? __('ODL :pct%', ['pct' => $mOdlPct]) : __('Optional breakdown') }}
+                </span>
+              </summary>
+              <div style="padding:10px 12px;background:#ffffff;border-top:1px solid var(--hairline, #e2e8f0);display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:10px">
+                <div class="field" style="margin:0">
+                  <label style="font-size:11px;font-weight:600;color:var(--muted);display:block;margin-bottom:3px">{{ __('Physical F2F (SLT)') }}</label>
+                  <input type="number" min="0" max="2000" name="rows[{{ $m->id }}][f2f_physical_slt]" value="{{ (int) ($m->f2f_physical_slt ?? 0) }}" style="font-family:var(--mono);font-size:12.5px" aria-label="Module {{ $m->seq }} physical F2F SLT">
+                </div>
+                <div class="field" style="margin:0">
+                  <label style="font-size:11px;font-weight:600;color:var(--muted);display:block;margin-bottom:3px">{{ __('Online F2F (SLT)') }}</label>
+                  <input type="number" min="0" max="2000" name="rows[{{ $m->id }}][f2f_online_slt]" value="{{ (int) ($m->f2f_online_slt ?? 0) }}" style="font-family:var(--mono);font-size:12.5px" aria-label="Module {{ $m->seq }} online F2F SLT">
+                </div>
+                <div class="field" style="margin:0">
+                  <label style="font-size:11px;font-weight:600;color:var(--muted);display:block;margin-bottom:3px">{{ __('Independent / NF2F (SLT)') }}</label>
+                  <input type="number" min="0" max="2000" name="rows[{{ $m->id }}][nf2f_slt]" value="{{ (int) ($m->nf2f_slt ?? 0) }}" style="font-family:var(--mono);font-size:12.5px" aria-label="Module {{ $m->seq }} independent NF2F SLT">
+                </div>
+              </div>
+            </details>
 
             {{-- Module Learning Outcomes (MLO) & CLO Mapping (Table 4 SIM Mapping) --}}
             @php
@@ -542,6 +586,11 @@
 
     if (hiddenSelect) {
       hiddenSelect.value = model;
+    }
+
+    const creditAutoNote = document.getElementById('credit-model-auto-note');
+    if (creditAutoNote) {
+      creditAutoNote.style.display = (isUmc && model === 'credit_based') ? '' : 'none';
     }
 
     // Toggle assessment module column

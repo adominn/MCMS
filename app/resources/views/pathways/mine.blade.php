@@ -63,14 +63,14 @@
       <!-- Independent Learner Journey Stepper -->
       <div class="track" style="margin-bottom:24px">
         @foreach([
-          [1, 'Pathway selected', 'Self-selected'],
-          [2, 'Micro-credentials', $earnedItems->count().' / '.$items->count().' earned'],
-          [3, 'Programme admission', $x['admitted'] ? 'Intake '.$x['admitted']->intake : 'Apply when ready'],
-          [4, 'Credit transfer', 'Evaluated upon admission'],
-          [5, 'Degree award', $x['award'] ? 'Recorded' : 'Upon graduation'],
+          [1, __('Pathway selected'), __('Self-selected')],
+          [2, __('Micro-credentials'), __(':earned / :total earned', ['earned' => $earnedItems->count(), 'total' => $items->count()])],
+          [3, __('Programme admission'), $x['admitted'] ? __('Intake :intake', ['intake' => $x['admitted']->intake]) : __('Apply when ready')],
+          [4, __('Credit transfer'), __('Evaluated upon admission')],
+          [5, __('Degree award'), $x['award'] ? __('Recorded') : __('Upon graduation')],
         ] as [$n, $l, $t])
           <div class="stp {{ $n < $step ? 'done' : ($n === $step ? 'now' : '') }}">
-            <b>{{ __($l) }}</b>{{ __($t) }}
+            <b>{{ $l }}</b>{{ $t }}
           </div>
         @endforeach
       </div>

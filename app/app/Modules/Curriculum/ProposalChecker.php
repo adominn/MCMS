@@ -127,11 +127,14 @@ final class ProposalChecker
 
         // Table 4 Auto-Check 1: SLT totals match computed credit (SLT / 40, or SLT / 80 for practical/clinical).
         if ($v->category !== 'mce' && ($v->proposed_credit ?? null) !== null && (float) $v->proposed_credit > 0) {
-            $computedCredits = SltCalculator::computeCredit($total);
+            $isPractical = (bool) ($v->is_practical_exempt ?? false);
+            $computedCredits = SltCalculator::computeCredit($total, $isPractical);
+            $divisor = $isPractical ? SltCalculator::SLT_PER_CREDIT_PRACTICAL : SltCalculator::SLT_PER_CREDIT_STANDARD;
             if ($computedCredits !== (int) round((float) $v->proposed_credit) && $total > 0) {
-                $warn('T4-01', 'credential', __('Total SLT (:slt) corresponds to :calc credit(s) at 40 SLT per credit, which differs from :cur.', [
+                $warn('T4-01', 'credential', __('Total SLT (:slt) corresponds to :calc credit(s) at :div SLT per credit, which differs from :cur.', [
                     'slt' => $total,
                     'calc' => $computedCredits,
+                    'div' => $divisor,
                     'cur' => $v->proposed_credit,
                 ]));
             }

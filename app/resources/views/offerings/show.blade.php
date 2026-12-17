@@ -315,7 +315,7 @@
       ] as $st)
         <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
           @if($st['done'])
-            <span style="width:28px;height:28px;border-radius:50%;background:#090a0f;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">&#10003;</span>
+            <span style="width:28px;height:28px;border-radius:50%;background:#090a0f;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:var(--mono)">{{ $st['n'] }}</span>
           @elseif($st['active'])
             <span style="width:28px;height:28px;border-radius:50%;background:var(--color-primary, #0052ff);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:var(--mono)">{{ $st['n'] }}</span>
           @else
@@ -328,6 +328,18 @@
     </div>
   </div>
 </div>
+
+@if(in_array($o->status, ['ready', 'open'], true) && $o->start_date && \Carbon\Carbon::parse($o->start_date)->gt(today()))
+  <div class="note info" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <span>
+      <strong>{{ __('Scheduled Cohort Delivery:') }}</strong>
+      {{ __('This cohort starts on :date. Delivery status and UCred CSV marks import activate automatically once the cohort reaches its start date.', ['date' => \Carbon\Carbon::parse($o->start_date)->format('d M Y')]) }}
+    </span>
+    @if(\App\Modules\Core\DemoClock::enabled() && auth()->user()?->hasRole('codl_admin'))
+      <a class="btn ter sm" href="{{ route('demo.clock') }}">{{ __('Advance Demo Clock') }} &rarr;</a>
+    @endif
+  </div>
+@endif
 
 {{-- Outer 2-Tab Workspace: Cohort details + Readiness checklist --}}
 <div data-tabs data-default-tab="{{ $outerDefaultTab }}">

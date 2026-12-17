@@ -7,7 +7,7 @@
   var el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   /* ---------- tables: shared inline search + sort toolbar, rows per page, pager (D-73) ---------- */
-  var NON_SORTABLE_RE = /^(action|actions|tindakan|select all.*|pilih semua.*|download|muat turun|receipt|resit|no\.?|#|seq|notice\s*\/\s*action|notis\s*\/\s*tindakan|change setting|ubah tetapan)$/i;
+  var NON_SORTABLE_RE = /^(action|actions|decision action|tindakan|tindakan keputusan|select all.*|pilih semua.*|download|muat turun|receipt|resit|no\.?|#|seq|notice\s*\/\s*action|notis\s*\/\s*tindakan|change setting|ubah tetapan)$/i;
   var EMPTY_VAL_RE = /^(-|–|—|n\/a|t\/b|none|tiada|\s*)$/i;
   var STATUS_RANK = {
     'draft': 10, 'draf': 10, 'planned': 12, 'dirancang': 12,
@@ -118,7 +118,7 @@
 
   function enhance(tbl) {
     var body = tbl.tBodies[0];
-    if (!body || tbl.hasAttribute('data-plain') || tbl.closest('[data-plain]') || tbl.querySelector('[rowspan], tbody input:not([type=hidden]), tbody select, tbody textarea') || tbl.tHead === null) { return; }
+    if (!body || tbl.hasAttribute('data-plain') || tbl.closest('[data-plain]') || tbl.querySelector('[rowspan]') || (!tbl.hasAttribute('data-enhance') && tbl.querySelector('tbody input:not([type=hidden]), tbody select, tbody textarea')) || tbl.tHead === null) { return; }
     var rows = $$('tr', body).filter(function (r) {
       if (r.parentNode !== body) return false;
       if (r.hasAttribute('data-empty-row')) return false;
@@ -222,7 +222,7 @@
       return str.toLowerCase();
     }
 
-    var FILTER_TAXONOMY_RE = /(status|category|type|kind|role|level|mqf|stage|outcome|decision|recommendation|part|faculty|ptj|domain|mode|channel|language|result|alert|cqi review|target status|verification|credit status|policy|adapter|consent|kategori|jenis|peranan|tahap|peringkat|keputusan|cadangan|fakulti|mod|saluran|bahasa|semakan)/i;
+    var FILTER_TAXONOMY_RE = /(status|deposit state|credit deposit|keadaan deposit|status kredit|category|type|kind|role|level|mqf|stage|outcome|decision|recommendation|part|faculty|ptj|domain|mode|channel|language|result|alert|cqi review|target status|verification|credit status|policy|adapter|consent|kategori|jenis|peranan|tahap|peringkat|keputusan|cadangan|fakulti|mod|saluran|bahasa|semakan)/i;
     var FILTER_BLOCK_RE = /^(reference|ref|code|id|no\.?|number|micro-credential|proposal|title|name|cohort|programme|course|proposer|lecturer|participant|student|recipient|email|staff.*|matric.*|file.*|checksum|sha-?256|reason|note|remarks|comment|description|summary|scope|why|key metrics|metrics|who|by|action|rujukan|kod|tajuk|nama|kohort|program|kursus|pencadang|pensyarah|peserta|penerima|emel|fail|sebab|catatan|ulasan|ringkasan)$/i;
 
     var filterCols = [];
@@ -268,9 +268,20 @@
           return;
         }
 
+        var explicitOptsAttr = th ? th.getAttribute('data-filter-options') : null;
+        var explicitOpts = explicitOptsAttr ? explicitOptsAttr.split('|').map(function (s) { return s.trim(); }).filter(Boolean) : null;
         var valCounts = {};
         var vals = [];
         var maxLen = 0;
+        if (explicitOpts && explicitOpts.length) {
+          explicitOpts.forEach(function (v) {
+            if (!Object.prototype.hasOwnProperty.call(valCounts, v)) {
+              valCounts[v] = 0;
+              vals.push(v);
+              if (v.length > maxLen) maxLen = v.length;
+            }
+          });
+        }
         rows.forEach(function (r) {
           var v = cellFilterVal(r, sc.idx, sc.label);
           if (!v || EMPTY_VAL_RE.test(v)) return;
@@ -281,20 +292,22 @@
           }
           valCounts[v]++;
         });
-        if (vals.length < 2 || vals.length > 25) return;
+        if (!explicitOpts && (vals.length < 2 || vals.length > 25)) return;
         // Safety fallback: if a non-status column has 1 unique value per row on a larger table (>= 5 rows), keep search-only
-        if (!isExplicitSelect && sc.type !== 'status' && rows.length >= 5 && vals.length === rows.length) return;
+        if (!explicitOpts && !isExplicitSelect && sc.type !== 'status' && rows.length >= 5 && vals.length === rows.length) return;
 
-        if (sc.type === 'status') {
-          vals.sort(function (a, b) {
-            var ra = parseStatusRank(a), rb = parseStatusRank(b);
-            if (ra !== null && rb !== null && ra !== rb) return ra - rb;
-            if (ra !== null && rb === null) return -1;
-            if (ra === null && rb !== null) return 1;
-            return collator ? collator.compare(a, b) : a.localeCompare(b);
-          });
-        } else {
-          vals.sort(function (a, b) { return collator ? collator.compare(a, b) : a.localeCompare(b); });
+        if (!explicitOpts) {
+          if (sc.type === 'status') {
+            vals.sort(function (a, b) {
+              var ra = parseStatusRank(a), rb = parseStatusRank(b);
+              if (ra !== null && rb !== null && ra !== rb) return ra - rb;
+              if (ra !== null && rb === null) return -1;
+              if (ra === null && rb !== null) return 1;
+              return collator ? collator.compare(a, b) : a.localeCompare(b);
+            });
+          } else {
+            vals.sort(function (a, b) { return collator ? collator.compare(a, b) : a.localeCompare(b); });
+          }
         }
 
         var useDropdown = (forceType === 'dropdown') || vals.length > 8 || maxLen > 34;
@@ -336,6 +349,7 @@
     if (searchableCols.length) {
       search.title = tStr('Searches: ', 'Mencari: ') + searchableCols.map(function (sc) { return sc.label; }).join(', ');
     }
+    search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
     searchWrap.appendChild(search);
 
     // Inline Sort control (D-73) — portaled to body so panel/modal overflow:hidden never clips it
@@ -746,9 +760,29 @@
       if (!filterMenu.hidden && (!e.target || !filterMenu.contains(e.target))) positionPopover(filterBtn, filterMenu);
     }, true);
 
-    var hasOwn = !!host.querySelector('.toolbar, [role=search]') || !!(host.previousElementSibling && host.previousElementSibling.matches('form'));
+    var tbarHostSel = tbl.getAttribute('data-tbar-host');
+    var externalBar = tbarHostSel && panel ? panel.querySelector(tbarHostSel) : null;
+    var hasOwn = !!externalBar || !!host.querySelector('.toolbar, [role=search]') || !!(host.previousElementSibling && host.previousElementSibling.matches('form'));
     var showBar = (showSearch && !hasOwn) || showSort || showFilter;
-    if (showBar) {
+    if (externalBar && showBar) {
+      $$('.tbar-mounted', externalBar).forEach(function (n) { n.remove(); });
+      if (externalBar.__mcmsFilterMenu) { externalBar.__mcmsFilterMenu.remove(); }
+      if (externalBar.__mcmsSortMenu) { externalBar.__mcmsSortMenu.remove(); }
+      if (externalBar.__mcmsChipsBar) { externalBar.__mcmsChipsBar.remove(); }
+      externalBar.__mcmsFilterMenu = filterMenu;
+      externalBar.__mcmsSortMenu = sortMenu;
+      externalBar.__mcmsChipsBar = chipsBar;
+      if (showFilter) { filterWrap.classList.add('tbar-mounted'); externalBar.appendChild(filterWrap); }
+      if (showSort) { sortWrap.classList.add('tbar-mounted'); externalBar.appendChild(sortWrap); }
+      var sp = el('span', 'sp tbar-mounted');
+      sp.style.flex = '1';
+      externalBar.appendChild(sp);
+      count.classList.add('tbar-mounted');
+      liveRegion.classList.add('tbar-mounted');
+      externalBar.appendChild(count);
+      externalBar.appendChild(liveRegion);
+      if (showFilter) externalBar.parentNode.insertBefore(chipsBar, externalBar.nextSibling);
+    } else if (showBar) {
       if (showSearch && !hasOwn) bar.appendChild(searchWrap);
       if (showFilter) bar.appendChild(filterWrap);
       if (showSort) bar.appendChild(sortWrap);

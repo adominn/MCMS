@@ -177,26 +177,54 @@ final class CredentialController
                 'ar.final_result', 'ar.completed_on',
             ]);
 
+        $isMs = str_starts_with((string) request()->query('doc_lang', app()->getLocale()), 'ms');
         $slt = (int) (DB::table('mc_modules')->where('mc_version_id', $ar->mc_version_id ?? 0)->sum('slt_hours') ?: ($ar->planned_slt ?? 0));
         $credits = ($ar && $ar->category !== 'mce')
             ? \App\Modules\Curriculum\SltCalculator::computeCredit($slt, (bool) ($ar->is_practical_exempt ?? false))
             : 0;
-        $los = DB::table('learning_outcomes')->where('mc_version_id', $ar->mc_version_id ?? 0)->orderBy('sort_order')->pluck('text_en')->filter()->values()->all();
+        $loRows = DB::table('learning_outcomes')->where('mc_version_id', $ar->mc_version_id ?? 0)->orderBy('sort_order')->get(['text_en', 'text_ms']);
+        $los = $loRows->map(fn ($row) => $isMs && ! empty($row->text_ms) ? $row->text_ms : ($row->text_en ?: $row->text_ms))->filter()->values()->all();
         $comps = DB::table('assessment_components')->where('mc_version_id', $ar->mc_version_id ?? 0)->orderBy('id')->get();
-        $assessments = $comps->map(fn ($comp) => rtrim(rtrim(number_format((float) $comp->weight_percent, 1), '0'), '.').'% '.($comp->name_en ?: 'Assessment'))->all();
+        $assessments = $comps->map(fn ($comp) => rtrim(rtrim(number_format((float) $comp->weight_percent, 1), '0'), '.').'% '.($comp->name_en ?: __('Assessment')))->all();
         $finalResult = json_decode((string) ($ar->final_result ?? '{}'), true) ?: [];
         $grade = $finalResult['grade'] ?? $finalResult['letter'] ?? ($x['grade'] ?? 'Pass');
 
         $fallbackLos = $x['outcomes'] ?? [];
         if (is_array($fallbackLos) && (array_key_exists('en', $fallbackLos) || array_key_exists('ms', $fallbackLos))) {
-            $fallbackLos = app()->getLocale() === 'ms'
+            $fallbackLos = $isMs
                 ? (($fallbackLos['ms'] ?? null) ?: ($fallbackLos['en'] ?? []))
                 : (($fallbackLos['en'] ?? null) ?: ($fallbackLos['ms'] ?? []));
         }
         $normalizedOutcomes = array_values(array_filter(array_map(
-            fn ($item) => is_array($item) ? (string) ($item['en'] ?? $item['text_en'] ?? (reset($item) ?: '')) : (string) $item,
+            fn ($item) => is_array($item) ? (string) ($isMs ? ($item['ms'] ?? $item['text_ms'] ?? $item['en'] ?? $item['text_en'] ?? (reset($item) ?: '')) : ($item['en'] ?? $item['text_en'] ?? (reset($item) ?: ''))) : (string) $item,
             $los ?: (is_array($fallbackLos) ? $fallbackLos : [])
         )));
+
+        $deliveryKey = strtolower(trim((string) ($ar->delivery_mode ?? '')));
+        $deliveryMap = config('proposals.delivery_modes', []);
+        $deliveryText = $deliveryKey !== ''
+            ? __($deliveryMap[$deliveryKey] ?? ucfirst(str_replace('_', ' ', $deliveryKey)))
+            : __('Online & Blended Learning');
+
+        $rawDuration = trim((string) ($ar->offering_period ?? ''));
+        if ($rawDuration === '') {
+            $durationText = __('Modular');
+        } elseif ($isMs) {
+            $durationText = (string) preg_replace(
+                ['/\bweeks?\b/i', '/\bmonths?\b/i', '/\bdays?\b/i', '/\bhours?\b/i', '/\bsemester\b/i'],
+                ['minggu', 'bulan', 'hari', 'jam', 'semester'],
+                $rawDuration
+            );
+        } else {
+            $durationText = $rawDuration;
+        }
+
+        $mqfLvl = $ar->proposed_mqf_level ?? $ar->prog_mqf_level ?? null;
+        $awardCarbon = $c->issued_at ? \Carbon\Carbon::parse($c->issued_at) : today();
+        $awardDate = $isMs ? $awardCarbon->locale('ms')->translatedFormat('d F Y') : $awardCarbon->locale('en')->translatedFormat('d F Y');
+        $courseName = $isMs
+            ? (($ar->name_ms ?? null) ?: ($x['name']['ms'] ?? null) ?: ($ar->name_en ?? ($x['name']['en'] ?? 'Micro-Credential')))
+            : ($ar->name_en ?? ($x['name']['en'] ?? 'Micro-Credential'));
 
         return view('credentials.mms', [
             'c' => $c,
@@ -205,23 +233,25 @@ final class CredentialController
             'category' => $ar->category ?? ($x['category'] ?? 'umc'),
             'learnerName' => $ar->learner_name ?? ($x['participant']['name'] ?? '-'),
             'learnerId' => $ar->learner_id ?? ($x['participant']['matric'] ?? '-'),
-            'courseName' => $ar->name_en ?? ($x['name']['en'] ?? 'Micro-Credential'),
+            'courseName' => $courseName,
             'programmeOrigin' => $ar && $ar->programme_name ? $ar->programme_name.' ('.$ar->parent_code.')' : null,
             'creditTransferTarget' => $ar->programme_name ?? null,
-            'instructionLanguage' => 'English / Bahasa Melayu',
-            'deliveryMode' => $ar->delivery_mode ?? 'Online & Blended Learning',
-            'studyMode' => 'Open and Distance Learning / Flexible',
-            'courseLevel' => ($ar->proposed_mqf_level ?? $ar->prog_mqf_level ?? null) ? 'MQF Level '.($ar->proposed_mqf_level ?? $ar->prog_mqf_level) : null,
+            'instructionLanguage' => __('English / Bahasa Melayu'),
+            'deliveryMode' => $deliveryText,
+            'studyMode' => __('Open and Distance Learning / Flexible'),
+            'courseLevel' => $mqfLvl ? __('MQF Level :level', ['level' => $mqfLvl]) : null,
             'credits' => $credits,
             'slt' => $slt,
-            'duration' => $ar->offering_period ?? 'Modular',
-            'enrolmentReq' => $ar->target_group ?? 'Open to eligible learners',
+            'duration' => $durationText,
+            'enrolmentReq' => $ar->target_group ?: __('Open to eligible learners'),
             'outcomes' => $normalizedOutcomes,
             'assessments' => $assessments,
-            'gradeDisplay' => $grade.' (A+ to F, 0–100)',
-            'qaText' => 'Malaysian Qualifications Agency (MQA) / UTeM Internal Quality Assurance',
-            'awardDate' => $c->issued_at ? \Carbon\Carbon::parse($c->issued_at)->format('d F Y') : today()->format('d F Y'),
-            'signatory' => 'Deputy Vice-Chancellor (Academic & International), UTeM',
+            'gradeDisplay' => $isMs
+                ? __((string) $grade).' (A+ hingga F, 0–100)'
+                : __((string) $grade).' (A+ to F, 0–100)',
+            'qaText' => __('Malaysian Qualifications Agency (MQA) / UTeM Internal Quality Assurance'),
+            'awardDate' => $awardDate,
+            'signatory' => __('Deputy Vice-Chancellor (Academic & International), UTeM'),
             'verifyContact' => 'codl@utem.edu.my',
         ]);
     }

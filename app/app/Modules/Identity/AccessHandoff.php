@@ -382,8 +382,31 @@ final class AccessHandoff
             ];
         }
 
+        // ---- Staff Global Search (students use Catalogue)
+        if ($path === '/search' && $user?->hasRole('student')) {
+            return [
+                'heading' => __('Global staff search is restricted to academic and administrative staff'),
+                'attempted' => __('Global staff search'),
+                'text' => __('Use the Catalogue to search open micro-credential offerings, or open My Micro-Credentials to view your own records.'),
+                'handled_by' => __('Academic and Administrative Staff'),
+                'action_label' => __('Find a micro-credential'),
+                'action_url' => route('catalogue'),
+            ];
+        }
+
         // ---- Participant (Student) Portal Routes
         if (preg_match('#^/(?:my-|enrolments|register|feedback|transfer(?:/|$)|catalogue|offering/)#', $path)) {
+            if ($user?->hasRole('student')) {
+                return [
+                    'heading' => __('This learner record belongs to another account'),
+                    'attempted' => __('Private participant record'),
+                    'text' => __('For privacy and data protection, you can only view your own enrolments, results, credentials, and credit records.'),
+                    'handled_by' => __('Record owner / Records Unit'),
+                    'action_label' => __('Open My Micro-Credentials'),
+                    'action_url' => route('my-learning'),
+                ];
+            }
+
             return [
                 'heading' => __('Learner self-service screens are available only to Participants'),
                 'attempted' => __('Participant learning portal'),

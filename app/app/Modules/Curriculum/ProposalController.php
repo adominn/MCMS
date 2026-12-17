@@ -90,11 +90,13 @@ final class ProposalController
                 'category' => $r['category'], 'category_status' => 'proposed', 'origin' => $d['origin'], 'qv_planned' => $r['qv_planned'],
                 'ptj_id' => $d['ptj_id'], 'owner_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
+            $defaultModel = $r['category'] === 'umc' ? 'credit_based' : null;
             $vid = DB::table('mc_versions')->insertGetId([
                 'micro_credential_id' => $mc,
                 'proposal_type' => 'new',
                 'name_en' => $d['name_en'],
                 'planned_slt' => $plannedSlt,
+                'credit_model' => $defaultModel,
                 'achievement_level' => self::derivedAchievementLevel($r['category'], null),
                 'credit_sought' => $r['category'] === 'mce' ? false : (($d['credit'] ?? 'no') === 'yes'),
                 'parent_course_id' => $d['origin'] === 'unbundled' ? $d['parent_course_id'] : null,
@@ -975,7 +977,7 @@ final class ProposalController
                 ? ($f2fPhys + $f2fOnl + $nf2f)
                 : max(0, min(2000, (int) ($r['slt_hours'] ?? 0)));
 
-            if ($isUmc && $chosenModel === 'credit_based') {
+            if ($isUmc && $chosenModel === 'credit_based' && ($rowSlt <= 0 || $request->has('credit_model'))) {
                 $rowSlt = $creditStep;
                 $isAssess = false;
             } elseif ($isUmc && in_array($chosenModel, ['topic_based', 'separate_assessment'], true) && $rowSlt <= 0) {
@@ -1136,7 +1138,7 @@ final class ProposalController
         }
         if ($rm = $request->input('remove')) {
             $currentCount = DB::table('mc_modules')->where('mc_version_id', $id)->count();
-            if ($isUmc && $chosenModel === 'credit_based' && $expectedCreditCount > 0 && $currentCount <= $expectedCreditCount) {
+            if ($isUmc && $chosenModel === 'credit_based' && $expectedCreditCount > 0 && $currentCount === $expectedCreditCount) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'modules' => __('A :credits-credit credit-based UMC requires exactly :count modules of :step SLT each.', [
                         'credits' => $expectedCreditCount,

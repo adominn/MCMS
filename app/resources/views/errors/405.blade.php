@@ -1,0 +1,1 @@
+@include('errors.layout', ['heading' => __('This action requires a form submission'), 'text' => __('That address accepts only form submissions and cannot be opened directly in the address bar. Use the button on the previous page, or go back.')])

@@ -85,7 +85,7 @@
           $stepCls = $step['state'] === 'done' ? 'completed' : ($step['state'] === 'current' ? 'active' : '');
         @endphp
         <div class="stepper-step {{ $stepCls }}">
-          <div class="step-node">{{ $step['state'] === 'done' ? '✓' : sprintf('%02d', $idx + 1) }}</div>
+          <div class="step-node">{{ sprintf('%02d', $idx + 1) }}</div>
           <div class="step-label">{{ $step['label'] }}</div>
           <div class="step-meta">
             {{ $step['state'] === 'done' ? __('Done') : ($step['state'] === 'current' ? __('Current') : __('Pending')) }}
@@ -102,17 +102,17 @@
     $totalEvidenceCount = $industryDocs->count() + ($legacyEvidenceDocs ?? collect())->count();
   @endphp
   <nav class="tabs" aria-label="{{ __('Micro-Credential management sections') }}">
-    <button type="button" data-tab="overview">{{ __('MC & Proposal Details') }}</button>
-    <button type="button" data-tab="versions">{{ __('Versions & Changes') }} <span class="muted">{{ $versions->count() }}</span></button>
-    <button type="button" data-tab="evidence">{{ __('Evidence & Docs') }} <span class="muted">{{ $totalEvidenceCount }}</span></button>
-    <button type="button" data-tab="cohorts">{{ __('Cohorts & Offerings') }} <span class="muted">{{ $cohorts->count() }}</span></button>
-    <button type="button" data-tab="ucreds">{{ __('UCred Marks Import') }} <span class="muted">{{ $imports->count() }}</span></button>
-    <button type="button" data-tab="quality">{{ __('Quality & CQI') }}</button>
-    <button type="button" data-tab="documents">{{ __('Documents') }}</button>
+    <button type="button" data-tab="overview" class="{{ $activeTab === 'overview' ? 'on' : '' }}">{{ __('MC & Proposal Details') }}</button>
+    <button type="button" data-tab="versions" class="{{ $activeTab === 'versions' ? 'on' : '' }}">{{ __('Versions & Changes') }} <span class="muted">{{ $versions->count() }}</span></button>
+    <button type="button" data-tab="evidence" class="{{ $activeTab === 'evidence' ? 'on' : '' }}">{{ __('Evidence & Docs') }} <span class="muted">{{ $totalEvidenceCount }}</span></button>
+    <button type="button" data-tab="cohorts" class="{{ $activeTab === 'cohorts' ? 'on' : '' }}">{{ __('Cohorts & Offerings') }} <span class="muted">{{ $cohorts->count() }}</span></button>
+    <button type="button" data-tab="ucreds" class="{{ $activeTab === 'ucreds' ? 'on' : '' }}">{{ __('UCred Marks Import') }} <span class="muted">{{ $imports->count() }}</span></button>
+    <button type="button" data-tab="quality" class="{{ $activeTab === 'quality' ? 'on' : '' }}">{{ __('Quality & CQI') }}</button>
+    <button type="button" data-tab="documents" class="{{ $activeTab === 'documents' ? 'on' : '' }}">{{ __('Documents') }}</button>
   </nav>
 
   {{-- TAB 1: MC & Proposal Details --}}
-  <div data-pane="overview">
+  <div data-pane="overview" @if($activeTab !== 'overview') hidden @endif>
     <div class="kpis" style="margin-bottom:16px">
       <div class="kpi">
         <div class="l">{{ __('Total SLT') }}</div>
@@ -375,7 +375,7 @@
   </div>
 
   {{-- TAB 2: Versions & Changes --}}
-  <div data-pane="versions">
+  <div data-pane="versions" @if($activeTab !== 'versions') hidden @endif>
     <div class="panel" style="margin-bottom:16px">
       <div class="hd">
         <h2>{{ __('Version History & Decisions') }}</h2>
@@ -473,7 +473,7 @@
   </div>
 
   {{-- TAB 3: Evidence & Supporting Documents --}}
-  <div data-pane="evidence">
+  <div data-pane="evidence" @if($activeTab !== 'evidence') hidden @endif>
     @php
       $hubEvTypes = config('proposals.evidence_types', []);
       $legacyDocs = $legacyEvidenceDocs ?? collect();
@@ -573,7 +573,7 @@
   </div>
 
   {{-- TAB 4: Cohorts & Offerings --}}
-  <div data-pane="cohorts">
+  <div data-pane="cohorts" @if($activeTab !== 'cohorts') hidden @endif>
     <div class="panel">
       <div class="hd">
         <h2>{{ __('Cohorts & Offerings') }}</h2>
@@ -613,7 +613,7 @@
   </div>
 
   {{-- TAB 5: UCred Marks Import (D-67 bounded: summary per cohort -> drill down to /offerings/{id}/marks) --}}
-  <div data-pane="ucreds">
+  <div data-pane="ucreds" @if($activeTab !== 'ucreds') hidden @endif>
     @php
       $cohortsNeedingMarks = $cohorts->filter(fn ($c) => ($c->pending_marks_count ?? 0) > 0 && in_array($c->status, ['running', 'ended'], true))->values();
     @endphp
@@ -757,7 +757,7 @@
   </div>
 
   {{-- TAB 6: Quality & CQI --}}
-  <div data-pane="quality">
+  <div data-pane="quality" @if($activeTab !== 'quality') hidden @endif>
     <div class="row" style="gap:16px;align-items:stretch;flex-wrap:wrap;margin-bottom:16px">
       <div class="panel grow" style="min-width:300px;margin-bottom:0">
         <div class="hd">
@@ -880,7 +880,7 @@
   </div>
 
   {{-- TAB 7: Documents --}}
-  <div data-pane="documents">
+  <div data-pane="documents" @if($activeTab !== 'documents') hidden @endif>
     <div class="panel">
       <div class="hd"><h2>{{ __('Documents for This Micro-Credential') }}</h2></div>
       <div class="table-wrap">

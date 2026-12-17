@@ -54,7 +54,7 @@
         </div>
       </div>
   @endif
-  <table id="to-confirm">
+  <table id="to-confirm" data-enhance data-per-page="10" data-search-placeholder="{{ __('Search record, ACR or participant...') }}">
     <thead>
       <tr>
         @if($canWrite && $confirm->count())
@@ -101,7 +101,7 @@
         btn.textContent = '{{ __("Confirm selected") }} (' + n + ')';
         if (all) all.checked = chks.length > 0 && n === chks.length;
       }
-      if (all) all.addEventListener('change', function () { chks.forEach(function (c) { c.checked = all.checked; }); sync(); });
+      if (all) all.addEventListener('change', function () { chks.forEach(function (c) { var tr = c.closest('tr'); if (!tr || !tr.hidden) c.checked = all.checked; }); sync(); });
       chks.forEach(function (c) { c.addEventListener('change', sync); });
       sync();
     })();
@@ -146,7 +146,7 @@
       </div>
     </div>
   @endif
-  <table id="queue">
+  <table id="queue" data-enhance data-per-page="10" data-search-placeholder="{{ __('Search record, ACR or participant...') }}">
     <thead>
       <tr>
         @if($canWrite)
@@ -203,7 +203,7 @@
     if (expBtn) { expBtn.disabled = n === 0; expBtn.textContent = '{{ __("Export Excel") }} (' + n + ')'; }
     if (all) all.checked = chks.length > 0 && n === chks.length;
   }
-  if (all) all.addEventListener('change', function () { chks.forEach(function (c) { c.checked = all.checked; }); sync(); });
+  if (all) all.addEventListener('change', function () { chks.forEach(function (c) { var tr = c.closest('tr'); if (!tr || !tr.hidden) c.checked = all.checked; }); sync(); });
   chks.forEach(function (c) { c.addEventListener('change', sync); });
   sync();
 })();

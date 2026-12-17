@@ -39,7 +39,7 @@
     <span class="r small muted">{{ count($rows) }} {{ __('discrepancies') }}</span>
   </div>
   <div class="table-wrap">
-    <table id="discrepancies" style="margin:0">
+    <table id="discrepancies" data-enhance data-per-page="10" style="margin:0">
       <thead>
         <tr>
           <th style="width:100px">{{ __('Found') }}</th>

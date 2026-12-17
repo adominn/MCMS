@@ -11,7 +11,7 @@
   <div class="title">
     <div>
       <h1>{{ $t('catalogue') }}</h1>
-      <div class="sub" id="catalogue-count">{{ $rows->total() }} {{ $rows->total() === 1 ? 'offering' : 'offerings' }} {{ $lang === 'ms' ? 'dibuka atau akan datang' : 'open or upcoming' }}</div>
+      <div class="sub" id="catalogue-count">{{ $rows->total() }} {{ $lang === 'ms' ? 'tawaran dibuka atau akan datang' : (($rows->total() === 1 ? 'offering' : 'offerings').' open or upcoming') }}</div>
     </div>
   </div>
 
@@ -61,7 +61,7 @@
         <select id="mode" name="mode" style="width:100%">
           <option value="">{{ $lang === 'ms' ? 'Semua mod' : 'All modes' }}</option>
           @foreach($modes as $k => $l)
-            <option value="{{ $k }}" @selected(($f['mode'] ?? '') === $k)>{{ $l }}</option>
+            <option value="{{ $k }}" @selected(($f['mode'] ?? '') === $k)>{{ __($l) }}</option>
           @endforeach
         </select>
       </div>
@@ -100,7 +100,7 @@
     </form>
 
     <div class="col grow" style="gap:16px;min-width:0;flex:1 1 320px" id="catalogue-results">
-      <div class="small muted">{{ $rows->total() }} {{ $rows->total() === 1 ? 'offering' : 'offerings' }}{{ !empty($f['q']) ? ' for "'.e($f['q']).'"' : '' }}</div>
+      <div class="small muted">{{ $rows->total() }} {{ $lang === 'ms' ? 'tawaran' : ($rows->total() === 1 ? 'offering' : 'offerings') }}{{ !empty($f['q']) ? ($lang === 'ms' ? ' bagi "' : ' for "').e($f['q']).'"' : '' }}</div>
 
       @forelse($rows as $r)
         <div class="card" style="padding:20px;gap:12px;cursor:pointer" onclick="if(!event.target.closest('a')) location.href='{{ route($offeringRoute, $r->id) }}'">
@@ -114,14 +114,14 @@
                   <span class="cat">{{ strtoupper($r->category) }}</span>
                   <a href="{{ route($offeringRoute, $r->id) }}" style="font-size:18px;font-weight:600;color:var(--ink)">{{ $pick($r->name_en, $r->name_ms) }} {{ $r->cohort_name }}</a>
                 </div>
-                <div class="small muted">{{ $r->ptj }} &middot; @if(!empty($r->lecturer_name)){{ $r->lecturer_name }} &middot; @endif{{ $modes[$r->delivery_mode] ?? $r->delivery_mode }} &middot; {{ $r->delivery_language }}</div>
+                <div class="small muted">{{ $r->ptj }} &middot; @if(!empty($r->lecturer_name)){{ $r->lecturer_name }} &middot; @endif{{ __($modes[$r->delivery_mode] ?? $r->delivery_mode) }} &middot; {{ __($r->delivery_language) }}</div>
               </div>
             </div>
             <div style="text-align:right;flex-shrink:0">
               <b style="font-size:18px;display:block;color:var(--ink)">{{ $r->fee > 0 ? 'RM '.number_format($r->fee, 2) : ($lang === 'ms' ? 'Percuma' : 'Free') }}</b>
               <div style="margin-top:4px">
                 @if(isset($mine[$r->id]))
-                  <span class="tag ok">Registered</span>
+                  <span class="tag ok">{{ __('Registered') }}</span>
                 @elseif($r->status === 'open')
                   <span class="tag ok">{{ $t('open') }}</span>
                 @elseif(\Carbon\Carbon::parse($r->reg_opens_on)->lte(today()))

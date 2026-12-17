@@ -35,10 +35,10 @@
         @foreach($kinds as $k => $t)
           <tr>
             <td>
-              <a href="{{ route('reports.show', $k) }}"><b>{{ $t }}</b></a>
-              <div class="small muted">Key: <code>{{ $k }}</code> &middot; Scope-filtered</div>
+              <a href="{{ route('reports.show', $k) }}"><b>{{ __($t) }}</b></a>
+              <div class="small muted">{{ __('Key:') }} <code>{{ $k }}</code> &middot; {{ __('Scope-filtered') }}</div>
             </td>
-            <td><span class="s muted">Standard</span></td>
+            <td><span class="s muted">{{ __('Standard') }}</span></td>
             <td class="num">
               <div style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end">
                 <a href="{{ route('reports.print', $k) }}" class="btn sm ter">{{ __('Print') }}</a>
@@ -53,6 +53,6 @@
 </div>
 
 <div class="note" style="margin-top:20px">
-  <div><b>{{ __("Method & Privacy:") }}</b> Figures are read directly from MCMS production records at generation time. Individual participants appear by registration or matric reference only.</div>
+  <div><b>{{ __("Method & Privacy:") }}</b> {{ __('Figures are read directly from MCMS production records at generation time. Individual participants appear by registration or matric reference only.') }}</div>
 </div>
 @endsection

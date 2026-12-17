@@ -1,4 +1,4 @@
-@extends((request()->boolean('print') || request()->has('print')) ? 'layouts.print' : 'layouts.app')
+@extends((!empty($forcePrint) || request()->boolean('print') || request()->has('print')) ? 'layouts.print' : 'layouts.app')
 @section('title', __('Transfer application'))
 @section('doc_title', 'Credit Transfer Decision')
 @section('doc_bm', 'Keputusan Pemindahan Kredit')
@@ -7,7 +7,7 @@
 @section('content')
 
 @php
-  $isPrint = request()->boolean('print') || request()->has('print');
+  $isPrint = !empty($forcePrint) || request()->boolean('print') || request()->has('print');
   $isMs = app()->getLocale() === 'ms';
   $fmtNum = fn ($v) => mcms_num($v);
   $decided = in_array($a->status, ['approved', 'partly', 'not_approved'], true);
@@ -244,6 +244,9 @@
       <span>{{ __('Application & Supporting Documents') }}</span>
     </div>
     <table data-plain class="print-kv-table">
+      <thead class="sr">
+        <tr><th colspan="4">{{ __('Application & Supporting Documents') }}</th></tr>
+      </thead>
       <tbody>
         <tr>
           <th style="width:22%">{{ __('Applicant') }}</th>
@@ -303,7 +306,7 @@
   </div>
 
   {{-- SECTION F8: OFFICIAL CREDIT TRANSFER DECISION --}}
-  <div class="print-sec">
+  <div class="print-sec a4-landscape" data-landscape-block="1">
     <div class="print-sec-title">
       <span>{{ __('Credit Transfer Decision') }}</span>
     </div>

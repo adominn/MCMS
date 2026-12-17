@@ -11,7 +11,7 @@ final class Reports
 {
     public const KINDS = [
         'offerings' => 'Offerings by category, PTj and status',
-        'enrolments' => 'Enrolments and completions',
+        'enrolments' => 'Enrollments and completions',
         'credentials' => 'Credentials issued, corrected and revoked',
         'qv' => 'Quality Verification status and expiries',
         'acr' => 'Academic Credit Records and deposits',

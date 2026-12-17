@@ -154,7 +154,7 @@
 
             <div class="check" style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--hairline)">
               <div class="grow" style="flex:1">
-                <div>{{ __('Enrolment changes') }}</div>
+                <div>{{ __('Enrollment changes') }}</div>
                 <span class="small muted" style="display:block;font-size:12px;color:var(--muted)">{{ __('Always sent') }}</span>
               </div>
               <span class="tag">{{ __('Required') }}</span>

@@ -386,7 +386,7 @@
 
       <div class="bd" style="padding:0">
         @if($ddCmtGroups->isNotEmpty())
-          <table id="comments" data-plain style="width:100%;border-collapse:collapse;font-size:13px">
+          <table id="review-comments-table" data-plain style="width:100%;border-collapse:collapse;font-size:13px">
             <thead>
               <tr>
                 <th>{{ __('From') }}</th>
@@ -804,7 +804,6 @@
             <div style="display:inline-flex;border:1px solid var(--hairline);border-radius:4px;overflow:hidden" role="group" aria-label="{{ __('Reviewer type filter') }}">
               <button type="button" class="rev-filter-btn on" data-kind="all" style="padding:5px 10px;font-size:12px;font-weight:600;border:0;background:#0052ff;color:#ffffff;cursor:pointer">{{ __('All') }}</button>
               <button type="button" class="rev-filter-btn" data-kind="colleague" style="padding:5px 10px;font-size:12px;font-weight:600;border:0;border-left:1px solid var(--hairline);background:#ffffff;color:var(--ink);cursor:pointer">{{ __('Colleagues') }}</button>
-              <button type="button" class="rev-filter-btn" data-kind="expert" style="padding:5px 10px;font-size:12px;font-weight:600;border:0;border-left:1px solid var(--hairline);background:#ffffff;color:var(--ink);cursor:pointer">{{ __('Industry experts') }}</button>
             </div>
           </div>
 
@@ -849,7 +848,7 @@
             @endforeach
             <div id="rev-picker-empty" class="muted small" style="display:none;padding:16px;text-align:center">{{ __('No matching eligible reviewers found. Try enabling "Include other faculties".') }}</div>
             @if($lecturers->isEmpty() && $experts->isEmpty())
-              <div class="muted small" style="padding:16px;text-align:center">{{ __('No reviewers or industry experts available.') }}</div>
+              <div class="muted small" style="padding:16px;text-align:center">{{ __('No eligible reviewers available.') }}</div>
             @endif
           </div>
 

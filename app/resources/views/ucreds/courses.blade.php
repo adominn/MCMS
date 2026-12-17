@@ -21,10 +21,10 @@
     <h2>{{ __('Platform course directory') }}</h2>
     <span class="r small muted" id="ucreds-count">{{ $rows->total() }} {{ __('courses available') }}</span>
   </div>
-  <div class="bd">
-    <form method="get" action="{{ route('ucreds.courses') }}" data-auto-filter data-target="#ucreds-results" data-count="#ucreds-count" role="search" class="toolbar" style="gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
-      <input type="search" name="q" value="{{ $q }}" aria-label="Search UCreds content" placeholder="{{ __('Search by title, course ID or subject code...') }}" style="max-width:320px;height:36px">
-      <select name="domain" aria-label="Domain" style="max-width:240px;height:36px">
+  <div class="bd" style="padding:0">
+    <form method="get" action="{{ route('ucreds.courses') }}" data-auto-filter data-target="#ucreds-results" data-count="#ucreds-count" role="search" class="tbar tbar-server" style="gap:8px;align-items:center;flex-wrap:wrap">
+      <input type="search" name="q" value="{{ $q }}" aria-label="{{ __('Search UCreds content') }}" placeholder="{{ __('Search by title, course ID or subject code...') }}" style="max-width:300px;height:32px">
+      <select name="domain" aria-label="{{ __('Domain') }}" style="max-width:220px;height:32px">
         <option value="">{{ __('All domains') }}</option>
         @foreach($domains as $d)
           <option value="{{ $d }}" @selected($domain === $d)>{{ $d }}</option>
@@ -38,12 +38,12 @@
 
     <div id="ucreds-results">
       <div class="table-wrap">
-        <table id="ucreds-courses" data-no-paginate>
+        <table id="ucreds-courses" data-no-paginate data-no-search data-tbar-host="form.tbar-server">
           <thead>
             <tr>
               <th style="width:110px">{{ __('Course ID') }}</th>
               <th>{{ __('Title') }}</th>
-              <th>{{ __('Domain') }}</th>
+              <th data-nofilter>{{ __('Domain') }}</th>
               <th>{{ __('Level') }}</th>
               <th class="num">{{ __('Hours') }}</th>
               <th class="num">{{ __('Fee (MYR)') }}</th>

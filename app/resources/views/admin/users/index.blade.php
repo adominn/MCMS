@@ -36,25 +36,23 @@
     <h2>{{ __('Accounts and roles') }}</h2>
     <span class="r small muted">{{ $users->total() }} {{ __('registered') }}</span>
   </div>
-  <div class="bd">
-    <form method="get" action="{{ route('users') }}" role="search" class="toolbar" style="gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
-      <label for="q" style="font-weight:500;margin:0">{{ __('Search by name or email') }}</label>
-      <input type="search" id="q" name="q" value="{{ $q }}" placeholder="{{ __('Search by name, email or matric...') }}" style="max-width:320px;height:36px">
-      <button type="submit" class="btn ter sm">{{ __('Search') }}</button>
-      @if($q !== '')
+  <div class="bd" style="padding:0">
+    @if($q !== '')
+      <div class="note info" style="margin:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span>{{ __('Showing accounts matching:') }} <strong>{{ $q }}</strong></span>
         <a href="{{ route('users') }}" class="btn ghost sm">{{ __('Clear') }}</a>
-      @endif
-    </form>
+      </div>
+    @endif
 
     <div class="table-wrap">
-      <table>
+      <table id="users-table" data-per-page="10" data-search-placeholder="{{ __('Search name, email or staff/matric no.') }}">
         <thead>
           <tr>
             <th>{{ __('Name') }}</th>
             <th>{{ __('Staff / matric no.') }}</th>
             <th>{{ __('Roles') }}</th>
             <th>{{ __('Email') }}</th>
-            <th>{{ __('Status') }}</th>
+            <th data-filter-type="select">{{ __('Status') }}</th>
             <th class="num">{{ __('Action') }}</th>
           </tr>
         </thead>

@@ -36,8 +36,11 @@ Route::middleware('auth')->prefix('offerings')->group(function () {
         Route::get('/new', [OfferingController::class, 'create'])->name('offerings.new');
         Route::post('/', [OfferingController::class, 'store'])->name('offerings.store');
         Route::post('/{id}/readiness', [OfferingController::class, 'readiness'])->whereNumber('id')->name('offerings.readiness');
-        Route::post('/{id}/cancel', [OfferingController::class, 'cancel'])->whereNumber('id')->name('offerings.cancel');
         Route::get('/{id}/participants', [OfferingController::class, 'participants'])->whereNumber('id')->name('offerings.participants');
+    });
+
+    Route::middleware('role:deputy_dean,ptj_authority')->group(function () {
+        Route::post('/{id}/cancel', [OfferingController::class, 'cancel'])->whereNumber('id')->name('offerings.cancel');
     });
 
     Route::middleware('role:lecturer,deputy_dean,ptj_authority,codl_admin')->group(function () {

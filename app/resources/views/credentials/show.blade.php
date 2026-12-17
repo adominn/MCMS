@@ -77,7 +77,7 @@
           <label for="share" style="margin-top:0;font-weight:600">{{ __('Public Verification Link') }}</label>
           <div style="display:flex;gap:8px;margin-bottom:8px">
             <input type="text" id="share" readonly value="{{ $url }}" aria-label="Share link" style="font-family:var(--mono);font-size:12px;background:var(--surface);color:var(--ink);border:1px solid var(--hairline)">
-            <button type="button" id="copy-btn" class="btn sm" onclick="navigator.clipboard.writeText(document.getElementById('share').value).then(() => { this.innerHTML = '&#10003; Copied'; setTimeout(() => this.textContent = '{{ __('Copy link') }}', 2500); })" style="white-space:nowrap">{{ __('Copy link') }}</button>
+            <button type="button" id="copy-btn" class="btn sm" onclick="navigator.clipboard.writeText(document.getElementById('share').value).then(() => { this.textContent = '{{ __('Copied') }}'; setTimeout(() => this.textContent = '{{ __('Copy link') }}', 2500); })" style="white-space:nowrap">{{ __('Copy link') }}</button>
           </div>
           <p class="small muted" style="margin:4px 0 16px;line-height:1.4">
             {{ __('Anyone with this link or verification code can verify that your credential was authentically issued by UTeM. No login or account required. This link shows an employer only your name, the credential, the issuer, the date and its status. Marks, credit and ABC details are not shown.') }}
@@ -85,12 +85,10 @@
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
             <a class="btn primary sm" href="{{ $url }}" target="_blank" rel="noopener">
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-right:4px"><path d="M6 3h7v7M13 3L7 9M3 6v7h7"/></svg>
               {{ __('Open what an employer sees') }}
             </a>
             @if(isset($c->public_code))
               <button type="button" class="btn secondary sm" id="share-native-btn" onclick="if(navigator.share){ navigator.share({ title: '{{ $content['name']['en'] ?? 'UTeM Credential' }}', text: 'Verify my official UTeM Micro-Credential: {{ $content['name']['en'] ?? '' }}', url: '{{ $url }}' }); } else { navigator.clipboard.writeText('{{ $url }}'); alert('Verification link copied to clipboard!'); }">
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-right:4px"><circle cx="12" cy="4" r="2"/><circle cx="4" cy="8" r="2"/><circle cx="12" cy="12" r="2"/><path d="M5.8 7l4.4-2M5.8 9l4.4 2"/></svg>
                 {{ __('Share...') }}
               </button>
             @endif

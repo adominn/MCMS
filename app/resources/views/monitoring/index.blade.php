@@ -215,7 +215,7 @@
         <span class="tag info">{{ count($due) }} {{ __('scheduled') }}</span>
       </div>
       <div class="bd" style="padding:0">
-        <table id="periodic">
+        <table id="periodic" data-enhance data-per-page="10">
           <thead>
             <tr>
               <th style="width:35%">{{ __('Micro-credential') }}</th>

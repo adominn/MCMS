@@ -95,9 +95,8 @@
         </div>
       </div>
       <div>
-        <button type="button" class="btn sm" onclick="openDefineMappingModal()" style="display:inline-flex;align-items:center;gap:6px">
-          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v10M3 8h10"/></svg>
-          {{ __('Define mapping') }}
+        <button type="button" class="btn sm" onclick="openDefineMappingModal()">
+          + {{ __('Define mapping') }}
         </button>
       </div>
     </div>

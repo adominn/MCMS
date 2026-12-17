@@ -31,48 +31,24 @@
 
   <!-- Tab 1: Equivalence Register -->
   <div data-pane="register">
-    <form method="get" action="{{ route('equivalences') }}" class="panel" style="margin-bottom:16px">
-      <div class="bd" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:12px 16px">
-        <div>
-          <label for="q" class="s" style="display:block;font-weight:600;margin-bottom:4px">{{ __('Search Course') }}</label>
-          <input id="q" name="q" type="text" value="{{ $search }}" placeholder="BITD 1233..." style="width:180px">
-        </div>
-        <div>
-          <label for="type" class="s" style="display:block;font-weight:600;margin-bottom:4px">{{ __('Equivalence Type') }}</label>
-          <select id="type" name="type">
-            <option value="">{{ __('All types') }}</option>
-            @foreach($eqTypes as $k => $lbl)
-              <option value="{{ $k }}" @selected($type === $k)>{{ __($lbl) }}</option>
-            @endforeach
-          </select>
-        </div>
-        <div>
-          <label for="status" class="s" style="display:block;font-weight:600;margin-bottom:4px">{{ __('Governance Status') }}</label>
-          <select id="status" name="status">
-            <option value="">{{ __('All statuses') }}</option>
-            @foreach($eqStatuses as $k => $lbl)
-              <option value="{{ $k }}" @selected($status === $k)>{{ __($lbl) }}</option>
-            @endforeach
-          </select>
-        </div>
-        <button type="submit" class="btn sm">{{ __('Filter') }}</button>
-        @if($search !== '' || $type !== '' || $status !== '')
-          <a class="btn ter sm" href="{{ route('equivalences') }}">{{ __('Reset') }}</a>
-        @endif
+    @if($search !== '' || $type !== '' || $status !== '')
+      <div class="note info" style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span>{{ __('Showing filtered course equivalences from URL parameters.') }}</span>
+        <a class="btn ter sm" href="{{ route('equivalences') }}">{{ __('Show all equivalences') }}</a>
       </div>
-    </form>
+    @endif
 
     <div class="panel">
-      <div style="overflow-x:auto">
-        <table style="margin:0">
+      <div class="table-wrap">
+        <table id="equivalences-table" data-enhance data-per-page="10" data-search-placeholder="{{ __('Search ref, source or target course...') }}" style="margin:0">
           <thead>
             <tr>
               <th>{{ __('Ref') }}</th>
               <th>{{ __('Source Course') }}</th>
               <th>{{ __('Target Course') }}</th>
-              <th>{{ __('Type & Credits') }}</th>
+              <th data-filter-type="select">{{ __('Type & Credits') }}</th>
               <th>{{ __('Conditions & Validity') }}</th>
-              <th>{{ __('Status') }}</th>
+              <th data-filter-type="select">{{ __('Status') }}</th>
               @if($canEndorse || $canVerify || $canApprove)
                 <th style="min-width:220px">{{ __('Decision Action') }}</th>
               @endif
@@ -98,7 +74,7 @@
                   @if($eq->target_programme_code) <span class="tag neutral">{{ $eq->target_programme_code }}</span> @endif
                   <div class="s muted">{{ $eq->target_name }}</div>
                 </td>
-                <td>
+                <td data-filter-value="{{ __($eqTypes[$eq->equivalence_type] ?? $eq->equivalence_type) }}">
                   <span class="tag {{ $typeClass }}">{{ __($eqTypes[$eq->equivalence_type] ?? $eq->equivalence_type) }}</span>
                   <div class="s" style="margin-top:4px">
                     <strong>{{ mcms_num($eq->credits_counted) }} cr</strong>
@@ -112,7 +88,7 @@
                     {{ __('Validity:') }} {{ $eq->validity_years }} {{ __('years') }}
                   </div>
                 </td>
-                <td>
+                <td data-filter-value="{{ __($eqStatuses[$eq->status] ?? $eq->status) }}">
                   <span class="tag {{ $eq->status === 'approved' ? 'ok' : ($eq->status === 'rejected' ? 'err' : ($eq->status === 'needs_review' ? 'warn' : 'info')) }}">
                     {{ __($eqStatuses[$eq->status] ?? $eq->status) }}
                   </span>

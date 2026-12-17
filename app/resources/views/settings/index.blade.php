@@ -19,7 +19,7 @@
     <span class="r small muted">{{ $rows->count() }} {{ __('rules') }}</span>
   </div>
   <div class="table-wrap">
-    <table>
+    <table id="settings-table" data-enhance data-per-page="10" data-search-placeholder="{{ __('Search setting name or key...') }}">
       <thead>
         <tr>
           <th style="min-width:280px">{{ __('Setting') }}</th>
@@ -32,14 +32,14 @@
         @php($cur = \App\Modules\Core\Settings::show($r['current']))
         <tr id="s-{{ $r['key'] }}">
           <td>
-            <div style="font-weight:600;color:var(--ink)">{{ $r['en'] }}</div>
+            <div style="font-weight:600;color:var(--ink)">{{ __($r['en']) }}</div>
             <div style="margin-top:2px">
               <code>{{ $r['key'] }}</code>
             </div>
           </td>
           <td>
             <div style="font-size:15px;font-weight:700;color:var(--primary)">
-              {{ $cur }} <span class="small muted" style="font-weight:normal">{{ $r['current'] !== null ? $r['unit'] : '' }}</span>
+              {{ $cur }} <span class="small muted" style="font-weight:normal">{{ $r['current'] !== null && !empty($r['unit']) ? __($r['unit']) : '' }}</span>
             </div>
           </td>
           <td>

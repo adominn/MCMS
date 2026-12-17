@@ -11,14 +11,18 @@ namespace App\Modules\Curriculum;
  */
 final class SltCalculator
 {
+    public const SLT_PER_CREDIT_STANDARD = 40;
+
+    public const SLT_PER_CREDIT_PRACTICAL = 80;
+
     public const ODL_MIN_PERCENT = 80.0;
 
     public static function computeCredit(int $slt, bool $isHalfEffective = false): int
     {
-        if ($slt < 40) {
+        if ($slt < self::SLT_PER_CREDIT_STANDARD) {
             return 0;
         }
-        $divisor = $isHalfEffective ? 80 : 40;
+        $divisor = $isHalfEffective ? self::SLT_PER_CREDIT_PRACTICAL : self::SLT_PER_CREDIT_STANDARD;
 
         return intdiv($slt, $divisor);
     }

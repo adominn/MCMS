@@ -154,7 +154,7 @@
           <div id="bulk-line-inputs"></div>
 
           <div class="table-wrap">
-            <table id="in-use" data-no-search style="margin:0">
+            <table id="in-use" data-enhance data-per-page="10" style="margin:0">
               <thead>
                 <tr>
                   <th style="width:38px">

@@ -160,10 +160,10 @@
     <div style="background:var(--surface);border-left:3px solid var(--primary);padding:10px 14px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px">
       <div>
         @if($mappedCredits <= $maxTransferCredits)
-          <span style="color:var(--semantic-success, #24a148);font-weight:600">&check; {{ __('Home institution quota compliant') }}:</span>
+          <span class="tag ok" style="margin-right:4px">{{ __('Home institution quota compliant') }}</span>
           {{ __('Mapped credits (:mapped cr) do not exceed the 70% institutional articulation limit (:max cr), preserving at least 30% (:min cr) for direct study at UTeM as the home awarding institution.', ['mapped' => $mappedCredits, 'max' => $maxTransferCredits, 'min' => $minHomeCredits]) }}
         @else
-          <span style="color:var(--semantic-error, #da1e28);font-weight:600">&excl; {{ __('Home institution quota exceeded') }}:</span>
+          <span class="tag err" style="margin-right:4px">{{ __('Home institution quota exceeded') }}</span>
           {{ __('Mapped micro-credential credits (:mapped cr) exceed the 70% maximum allowable articulation limit (:max cr). Individual student plans cannot articulate more than 70% of graduating credits.', ['mapped' => $mappedCredits, 'max' => $maxTransferCredits]) }}
         @endif
       </div>
@@ -241,7 +241,7 @@
       <div class="muted small">{{ __('Programme Learning Outcomes mapping and contribution') }}</div>
     </div>
   </div>
-  <table style="width:100%;font-size:13px">
+  <table data-plain style="width:100%;font-size:13px">
     <thead>
       <tr>
         <th style="width:15%">PLO</th>
@@ -275,7 +275,7 @@
       <div class="muted small">{{ __('Domain coverage, contributing micro-credentials and gap actions') }}</div>
     </div>
   </div>
-  <table style="width:100%;font-size:13px">
+  <table data-plain style="width:100%;font-size:13px">
     <thead>
       <tr>
         <th style="width:20%">{{ __('Domain BoK') }}</th>
@@ -314,7 +314,7 @@
       <div class="muted small">{{ __('Remaining degree curriculum requirements and fulfillment methods') }}</div>
     </div>
   </div>
-  <table style="width:100%;font-size:13px">
+  <table data-plain style="width:100%;font-size:13px">
     <thead>
       <tr>
         <th style="width:25%">{{ __('Component') }}</th>
@@ -348,7 +348,7 @@
   <div class="hd">
     <h2 style="margin:0;font-size:16px;font-weight:600">{{ __('Summary of Credit and Gap Analysis') }}</h2>
   </div>
-  <table style="width:100%;font-size:13px">
+  <table data-plain style="width:100%;font-size:13px">
     <tbody>
       <tr>
         <td style="background:var(--surface);width:35%;font-weight:600">{{ __('Total Graduating Credits') }}</td>
@@ -379,7 +379,7 @@
   <div class="hd">
     <h2 style="margin:0;font-size:16px;font-weight:600">{{ __('Mapping Sign-Off (3 Roles)') }}</h2>
   </div>
-  <table style="width:100%;font-size:13px">
+  <table data-plain style="width:100%;font-size:13px">
     <thead>
       <tr>
         <th style="width:25%">{{ __('Role') }}</th>

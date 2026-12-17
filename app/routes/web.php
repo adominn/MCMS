@@ -75,6 +75,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
         Route::get('/settings/{key}', [SettingsController::class, 'history'])->where('key', '[a-z_.]+')->name('settings.history');
         Route::post('/settings/{key}', [SettingsController::class, 'update'])->where('key', '[a-z_.]+')->name('settings.update');
+        Route::redirect('/reference/programmes', '/admin/reference/programme');
+        Route::redirect('/reference/courses', '/admin/reference/course');
         Route::get('/reference/{entity}', [ReferenceDataController::class, 'index'])->name('reference');
         Route::post('/reference/{entity}', [ReferenceDataController::class, 'store'])->name('reference.store');
         Route::post('/reference/{entity}/import', [ReferenceDataController::class, 'import'])->name('reference.import');

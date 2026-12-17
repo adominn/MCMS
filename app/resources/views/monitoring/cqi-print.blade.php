@@ -27,7 +27,11 @@
 
   {{-- Offering Information and Monitoring Period --}}
   <div class="sec-title">1. {{ __('Offering Information and Monitoring Period') }}</div>
-  <table class="grid-form">
+  <table class="grid-form print-kv-table">
+    <thead class="sr">
+      <tr><th colspan="4">{{ __('Offering Information and Monitoring Period') }}</th></tr>
+    </thead>
+    <tbody>
     <tr>
       <td class="label">{{ __('Micro-Credential Title') }}</td>
       <td colspan="3"><strong>{{ app()->getLocale() === 'ms' ? ($offering->name_ms ?? $offering->name_en) : ($offering->name_en ?? $offering->name_ms) }}</strong> ({{ __('Version') }} {{ $offering->version_no ?? 1 }})</td>
@@ -36,9 +40,9 @@
       <td class="label">{{ __('Category') }}</td>
       @php($catLower = strtolower((string) ($offering->category ?? '')))
       <td style="width:28%">
-        <span class="check-box {{ $catLower === 'umc' ? 'checked' : '' }}">{{ $catLower === 'umc' ? '✓' : '' }}</span> UMC &nbsp;
-        <span class="check-box {{ $catLower === 'samc' ? 'checked' : '' }}">{{ $catLower === 'samc' ? '✓' : '' }}</span> SAMC &nbsp;
-        <span class="check-box {{ $catLower === 'mce' ? 'checked' : '' }}">{{ $catLower === 'mce' ? '✓' : '' }}</span> MCE
+        <span class="check-box {{ $catLower === 'umc' ? 'checked' : '' }}">{{ $catLower === 'umc' ? 'X' : '' }}</span> UMC &nbsp;
+        <span class="check-box {{ $catLower === 'samc' ? 'checked' : '' }}">{{ $catLower === 'samc' ? 'X' : '' }}</span> SAMC &nbsp;
+        <span class="check-box {{ $catLower === 'mce' ? 'checked' : '' }}">{{ $catLower === 'mce' ? 'X' : '' }}</span> MCE
       </td>
       <td class="label">{{ __('PTj / Faculty') }}</td>
       <td>{{ $offering->ptj_name ?? $offering->ptj_code ?? '–' }}</td>
@@ -67,6 +71,7 @@
       <td class="label">{{ __('Completed Learners') }}</td>
       <td><strong>{{ $completedCount ?? 0 }}</strong></td>
     </tr>
+    </tbody>
   </table>
 
   {{-- Cohort Performance Summary --}}
@@ -131,6 +136,7 @@
     </tbody>
   </table>
 
+  <div class="print-sec a4-landscape" data-landscape-block="1">
   <div class="sec-title">3. {{ __('Learning Outcome Attainment Analysis') }}</div>
   <table class="data-table">
     <thead>
@@ -169,6 +175,7 @@
   <div style="border:1px solid #8d8d8d;padding:6px 8px;margin-bottom:12px;background:#fbfbfb">
     <div style="font-weight:600;font-size:10px;text-transform:uppercase;margin-bottom:2px">{{ __('Learning Outcomes Attainment Summary:') }}</div>
     <div style="font-size:10.5px">{{ $r->c3_summary ?? __('Learning outcome attainment is evaluated as satisfactory based on verified assessment evidence. Any attainment gaps are addressed in the CQI action plan.') }}</div>
+  </div>
   </div>
 
   {{-- Stakeholder Feedback --}}
@@ -244,6 +251,7 @@
 
   <div class="page-break"></div>
 
+  <div class="print-sec a4-landscape" data-landscape-block="1">
   <div class="sec-title">6. {{ __('Issues, Root Cause Analysis, and Priority Level') }}</div>
   <table class="data-table">
     <thead>
@@ -275,8 +283,10 @@
       @endforelse
     </tbody>
   </table>
+  </div>
 
   {{-- CQI Action Plan --}}
+  <div class="print-sec a4-landscape" data-landscape-block="1">
   <div class="sec-title">7. {{ __('CQI Action Plan') }}</div>
   <table class="data-table">
     <thead>
@@ -316,8 +326,10 @@
       @endforelse
     </tbody>
   </table>
+  </div>
 
   {{-- CQI Effectiveness Evaluation --}}
+  <div class="print-sec a4-landscape" data-landscape-block="1">
   <div class="sec-title">8. {{ __('CQI Effectiveness Evaluation') }}</div>
   <table class="data-table">
     <thead>
@@ -349,18 +361,23 @@
       @endforelse
     </tbody>
   </table>
+  </div>
 
   {{-- Offering Review Decision --}}
   <div class="sec-title">9. {{ __('Offering Review Decision') }}</div>
   @php($c9Decision = $r->c9_decision ?? 'continue_no_change')
   @php($affectedComps = json_decode($r->c9_affected_components ?? '[]', true) ?: [])
-  <table class="grid-form">
+  <table class="grid-form print-kv-table">
+    <thead class="sr">
+      <tr><th colspan="4">{{ __('Offering Review Decision') }}</th></tr>
+    </thead>
+    <tbody>
     <tr>
       <td class="label">{{ __('Review Decision') }}</td>
       <td colspan="3">
         @foreach(config('monitoring.c9_decisions') as $dKey => $dLabel)
           <div style="margin-bottom:3px">
-            <span class="check-box {{ $c9Decision === $dKey ? 'checked' : '' }}">{{ $c9Decision === $dKey ? '✓' : '' }}</span>
+            <span class="check-box {{ $c9Decision === $dKey ? 'checked' : '' }}">{{ $c9Decision === $dKey ? 'X' : '' }}</span>
             <span style="{{ $c9Decision === $dKey ? 'font-weight:bold' : '' }}">{{ __($dLabel) }}</span>
           </div>
         @endforeach
@@ -369,8 +386,8 @@
     <tr>
       <td class="label">{{ __('Material Change?') }}</td>
       <td colspan="3">
-        <span class="check-box {{ $r->c9_is_material_change ? 'checked' : '' }}">{{ $r->c9_is_material_change ? '✓' : '' }}</span> <strong>{{ __('Yes') }}</strong> &nbsp;&nbsp;&nbsp;&nbsp;
-        <span class="check-box {{ ! $r->c9_is_material_change ? 'checked' : '' }}">{{ ! $r->c9_is_material_change ? '✓' : '' }}</span> <strong>{{ __('No') }}</strong>
+        <span class="check-box {{ $r->c9_is_material_change ? 'checked' : '' }}">{{ $r->c9_is_material_change ? 'X' : '' }}</span> <strong>{{ __('Yes') }}</strong> &nbsp;&nbsp;&nbsp;&nbsp;
+        <span class="check-box {{ ! $r->c9_is_material_change ? 'checked' : '' }}">{{ ! $r->c9_is_material_change ? 'X' : '' }}</span> <strong>{{ __('No') }}</strong>
       </td>
     </tr>
     @if($r->c9_is_material_change)
@@ -380,7 +397,7 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
           @foreach(config('monitoring.c9_affected_components') as $cKey => $cLabel)
             <div>
-              <span class="check-box {{ in_array($cKey, $affectedComps, true) ? 'checked' : '' }}">{{ in_array($cKey, $affectedComps, true) ? '✓' : '' }}</span>
+              <span class="check-box {{ in_array($cKey, $affectedComps, true) ? 'checked' : '' }}">{{ in_array($cKey, $affectedComps, true) ? 'X' : '' }}</span>
               <span>{{ __($cLabel) }}</span>
             </div>
           @endforeach
@@ -396,6 +413,7 @@
       <td class="label">{{ __('Follow-up Actions') }}</td>
       <td colspan="3">{{ $r->c9_follow_up_actions ?? __('Execute the CQI action plan on schedule.') }}</td>
     </tr>
+    </tbody>
   </table>
 
   {{-- Confirmation and CQI Sign-Off --}}

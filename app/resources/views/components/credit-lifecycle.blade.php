@@ -39,8 +39,6 @@
           <div class="step-node">
             @if($isBlocked)
               !
-            @elseif($isDone)
-              &#10003;
             @else
               {{ $s['num'] }}
             @endif

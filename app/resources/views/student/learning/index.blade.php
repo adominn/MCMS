@@ -6,7 +6,7 @@
     <h1>{{ __('My Micro-Credentials') }}</h1>
     <div class="sub">
       {{ auth()->user()->name }}@if(auth()->user()->institution_id) &middot; {{ auth()->user()->institution_id }}@endif &middot;
-      {{ __('All enrolments, progress, credentials, MMS, and ABC credits in one place') }}
+      {{ __('All enrollments, progress, credentials, MMS, and ABC credits in one place') }}
     </div>
   </div>
   <div class="act" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -32,7 +32,7 @@
   <div class="kpi">
     <div class="l">{{ __('Total Micro-Credentials') }}</div>
     <div class="v">{{ $kpis['total'] }}</div>
-    <div class="s">{{ __('All enrolments (including withdrawn)') }}</div>
+    <div class="s">{{ __('All enrollments (including withdrawn)') }}</div>
   </div>
   <div class="kpi">
     <div class="l">{{ __('Active / Awaiting Marks') }}</div>
@@ -125,7 +125,7 @@
           <th>{{ __('Category') }}</th>
           <th>{{ __('SLT & Credit') }}</th>
           <th>{{ __('Lifecycle Status') }}</th>
-          <th>{{ __('Deposit State') }}</th>
+          <th data-filter-type="select" data-filter-options="{{ __('Credit earned') }}|{{ __('Consent pending') }}|{{ __('Deposit submitted') }}|{{ __('Deposited') }}|{{ __('Non-credit') }}">{{ __('Deposit State') }}</th>
           <th>{{ __('Cohort Dates') }}</th>
           <th class="num">{{ __('Action') }}</th>
         </tr>

@@ -59,7 +59,7 @@
           $stepCls = $step['state'] === 'done' ? 'completed' : ($step['state'] === 'current' ? 'active' : '');
         @endphp
         <div class="stepper-step {{ $stepCls }}">
-          <div class="step-node">{{ $step['state'] === 'done' ? '✓' : sprintf('%02d', $idx + 1) }}</div>
+          <div class="step-node">{{ sprintf('%02d', $idx + 1) }}</div>
           <div class="step-label">{{ $step['label'] }}</div>
           <div class="step-meta">
             {{ $step['state'] === 'done' ? __('Done') : ($step['state'] === 'current' ? __('Current') : __('Pending')) }}
@@ -73,21 +73,21 @@
 {{-- 7 Horizontal Carbon Tabs (in-place switching via data-tabs, zero page reloads) --}}
 <div data-tabs data-default-tab="{{ $activeTab }}">
   <nav class="tabs" aria-label="{{ __('Micro-Credential details') }}">
-    <button type="button" data-tab="overview">{{ __('Overview') }}</button>
-    <button type="button" data-tab="results">{{ __('Progress & Results') }}</button>
-    <button type="button" data-tab="credential">{{ __('Credential & MMS') }}</button>
-    <button type="button" data-tab="credit">{{ __('Credit & ABC') }}</button>
-    <button type="button" data-tab="transfer">{{ __('Transfer') }} <span class="muted">{{ $transfers->count() }}</span></button>
-    <button type="button" data-tab="documents">{{ __('Documents') }}</button>
-    <button type="button" data-tab="feedback">{{ __('Feedback') }}</button>
+    <button type="button" data-tab="overview" class="{{ $activeTab === 'overview' ? 'on' : '' }}">{{ __('Overview') }}</button>
+    <button type="button" data-tab="results" class="{{ $activeTab === 'results' ? 'on' : '' }}">{{ __('Progress & Results') }}</button>
+    <button type="button" data-tab="credential" class="{{ $activeTab === 'credential' ? 'on' : '' }}">{{ __('Credential & MMS') }}</button>
+    <button type="button" data-tab="credit" class="{{ $activeTab === 'credit' ? 'on' : '' }}">{{ __('Credit & ABC') }}</button>
+    <button type="button" data-tab="transfer" class="{{ $activeTab === 'transfer' ? 'on' : '' }}">{{ __('Transfer') }} <span class="muted">{{ $transfers->count() }}</span></button>
+    <button type="button" data-tab="documents" class="{{ $activeTab === 'documents' ? 'on' : '' }}">{{ __('Documents') }}</button>
+    <button type="button" data-tab="feedback" class="{{ $activeTab === 'feedback' ? 'on' : '' }}">{{ __('Feedback') }}</button>
   </nav>
 
   {{-- TAB 1: Overview --}}
-  <div data-pane="overview">
+  <div data-pane="overview" @if($activeTab !== 'overview') hidden @endif>
     <div class="row" style="gap:16px;align-items:stretch;flex-wrap:wrap">
       <div class="panel grow" style="min-width:300px;margin-bottom:0">
         <div class="hd">
-          <h2>{{ __('Enrolment & Cohort Summary') }}</h2>
+          <h2>{{ __('Enrollment & Cohort Summary') }}</h2>
           <a class="btn ter sm" href="{{ route('enrolments.confirmation', $enrolment->id) }}" target="_blank">{{ __('Confirmation slip') }}</a>
         </div>
         <div class="table-wrap">
@@ -161,7 +161,7 @@
   </div>
 
   {{-- TAB 2: Progress & Results --}}
-  <div data-pane="results">
+  <div data-pane="results" @if($activeTab !== 'results') hidden @endif>
     @php
       $totalWeight = (float) $components->sum('weight_percent');
       $calcWeighted = 0.0;
@@ -201,7 +201,7 @@
     @if($openCases->isNotEmpty())
       <div class="note warn" style="margin-bottom:16px">
         <strong>{{ __('Completion on hold:') }}</strong>
-        {{ __('There is an open discrepancy or integrity case on this enrolment. Automatic completion, MMS, and ACR issuance will run once it is resolved.') }}
+        {{ __('There is an open discrepancy or integrity case on this enrollment. Automatic completion, MMS, and ACR issuance will run once it is resolved.') }}
       </div>
     @endif
 
@@ -323,7 +323,7 @@
             <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13px">
               @foreach($completionCheck['items'] as $chk)
                 <li style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface);border:1px solid var(--hairline);border-radius:4px">
-                  <span class="tag {{ $chk['ok'] ? 'ok' : 'muted' }}" style="min-width:22px;text-align:center">{{ $chk['ok'] ? '✓' : '○' }}</span>
+                  <span class="tag {{ $chk['ok'] ? 'ok' : 'muted' }}" style="min-width:44px;text-align:center">{{ $chk['ok'] ? __('Met') : __('Pending') }}</span>
                   <span>{{ $chk['text'] }}</span>
                 </li>
               @endforeach
@@ -335,7 +335,7 @@
   </div>
 
   {{-- TAB 3: Credential & MMS --}}
-  <div data-pane="credential">
+  <div data-pane="credential" @if($activeTab !== 'credential') hidden @endif>
     @if($credential)
       <div class="panel" style="margin-bottom:16px">
         <div class="hd">
@@ -445,7 +445,7 @@
   </div>
 
   {{-- TAB 4: Credit & ABC --}}
-  <div data-pane="credit">
+  <div data-pane="credit" @if($activeTab !== 'credit') hidden @endif>
     @if(!$item->is_creditable || $item->credits <= 0)
       <div class="panel">
         <div class="hd"><h2>{{ __('Academic Credit Record (ACR) & External National ABC') }}</h2></div>
@@ -567,7 +567,7 @@
   </div>
 
   {{-- TAB 5: Transfer --}}
-  <div data-pane="transfer">
+  <div data-pane="transfer" @if($activeTab !== 'transfer') hidden @endif>
     <div class="panel">
       <div class="hd">
         <h2>{{ __('Credit Transfer Applications Using This MC') }}</h2>
@@ -597,7 +597,7 @@
   </div>
 
   {{-- TAB 6: Documents --}}
-  <div data-pane="documents">
+  <div data-pane="documents" @if($activeTab !== 'documents') hidden @endif>
     <div class="panel">
       <div class="hd"><h2>{{ __('Documents for This Micro-Credential') }}</h2></div>
       <div class="table-wrap">
@@ -674,7 +674,7 @@
   </div>
 
   {{-- TAB 7: Feedback --}}
-  <div data-pane="feedback">
+  <div data-pane="feedback" @if($activeTab !== 'feedback') hidden @endif>
     <div class="panel">
       <div class="hd"><h2>{{ __('Learner Experience Feedback') }}</h2></div>
       <div class="bd">

@@ -779,7 +779,7 @@ final class OfferingController
     public function cancel(Request $request, int $id)
     {
         $o = $this->find($request, $id);
-        abort_unless($request->user()->hasAnyRole('deputy_dean') && $o->owner_id !== $request->user()->id, 403);
+        abort_unless($request->user()->hasAnyRole('deputy_dean', 'ptj_authority') && $o->owner_id !== $request->user()->id, 403);
         abort_if(in_array($o->status, ['cancelled', 'ended', 'running'], true), 403, 'This cohort can no longer be cancelled.');
         $d = $request->validate(['reason' => 'required|string|min:5|max:500']);
         DB::table('offerings')->where('id', $id)->update(['status' => 'cancelled', 'cancel_reason' => $d['reason'], 'updated_at' => now()]);

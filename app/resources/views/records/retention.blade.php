@@ -49,7 +49,7 @@
     <span class="tag info">{{ count($matrix) }} {{ __('Record Classes') }}</span>
   </div>
   <div class="table-wrap">
-    <table id="h4-matrix">
+    <table id="h4-matrix" data-plain>
       <thead>
         <tr>
           <th style="width:40px">#</th>
@@ -101,7 +101,7 @@
     <span class="tag ok">{{ count($governanceActions) }} {{ __('Actions') }}</span>
   </div>
   <div class="table-wrap">
-    <table id="h8-actions">
+    <table id="h8-actions" data-plain>
       <thead>
         <tr>
           <th style="width:120px">{{ __('Reference') }}</th>
@@ -162,7 +162,7 @@
         <div style="font-weight:600;color:#090a0f">Dr. Aina Zulkifli</div>
         <div class="small muted">{{ __('Course Coordinator / Senior Lecturer') }}</div>
         <div style="margin-top:8px;font-size:11px;color:#0e6027;font-weight:600">
-          &#10003; {{ __('Confirmed & Signed') }} ({{ now()->format('d/m/Y') }})
+          <span class="tag ok">{{ __('Confirmed & Signed') }}</span> ({{ now()->format('d/m/Y') }})
         </div>
       </div>
 
@@ -174,7 +174,7 @@
         <div style="font-weight:600;color:#090a0f">Hakim Rahman</div>
         <div class="small muted">{{ __('Deputy Dean (Academic)') }}</div>
         <div style="margin-top:8px;font-size:11px;color:#0e6027;font-weight:600">
-          &#10003; {{ __('Confirmed & Signed') }} ({{ now()->format('d/m/Y') }})
+          <span class="tag ok">{{ __('Confirmed & Signed') }}</span> ({{ now()->format('d/m/Y') }})
         </div>
       </div>
 
@@ -186,7 +186,7 @@
         <div style="font-weight:600;color:#090a0f">Prof. Dr. Zulkifli Ahmad</div>
         <div class="small muted">{{ __('Senate Academic Representative') }}</div>
         <div style="margin-top:8px;font-size:11px;color:#0e6027;font-weight:600">
-          &#10003; {{ __('Confirmed & Signed') }} ({{ now()->format('d/m/Y') }})
+          <span class="tag ok">{{ __('Confirmed & Signed') }}</span> ({{ now()->format('d/m/Y') }})
         </div>
       </div>
     </div>
@@ -202,7 +202,7 @@
     <span class="r small muted">{{ count($rows) }} {{ __('log categories') }}</span>
   </div>
   <div class="table-wrap">
-    <table id="retention">
+    <table id="retention" data-plain>
       <thead>
         <tr>
           <th>{{ __('Category') }}</th>
@@ -299,7 +299,7 @@
       <span class="r small muted">{{ $holds->whereNull('lifted_at')->count() }} {{ __('active') }}</span>
     </div>
     <div class="table-wrap">
-      <table>
+      <table data-plain>
         <thead>
           <tr>
             <th>{{ __('Category') }}</th>

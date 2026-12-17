@@ -73,10 +73,7 @@
           </div>
 
           <div style="display:flex;align-items:center;gap:10px">
-            <a class="btn primary" href="{{ route('public.pathways.print', $w->id) }}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;font-size:13px;font-weight:600">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
-                <path d="M4 1h8v3h-1V2H5v2H4V1zm8 11v3H4v-3h8zm1-1H3v5h10v-5zM3 5h10a2 2 0 0 1 2 2v4h-2V8H3v3H1V7a2 2 0 0 1 2-2zm10 2a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/>
-              </svg>
+            <a class="btn primary" href="{{ route('public.pathways.print', $w->id) }}" target="_blank" style="padding:8px 16px;font-size:13px;font-weight:600">
               {{ $lang === 'ms' ? 'Muat Turun Pelan Laluan (PDF)' : 'Download Pathway Specification (PDF)' }}
             </a>
           </div>

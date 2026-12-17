@@ -107,34 +107,37 @@
 {{-- 5 Horizontal Credit Sub-Section Tabs --}}
 <div data-tabs data-default-tab="{{ $activeTab }}">
   <nav class="tabs" aria-label="{{ __('My Credit sections') }}">
-    <button type="button" data-tab="ledger">{{ __('Credit Ledger (ACR)') }} <span class="muted">{{ $acrs->count() }}</span></button>
-    <button type="button" data-tab="abc">{{ __('External ABC Deposits') }} <span class="muted">{{ $depositedList->count() }}</span></button>
-    <button type="button" data-tab="transfers">{{ __('Credit Transfers') }} <span class="muted">{{ $transfers->count() }}</span></button>
-    <button type="button" data-tab="stacking">{{ __('Degree Stacking & Cap') }}</button>
-    <button type="button" data-tab="statements">{{ __('Credit Statements') }}</button>
+    <button type="button" data-tab="ledger" class="{{ $activeTab === 'ledger' ? 'on' : '' }}">{{ __('Credit Ledger (ACR)') }} <span class="muted">{{ $acrs->count() }}</span></button>
+    <button type="button" data-tab="abc" class="{{ $activeTab === 'abc' ? 'on' : '' }}">{{ __('External ABC Deposits') }} <span class="muted">{{ $depositedList->count() }}</span></button>
+    <button type="button" data-tab="transfers" class="{{ $activeTab === 'transfers' ? 'on' : '' }}">{{ __('Credit Transfers') }} <span class="muted">{{ $transfers->count() }}</span></button>
+    <button type="button" data-tab="stacking" class="{{ $activeTab === 'stacking' ? 'on' : '' }}">{{ __('Degree Stacking & Cap') }}</button>
+    <button type="button" data-tab="statements" class="{{ $activeTab === 'statements' ? 'on' : '' }}">{{ __('Credit Statements') }}</button>
   </nav>
 
   {{-- TAB 1: Credit Ledger (ACR) --}}
-  <div data-pane="ledger">
+  <div data-pane="ledger" @if($activeTab !== 'ledger') hidden @endif>
     <div class="panel">
       <div class="hd" style="flex-wrap:wrap;gap:10px">
         <h2>{{ __('Academic Credit Record (ACR) Ledger') }}</h2>
-        <div class="r" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          @foreach(['all' => 'All', 'umc' => 'UMC', 'samc' => 'SAMC', 'undeposited' => 'Undeposited', 'deposited' => 'Deposited'] as $fk => $fl)
-            <a class="btn {{ $ledgerFilter === $fk ? 'pri' : 'ter' }} sm" href="{{ route('credit', ['tab' => 'ledger', 'filter' => $fk]) }}">{{ __($fl) }}</a>
-          @endforeach
+        <div class="r" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          @if($ledgerFilter !== 'all')
+            <a class="btn ghost sm" href="{{ route('credit', ['tab' => 'ledger']) }}">{{ __('Show all records') }}</a>
+          @endif
+          <span class="tag {{ $kpis['undeposited'] > 0 ? 'warn' : 'ok' }}">
+            {{ __('Not yet deposited to ABC:') }} {{ mcms_num($kpis['undeposited']) }} {{ __('cr') }}
+          </span>
         </div>
       </div>
       <div class="table-wrap">
-        <table data-plain>
+        <table id="my-credit-ledger" data-per-page="10" data-search-placeholder="{{ __('Search micro-credential, ACR or ABC ref...') }}">
           <thead>
             <tr>
               <th>{{ __('Micro-Credential & ACR') }}</th>
-              <th>{{ __('Category') }}</th>
+              <th data-filter-type="select">{{ __('Category') }}</th>
               <th class="num">{{ __('SLT & Credits') }}</th>
               <th>{{ __('MQF / QV') }}</th>
-              <th>{{ __('Deposit State') }}</th>
-              <th>{{ __('Credit Status') }}</th>
+              <th data-filter-type="select" data-filter-options="{{ __('Credit earned') }}|{{ __('Consent pending') }}|{{ __('Deposit submitted') }}|{{ __('Deposited') }}|{{ __('Non-credit') }}">{{ __('Deposit State') }}</th>
+              <th data-filter-type="select">{{ __('Credit Status') }}</th>
               <th>{{ __('Expiry') }}</th>
               <th class="num">{{ __('Action') }}</th>
             </tr>
@@ -142,12 +145,12 @@
           <tbody>
             @forelse($filteredAcrs as $r)
               @php
-                $depTag = match ($r->status) {
-                  'deposited' => ['ok', __('Deposited')],
-                  'consent_given' => ['info', __('Queued for ABC')],
-                  'correction' => ['warn', __('Correction')],
-                  'verified', 'consent_declined' => ['warn', __('Consent pending')],
-                  default => ['muted', __('Prepared')],
+                $depTag = match (true) {
+                  (float) $r->credits <= 0 || ($r->category ?? '') === 'mce' => ['muted', __('Non-credit')],
+                  $r->status === 'deposited' => ['ok', __('Deposited')],
+                  $r->status === 'consent_given' => ['info', __('Deposit submitted')],
+                  in_array($r->status, ['verified', 'consent_declined', 'consent_postponed', 'correction'], true) => ['warn', __('Consent pending')],
+                  default => ['info', __('Credit earned')],
                 };
                 $csTag = match ($r->credit_status ?? '') {
                   'available' => 'ok',
@@ -205,7 +208,7 @@
   </div>
 
   {{-- TAB 2: External ABC Deposits --}}
-  <div data-pane="abc">
+  <div data-pane="abc" @if($activeTab !== 'abc') hidden @endif>
     <div class="note info" style="margin-bottom:16px">
       <strong>{{ __('External National ABC Boundary:') }}</strong>
       {{ __('UTeM MCMS stores your verified Academic Credit Record (ACR) and exports approved batches to the external National Academic Bank of Credit (ABC) only after you give explicit consent. Depositing credits into ABC is for storage only and does not automatically grant credit transfer. Deposited credits carry a nominal :years-year validity, subject to the target programme curriculum remaining current.', ['years' => $years ?? 10]) }}
@@ -293,7 +296,7 @@
   </div>
 
   {{-- TAB 3: Credit Transfers --}}
-  <div data-pane="transfers">
+  <div data-pane="transfers" @if($activeTab !== 'transfers') hidden @endif>
     <div class="panel">
       <div class="hd">
         <h2>{{ __('My Credit Transfer Applications') }}</h2>
@@ -360,7 +363,7 @@
   </div>
 
   {{-- TAB 4: Degree Stacking & MQA 30% Cap --}}
-  <div data-pane="stacking">
+  <div data-pane="stacking" @if($activeTab !== 'stacking') hidden @endif>
     @php
       $defaultCapPct = 30;
       $defaultProgCredits = 120;
@@ -455,7 +458,7 @@
   </div>
 
   {{-- TAB 5: Credit Statements & Official Documents --}}
-  <div data-pane="statements">
+  <div data-pane="statements" @if($activeTab !== 'statements') hidden @endif>
     <div class="panel" style="margin-bottom:16px">
       <div class="hd">
         <h2>{{ __('Official Credit Statements & Exports') }}</h2>

@@ -27,10 +27,7 @@
 
   <!-- Search Card pushed to more right -->
   <form method="get" action="{{ route('public.catalogue') }}" role="search" class="card" style="width:100%;max-width:380px;margin-left:auto;background:var(--card-bg);padding:24px;color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,0.25);border-radius:0;border:1px solid var(--hairline);flex-shrink:0">
-    <div style="font-size:16px;font-weight:700;color:var(--primary);margin-bottom:12px;display:flex;align-items:center;gap:8px">
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
-        <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/>
-      </svg>
+    <div style="font-size:16px;font-weight:700;color:var(--primary);margin-bottom:12px">
       {{ $lang === 'ms' ? 'Cari Tawaran' : 'Search Catalogue' }}
     </div>
 
@@ -78,8 +75,8 @@
     <div class="card cat-umc" style="border:1px solid var(--hairline);border-top:4px solid #0b1a3d;padding:20px;display:flex;flex-direction:column;gap:10px;background:var(--card-bg)">
       <div style="display:flex;align-items:center;justify-content:space-between">
         <span class="tag" style="background:#0b1a3d;color:#fff;font-weight:700;font-size:12px;padding:3px 8px">UMC</span>
-        <span style="font-size:12px;color:#24a148;font-weight:600;display:flex;align-items:center;gap:4px">
-          &#10003; {{ $lang === 'ms' ? 'Berkredit Kursus' : 'Direct Credit' }}
+        <span class="tag ok" style="font-size:11.5px;font-weight:600">
+          {{ $lang === 'ms' ? 'Berkredit Kursus' : 'Direct Credit' }}
         </span>
       </div>
       <h3 style="font-size:18px;font-weight:700;margin:0;color:var(--ink)">UMC &ndash; Unbundled Micro-Credential</h3>
@@ -97,8 +94,8 @@
     <div class="card cat-samc" style="border:1px solid var(--hairline);border-top:4px solid #24a148;padding:20px;display:flex;flex-direction:column;gap:10px;background:var(--card-bg)">
       <div style="display:flex;align-items:center;justify-content:space-between">
         <span class="tag" style="background:#24a148;color:#fff;font-weight:700;font-size:12px;padding:3px 8px">SAMC</span>
-        <span style="font-size:12px;color:#0052ff;font-weight:600;display:flex;align-items:center;gap:4px">
-          &#9873; {{ $lang === 'ms' ? 'Tertakluk QV' : 'QV Verified' }}
+        <span class="tag info" style="font-size:11.5px;font-weight:600">
+          {{ $lang === 'ms' ? 'Tertakluk QV' : 'QV Verified' }}
         </span>
       </div>
       <h3 style="font-size:18px;font-weight:700;margin:0;color:var(--ink)">SAMC &ndash; Standalone Micro-Credential</h3>
@@ -215,7 +212,7 @@
 <div class="pub-sec" style="margin-bottom:24px">
   <div class="grid3">
     <div class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px">
-      <div style="font-size:24px;color:var(--accent, #0052ff)">&#9776;</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:var(--accent, #0052ff);font-family:var(--mono)">01 / {{ $lang === 'ms' ? 'LALUAN' : 'PATHWAYS' }}</div>
       <h3 style="font-size:18px;font-weight:700;margin:0;color:var(--text)">{{ $t('pathways') }}</h3>
       <p style="font-size:13.5px;line-height:1.5;color:var(--muted);margin:0">
         {{ $lang === 'ms' 
@@ -228,7 +225,7 @@
     </div>
 
     <div class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px">
-      <div style="font-size:24px;color:var(--accent, #0052ff)">&#10003;</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:var(--accent, #0052ff);font-family:var(--mono)">02 / {{ $lang === 'ms' ? 'PENGESAHAN' : 'VERIFICATION' }}</div>
       <h3 style="font-size:18px;font-weight:700;margin:0;color:var(--text)">
         {{ $lang === 'ms' ? 'Semak Kredensial' : 'Verify a credential' }}
       </h3>
@@ -243,14 +240,14 @@
     </div>
 
     <div class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px">
-      <div style="font-size:24px;color:#24a148">&#63;</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#0e6027;font-family:var(--mono)">03 / {{ $lang === 'ms' ? 'BANTUAN' : 'HELP' }}</div>
       <h3 style="font-size:18px;font-weight:700;margin:0;color:var(--text)">
         {{ $lang === 'ms' ? 'Soalan Lazim & Bantuan' : 'Questions & FAQ' }}
       </h3>
       <p style="font-size:13.5px;line-height:1.5;color:var(--muted);margin:0">
         {{ $lang === 'ms' 
             ? 'Dapatkan jawapan lengkap mengenai perbezaan lencana vs sijil, syarat ACR, pendaftaran pelajar luar, yuran pembelajaran, dan deposit ABC.' 
-            : 'Explore clear answers on badge vs certificate, ACR requirements, external learner enrolment, fees, and ABC credit deposits.' }}
+            : 'Explore clear answers on badge vs certificate, ACR requirements, external learner enrollment, fees, and ABC credit deposits.' }}
       </p>
       <a class="btn sm" href="{{ route('public.faq') }}" style="margin-top:auto;width:fit-content">
         {{ $lang === 'ms' ? 'Baca Soalan Lazim' : 'Read FAQ' }} &rarr;

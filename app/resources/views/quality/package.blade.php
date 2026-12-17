@@ -1,4 +1,4 @@
-@extends((request()->boolean('print') || request()->has('print')) ? 'layouts.print' : 'layouts.app')
+@extends('layouts.print')
 @section('title', __('QV Evidence Package') . ' — ' . $v->name_en)
 @section('doc_title', __('Quality Verification (QV) Evidence Package for SAMC'))
 @section('doc_bm', __('UTeM Micro-Credential Quality Verification Package'))
@@ -6,42 +6,20 @@
 @section('doc_file', 'qv-evidence-'.$v->name_en.'.pdf')
 @section('content')
 @php
-  $isPrint = request()->boolean('print') || request()->has('print');
+  $isPrint = true;
 @endphp
 
-@if(!$isPrint)
-  <div class="ph" style="margin-bottom:20px">
-    <div>
-      <x-breadcrumb :crumbs="[
-        'Quality Verification' => route('quality'),
-        $v->name_en => route('quality.show', $m->id),
-        'QV Evidence Package' => null,
-      ]" />
-      <h1 style="margin:4px 0">{{ __('Quality Verification (SAMC) Evidence Package') }}</h1>
-      <div class="sub">
-        {{ __('Evidence index') }} &middot; {{ $v->name_en }} &middot; {{ __('Cycle :num', ['num' => $rec->cycle_no]) }} &middot;
-        <span class="tag info">{{ __(config('qv.status')[$rec->status] ?? $rec->status) }}</span> &middot;
-        {{ __('Official submission package for SAMC Quality Verification.') }}
-      </div>
-    </div>
-    <div class="act" style="display:flex;gap:8px">
-      <a href="{{ request()->fullUrlWithQuery(['print' => 1]) }}" class="btn sec sm" target="_blank">{{ __('Print or save as PDF') }}</a>
-      <a href="{{ route('quality.show', $m->id) }}" class="btn ghost sm">&larr; {{ __('Back to QV workspace') }}</a>
-    </div>
+<div style="margin-bottom:16px;border-bottom:2px solid #090a0f;padding-bottom:10px">
+  <div style="font-size:11pt;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Universiti Teknikal Malaysia Melaka (UTeM)</div>
+  <h1 style="font-size:14pt;font-weight:700;text-transform:uppercase;margin:4px 0 2px">
+    {{ __('Quality Verification (QV) Evidence Package for Stand-Alone Micro-Credential (SAMC)') }}
+  </h1>
+  <div style="font-size:9.5pt;color:#475569">
+    {{ __('Evidence index') }} &middot; {{ __('UTeM Micro-Credential Quality Assurance') }} &middot;
+    {{ __('Cycle :num', ['num' => $rec->cycle_no]) }} &middot; {{ __('Status:') }} <b>{{ __(config('qv.status')[$rec->status] ?? $rec->status) }}</b> &middot;
+    {{ __('Generated on') }} {{ now()->format('d/m/Y') }}
   </div>
-@else
-  <div style="margin-bottom:16px;border-bottom:2px solid #090a0f;padding-bottom:10px">
-    <div style="font-size:11pt;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Universiti Teknikal Malaysia Melaka (UTeM)</div>
-    <h1 style="font-size:14pt;font-weight:700;text-transform:uppercase;margin:4px 0 2px">
-      {{ __('Quality Verification (QV) Evidence Package for Stand-Alone Micro-Credential (SAMC)') }}
-    </h1>
-    <div style="font-size:9.5pt;color:#475569">
-      {{ __('UTeM Micro-Credential Quality Assurance') }} &middot;
-      {{ __('Cycle :num', ['num' => $rec->cycle_no]) }} &middot; {{ __('Status:') }} <b>{{ __(config('qv.status')[$rec->status] ?? $rec->status) }}</b> &middot;
-      {{ __('Generated on') }} {{ now()->format('d/m/Y') }}
-    </div>
-  </div>
-@endif
+</div>
 
 <style>
   .sec-hd { font-size: 11pt; font-weight: 700; text-transform: uppercase; background: #e2e8f0; padding: 4px 8px; margin: 16px 0 8px; border-left: 3px solid #0052ff; }
@@ -81,7 +59,7 @@
     <td class="lbl">{{ __('Field / Discipline') }}</td>
     <td>{{ $v->discipline ?: '–' }}</td>
     <td class="lbl">{{ __('Total SLT / Notional Time') }}</td>
-    <td>@if($actualSlt)<strong>{{ $actualSlt }}</strong> {{ __('hours') }}@else–@endif</td>
+    <td>@if($actualSlt)<strong>{{ $actualSlt }}</strong> SLT@else–@endif</td>
   </tr>
   <tr>
     <td class="lbl">{{ __('Proposed Credit Value') }}</td>
@@ -98,10 +76,10 @@
   <tr>
     <td class="lbl">{{ __('Application Status') }}</td>
     <td colspan="3">
-      <span class="check-box {{ $rec->status === 'preparing' ? 'checked' : '' }}">{{ $rec->status === 'preparing' ? '✓' : '' }}</span> {{ __('Internal review') }} &nbsp;&nbsp;&nbsp;&nbsp;
-      <span class="check-box {{ $rec->status === 'ready' ? 'checked' : '' }}">{{ $rec->status === 'ready' ? '✓' : '' }}</span> {{ __('Ready to submit') }} &nbsp;&nbsp;&nbsp;&nbsp;
-      <span class="check-box {{ $rec->status === 'submitted' ? 'checked' : '' }}">{{ $rec->status === 'submitted' ? '✓' : '' }}</span> {{ __('In QV process') }} &nbsp;&nbsp;&nbsp;&nbsp;
-      <span class="check-box {{ $rec->status === 'verified' ? 'checked' : '' }}">{{ $rec->status === 'verified' ? '✓' : '' }}</span> {{ __('Quality-Verified') }}
+      <span class="check-box {{ $rec->status === 'preparing' ? 'checked' : '' }}">{{ $rec->status === 'preparing' ? 'X' : '' }}</span> {{ __('Internal review') }} &nbsp;&nbsp;&nbsp;&nbsp;
+      <span class="check-box {{ $rec->status === 'ready' ? 'checked' : '' }}">{{ $rec->status === 'ready' ? 'X' : '' }}</span> {{ __('Ready to submit') }} &nbsp;&nbsp;&nbsp;&nbsp;
+      <span class="check-box {{ $rec->status === 'submitted' ? 'checked' : '' }}">{{ $rec->status === 'submitted' ? 'X' : '' }}</span> {{ __('In QV process') }} &nbsp;&nbsp;&nbsp;&nbsp;
+      <span class="check-box {{ $rec->status === 'verified' ? 'checked' : '' }}">{{ $rec->status === 'verified' ? 'X' : '' }}</span> {{ __('Quality-Verified') }}
     </td>
   </tr>
 </table>
@@ -474,8 +452,8 @@
       <tr>
         <td><strong>{{ __($cLabel) }}</strong></td>
         <td>
-          <span class="check-box {{ $act !== 'none' && $act !== 'na' ? 'checked' : '' }}">{{ $act !== 'none' && $act !== 'na' ? '✓' : '' }}</span> {{ __('Yes') }} &nbsp;
-          <span class="check-box {{ $act === 'none' || $act === 'na' ? 'checked' : '' }}">{{ $act === 'none' || $act === 'na' ? '✓' : '' }}</span> {{ __('No') }}
+          <span class="check-box {{ $act !== 'none' && $act !== 'na' ? 'checked' : '' }}">{{ $act !== 'none' && $act !== 'na' ? 'X' : '' }}</span> {{ __('Yes') }} &nbsp;
+          <span class="check-box {{ $act === 'none' || $act === 'na' ? 'checked' : '' }}">{{ $act === 'none' || $act === 'na' ? 'X' : '' }}</span> {{ __('No') }}
         </td>
         <td>{{ !empty($cr['note']) ? $cr['note'] : '–' }}</td>
         <td>
@@ -496,13 +474,13 @@
     <td colspan="3">
       @php($rd = $rec->readiness_decision ?? null)
       <div style="margin-bottom:4px">
-        <span class="check-box {{ $rd === 'ready' ? 'checked' : '' }}">{{ $rd === 'ready' ? '✓' : '' }}</span> <strong>{{ __('Ready to submit for QV') }}</strong>
+        <span class="check-box {{ $rd === 'ready' ? 'checked' : '' }}">{{ $rd === 'ready' ? 'X' : '' }}</span> <strong>{{ __('Ready to submit for QV') }}</strong>
       </div>
       <div style="margin-bottom:4px">
-        <span class="check-box {{ $rd === 'ready_minor' ? 'checked' : '' }}">{{ $rd === 'ready_minor' ? '✓' : '' }}</span> <strong>{{ __('Ready with minor corrections') }}</strong>
+        <span class="check-box {{ $rd === 'ready_minor' ? 'checked' : '' }}">{{ $rd === 'ready_minor' ? 'X' : '' }}</span> <strong>{{ __('Ready with minor corrections') }}</strong>
       </div>
       <div>
-        <span class="check-box {{ $rd === 'not_ready' ? 'checked' : '' }}">{{ $rd === 'not_ready' ? '✓' : '' }}</span> <strong>{{ __('Not ready') }}</strong>
+        <span class="check-box {{ $rd === 'not_ready' ? 'checked' : '' }}">{{ $rd === 'not_ready' ? 'X' : '' }}</span> <strong>{{ __('Not ready') }}</strong>
       </div>
       @if(!$rd)
         <div style="margin-top:4px;font-size:9pt;color:#64748b"><em>{{ __('Not yet recorded.') }}</em></div>

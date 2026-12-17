@@ -28,4 +28,11 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['card']);
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException $e, \Illuminate\Http\Request $request) {
+            if (! $request->expectsJson()) {
+                return response()->view('errors.405', ['exception' => $e], 405);
+            }
+
+            return null;
+        });
     })->create();

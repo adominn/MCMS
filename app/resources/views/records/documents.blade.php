@@ -14,7 +14,7 @@
     <nav class="tabs" aria-label="Student document sections" style="margin-bottom:16px">
       <button data-tab="credentials" class="on">{{ __('Credentials & Transcripts') }} ({{ count($mine['credentials']) + 1 }})</button>
       <button data-tab="acrs">{{ __('Academic Credit Records') }} ({{ count($mine['acrs']) }})</button>
-      <button data-tab="receipts">{{ __('Financial & Enrolment') }} ({{ count($mine['receipts']) }})</button>
+      <button data-tab="receipts">{{ __('Financial & Enrollment') }} ({{ count($mine['receipts']) }})</button>
     </nav>
 
     <!-- Pane 1: Credentials & Achievement Record -->
@@ -113,7 +113,7 @@
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:var(--bg-subtle, #f1f5f9);border-top:1px solid var(--rule);font-size:12px;color:var(--ink-muted);flex-wrap:wrap;gap:8px">
           <span>
-            <strong style="color:var(--accent, #0b1a3d)">✓ {{ __('Verifiable Cryptographic Proofs') }}:</strong>
+            <strong style="color:var(--accent, #0b1a3d)">{{ __('Verifiable Cryptographic Proofs') }}:</strong>
             {{ __('Digital Credential (.json) and Signed Token (.jwt) conform to W3C Verifiable Credentials and 1EdTech Open Badges 3.0.') }}
           </span>
           <a href="{{ route('verify') }}" target="_blank" style="font-weight:600;color:var(--accent, #0b1a3d)">

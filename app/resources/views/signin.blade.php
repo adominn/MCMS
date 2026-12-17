@@ -381,16 +381,16 @@
       </div>
 
       <h1 style="font-size:38px;line-height:46px;font-weight:700;margin:0 0 16px;color:#ffffff;letter-spacing:-0.5px">
-        Micro-Credential Management System
+        {{ __('Micro-Credential Management System') }}
       </h1>
       <p style="font-size:16px;line-height:26px;color:#d8e2ff;margin:0 0 24px;max-width:540px">
-        The official academic gateway for proposal governance, quality verification, verifiable digital credentials, and Academic Bank of Credit (ABC) articulation.
+        {{ __('The official academic gateway for proposal governance, quality verification, verifiable digital credentials, and Academic Bank of Credit (ABC) articulation.') }}
       </p>
     </div>
 
     <div style="position:relative;z-index:3;color:rgba(255,255,255,0.75);font-size:12px">
       <img src="{{ asset('images/codl-logo.png') }}" alt="CODL Logo" style="height:54px;width:auto;display:block;margin-bottom:12px">
-      <div>Centre for Open and Distance Learning (CODL) &middot; UTeM Hang Tuah Jaya, 76100 Melaka</div>
+      <div>{{ __('Centre for Open and Distance Learning (CODL)') }} &middot; UTeM Hang Tuah Jaya, 76100 Melaka</div>
     </div>
   </div>
 
@@ -399,7 +399,7 @@
     <div style="width:100%;max-width:420px;margin:auto 0;display:flex;flex-direction:column;justify-content:center">
       <div style="margin-bottom:20px">
         <div style="font-size:12px;font-weight:700;color:#0052ff;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">
-          MCMS Authentication
+          {{ __('MCMS Authentication') }}
         </div>
         <h2 style="font-size:24px;font-weight:700;color:#0b1a3d;margin:0 0 8px;line-height:1.25">
           {{ __('UTeM Single Sign-On') }}
@@ -412,11 +412,11 @@
         <div style="background:#f8f9fa;border:1px solid #dcdcdc;border-left:3px solid #0b1a3d;padding:12px 14px;border-radius:2px;display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px">
             <code style="font-family:var(--mono);font-size:12.5px;color:#0052ff !important;background:#edf4ff !important;border:1px solid #d0e2ff !important;padding:2px 6px;border-radius:2px;font-weight:600">UserId@utem.edu.my</code>
-            <span style="font-size:12px;color:#475569;white-space:nowrap;font-weight:500">(for staff)</span>
+            <span style="font-size:12px;color:#475569;white-space:nowrap;font-weight:500">{{ __('(for staff)') }}</span>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px">
             <code style="font-family:var(--mono);font-size:12.5px;color:#0052ff !important;background:#edf4ff !important;border:1px solid #d0e2ff !important;padding:2px 6px;border-radius:2px;font-weight:600">MatricNo@student.utem.edu.my</code>
-            <span style="font-size:12px;color:#475569;white-space:nowrap;font-weight:500">(for student)</span>
+            <span style="font-size:12px;color:#475569;white-space:nowrap;font-weight:500">{{ __('(for student)') }}</span>
           </div>
         </div>
       </div>
@@ -456,11 +456,11 @@
               {{ __('Test sign-in') }}
             </h2>
             <span class="tag" style="background:#e2e8f0;color:#393939;font-size:11px;padding:2px 6px">
-              Prototype
+              {{ __('Prototype') }}
             </span>
           </div>
           <p class="muted small" style="margin:0 0 14px;font-size:12px;line-height:1.4">
-            {{ __('For development and demonstration only. Select from :count test personas across all 6 roles.', ['count' => $people->count()]) }}
+            {{ __('For development and demonstration only. Select from :count test personas across all 8 governance roles.', ['count' => $people->count()]) }}
           </p>
 
           <!-- Pop up button -->
@@ -477,7 +477,7 @@
 
       <div style="margin-top:20px;padding-top:14px;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#8d8d8d">
         <span>UTeM MCMS v1.2</span>
-        <span>Secured Session</span>
+        <span>{{ __('Secured Session') }}</span>
       </div>
     </div>
   </div>
